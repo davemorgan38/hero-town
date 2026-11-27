@@ -18,6 +18,8 @@ namespace HeroTown.Simulation
         BattleRetreated,
         AreaCleared,
         ReviewPosted,
+        WorkerArrived,
+        Payday,
         /// <summary>A warning for the player (output full, not enough resources...).</summary>
         Notice,
     }

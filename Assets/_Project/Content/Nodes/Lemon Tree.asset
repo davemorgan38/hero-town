@@ -16,5 +16,5 @@ MonoBehaviour:
   displayName: Lemon Tree
   Yield: {fileID: 11400000, guid: bf1709fb98b51794faa59c7ecb0fb3a4, type: 2}
   YieldAmount: 1
-  HarvestCooldown: 0.4
+  HarvestSeconds: 1
   Prefab: {fileID: 0}

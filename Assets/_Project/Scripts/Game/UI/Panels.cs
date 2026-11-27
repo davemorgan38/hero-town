@@ -61,89 +61,40 @@ namespace HeroTown.Game.UI
     }
 
     /// <summary>Builders for the smaller panels. Each returns its root and wires its own refresh.</summary>
-    public static class Panels
+    public static partial class Panels
     {
         public static void OpenBuildMenu(ModalHost modal, GameSession session, Action<BuildingDef> build)
         {
-            var list = El();
+            var list = new ScrollView();
+            list.style.maxHeight = 720;
             void Rebuild()
             {
                 list.Clear();
-                foreach (var def in session.Content.Buildings.All)
+                foreach (var def in session.Content.Buildings.All.Where(d => d.Buildable))
                 {
                     var cost = El("row");
                     foreach (var c in def.Cost)
                     {
-                        bool have = session.PlayerInventory.Has(c.ItemId, c.Amount);
-                        cost.Add(Text($"{c.Amount} {session.Content.ItemName(c.ItemId)} ({session.PlayerInventory.Count(c.ItemId)})  ", have ? "ok" : "missing"));
+                        bool have = session.Spendable(c.ItemId) >= c.Amount;
+                        cost.Add(Text($"{c.Amount} {session.Content.ItemName(c.ItemId)} ({session.Spendable(c.ItemId)})  ", have ? "ok" : "missing"));
                     }
                     var info = El(null,
                         Text(def.Name, "unit__name"),
                         Text(def.Description, "subtle"),
-                        Text($"Placed in the {def.Placement} view", "subtle"),
+                        Text((def.Placement == MapKind.Town ? "Built in town" : "Built out in the area") + (def.RequiredTerrain != null ? $", on {def.RequiredTerrain} land only" : string.Empty) + (def.MaxCount > 0 ? $". Limit {def.MaxCount}." : string.Empty), "subtle"),
                         cost);
                     info.style.flexShrink = 1;
                     var button = Btn("Build", () => build(def));
-                    button.SetEnabled(session.CanAfford(def));
+                    button.SetEnabled(session.CanAfford(def) && !session.AtMaxCount(def));
                     list.Add(El("list-item", info, button));
                 }
             }
             Rebuild();
             int version = session.Version;
             modal.Open(ModalHost.Frame("Build", modal.Close,
-                    Text("Built buildings go into your card tray. Drag the card onto a tile to place it.", "subtle"), list),
+                    Text("Built buildings go into your card tray. Drag the card onto a tile to place it. Costs come from your cards first, then the town.", "subtle"), list),
                 _ =>
                 {
-                    if (session.Version == version) return;
-                    version = session.Version;
-                    Rebuild();
-                });
-        }
-
-        public static void OpenBuilding(ModalHost modal, GameSession session, Building building)
-        {
-            var recipes = El();
-            var status = Text("", "body-text");
-            var progress = Progress(0f);
-            var output = Text("", "body-text");
-            var take = Btn("Take all output", () => session.TakeOutput(building), "btn btn--secondary");
-
-            void Rebuild()
-            {
-                recipes.Clear();
-                foreach (var id in building.Def.RecipeIds)
-                {
-                    var recipe = session.Content.Recipes.Get(id);
-                    var inputs = El("row");
-                    foreach (var input in recipe.Inputs)
-                    {
-                        bool have = session.PlayerInventory.Has(input.ItemId, input.Amount);
-                        inputs.Add(Text($"{input.Amount} {session.Content.ItemName(input.ItemId)} ({session.PlayerInventory.Count(input.ItemId)})  ", have ? "ok" : "missing"));
-                    }
-                    var info = El(null, Text($"Make {recipe.Name}", "unit__name"), inputs,
-                        Text($"Takes {recipe.CraftSeconds:0} seconds. Uses ingredients from your cards.", "subtle"));
-                    var make = Btn("Make", () => session.StartCraft(building, recipe));
-                    make.SetEnabled(session.CanCraft(building, recipe));
-                    recipes.Add(El("list-item", info, make));
-                }
-            }
-
-            Rebuild();
-            int version = session.Version;
-            modal.Open(ModalHost.Frame(building.Def.Name, modal.Close,
-                    Text(building.Def.Description, "subtle"),
-                    Text("Workers: none needed yet. You're running this one yourself.", "subtle"),
-                    recipes, status, progress, output, take),
-                _ =>
-                {
-                    if (building.IsCrafting)
-                        status.text = building.OutputBlocked ? "Stopped: output store is full!" : $"Making {building.ActiveRecipe.Name}...";
-                    else
-                        status.text = "Idle";
-                    SetProgress(progress, building.CraftProgress);
-                    var stock = building.Output.Items.Select(s => $"{s.Amount} {session.Content.ItemName(s.ItemId)}").ToList();
-                    output.text = $"Ready for heroes ({building.Def.OutputCapacity} max each): " + (stock.Count == 0 ? "nothing yet" : string.Join(", ", stock));
-                    take.SetEnabled(!building.Output.IsEmpty);
                     if (session.Version == version) return;
                     version = session.Version;
                     Rebuild();

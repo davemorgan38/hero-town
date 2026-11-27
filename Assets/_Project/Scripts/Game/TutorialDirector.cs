@@ -10,7 +10,12 @@ namespace HeroTown.Game
     /// </summary>
     public sealed class TutorialDirector
     {
-        enum Step { Intro, GetLemon, GetWood, BuildStand, PlaceStand, MakeLemonade, WaitForHero, Fight, InBattle, Done, Failed }
+        enum Step
+        {
+            Intro, GetLemon, GetWood, BuildStand, PlaceStand, MakeLemonade, WaitForHero, Fight, InBattle, Failed,
+            // Part two: getting the town to run itself.
+            BuildHome, StaffPicker, CartLemons, BuildFarm, StaffStand, FeedWorkers, Done,
+        }
 
         const string Narrator = "";
         const string You = "You";
@@ -95,9 +100,37 @@ namespace HeroTown.Game
                     break;
                 case Step.Fight:
                     if (Session.ActiveBattle != null) GoTo(Step.InBattle);
+                    else if (Session.AreaCleared) GoTo(Step.BuildHome);
+                    break;
+
+                // Part two: each step checks the world, so doing things early or in another order is fine.
+                case Step.BuildHome:
+                    if (Has(Ids.WorkerHome)) GoTo(Step.StaffPicker);
+                    break;
+                case Step.StaffPicker:
+                    if (Find(Ids.LemonPicker).Any(b => b.Workers > 0 && b.LinkedNode != null)) GoTo(Step.CartLemons);
+                    break;
+                case Step.CartLemons:
+                    if (DeliversToTown(Ids.LemonPicker)) GoTo(Step.BuildFarm);
+                    break;
+                case Step.BuildFarm:
+                    if (Find(Ids.SugarCaneFarm).Any(b => b.Workers > 0) && DeliversToTown(Ids.SugarCaneFarm)) GoTo(Step.StaffStand);
+                    break;
+                case Step.StaffStand:
+                    if (stand != null && stand.Workers > 0) GoTo(Step.FeedWorkers);
+                    break;
+                case Step.FeedWorkers:
+                    if (Find(Ids.Forager).Any(b => b.Workers > 0) && DeliversToTown(Ids.Forager)) GoTo(Step.Done);
                     break;
             }
         }
+
+        System.Collections.Generic.IEnumerable<Building> Find(string buildingId) => Session.Buildings.Where(b => b.Def.Id == buildingId);
+
+        bool Has(string buildingId) => Find(buildingId).Any() || Session.BuildingCards.Any(d => d.Id == buildingId);
+
+        bool DeliversToTown(string buildingId) =>
+            Find(buildingId).Any(b => b.Deliveries.Any(d => d.Destination.Def.IsTown));
 
         public void OnGameEvent(GameEvent e)
         {
@@ -110,9 +143,9 @@ namespace HeroTown.Game
                         new DialogueLine(Brannoc, "Ha! Rattled its bones good and proper. Right, I'm off. I'll leave your town a nice review."),
                         new DialogueLine(Narrator, review != null ? $"Brannoc left a {review.Stars}-star review: \"{review.Text}\"" : "Brannoc wanders off."),
                         new DialogueLine(Narrator, "The mists roll back. This area is yours! Stone and berries are revealed beyond the trees.",
-                            () => game.SwitchView(GameView.Factory, instant: false)),
+                            () => game.SwitchView(GameView.Area, instant: false)),
                         new DialogueLine(Narrator, "Further out, though, the mist hides a LOT more undead. You're going to need all the help you can get."),
-                    }, () => GoTo(Step.Done));
+                    }, () => GoTo(Step.BuildHome));
                     break;
                 case Step.InBattle when e.Type == GameEventType.BattleLost || e.Type == GameEventType.BattleRetreated:
                     game.Dialogue.Play(new[]
@@ -137,7 +170,7 @@ namespace HeroTown.Game
             {
                 case Step.GetLemon:
                     game.Hud.SetObjective("Pick a lemon",
-                        "Switch to the Factory view (top right, or press Tab) and click the Lemon Tree. You can click any resource to harvest it yourself.");
+                        "Press Leave Town (top right, or Tab) to head out into the area, then click the Lemon Tree. You can gather any resource yourself; it takes a moment.");
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.LemonTree));
                     break;
                 case Step.GetWood:
@@ -145,11 +178,11 @@ namespace HeroTown.Game
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.OakTree && !n.Map.Get(n.Coord).Fogged));
                     break;
                 case Step.BuildStand:
-                    game.Hud.SetObjective("Build a Lemonade Stand", "Click any empty, mist-free tile to open the Build menu, then build a Lemonade Stand.");
+                    game.Hud.SetObjective("Build a Lemonade Stand", "Click Build in your card tray (bottom left) and build a Lemonade Stand.");
                     game.PointAt(null);
                     break;
                 case Step.PlaceStand:
-                    game.Hud.SetObjective("Place the stand", "Switch to the Town view and drag the Lemonade Stand card from your tray onto an empty tile.");
+                    game.Hud.SetObjective("Place the stand", "Head back into town (Enter Town, or click the town in the middle of the area) and drag the Lemonade Stand card onto an empty tile.");
                     break;
                 case Step.MakeLemonade:
                     game.Hud.SetObjective("Make lemonade", "Click the Lemonade Stand and make a Lemonade from your lemon and sugar cane.");
@@ -160,16 +193,46 @@ namespace HeroTown.Game
                     game.PointAt(brannoc);
                     break;
                 case Step.Fight:
-                    game.Hud.SetObjective("Fight the skeleton", "Go to the Factory view and click the skeleton at the edge of the mist. Choose Brannoc and fight!");
+                    game.Hud.SetObjective("Fight the skeleton", "Leave town and click the skeleton at the edge of the mist. Choose Brannoc and fight!");
                     game.PointAt(Session.EnemyGroups.FirstOrDefault());
                     break;
                 case Step.InBattle:
                     game.Hud.SetObjective("Defeat the skeleton", "Play cards to boost Brannoc, then End Round.");
                     game.PointAt(null);
                     break;
+                case Step.BuildHome:
+                    game.Hud.SetObjective("Get some workers",
+                        "Nobody can run a town alone. Click Build and make a Worker Home, then place it in town. Workers move in one every half hour of game time.");
+                    game.PointAt(null);
+                    break;
+                case Step.StaffPicker:
+                    game.Hud.SetObjective("Automate lemons",
+                        "Build a Lemon Picker's Hut next to the Lemon Tree (or link them with a path), then click it and give it a worker.");
+                    game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.LemonTree));
+                    break;
+                case Step.CartLemons:
+                    game.Hud.SetObjective("Lay some paths",
+                        "Press Paths (or R) and drag across tiles to link the hut to the town. Then click the hut and send a carter to the town. Longer paths mean slower deliveries.");
+                    game.PointAt(null);
+                    break;
+                case Step.BuildFarm:
+                    game.Hud.SetObjective("Grow sugar cane",
+                        "Farms only grow on fertile land: the dark, furrowed tiles. Build a Sugar Cane Farm there, give it a worker, and send a carter to the town.");
+                    break;
+                case Step.StaffStand:
+                    game.Hud.SetObjective("Lemonade on tap",
+                        "Give the Lemonade Stand a worker. It will make lemonade by itself from the lemons and sugar cane in the town.");
+                    game.PointAt(Stand());
+                    break;
+                case Step.FeedWorkers:
+                    game.Hud.SetObjective("Feed your workers",
+                        "Workers eat from the town every payday and leave if they go hungry twice. Build a Forager's Hut by the Berry Bush and cart berries home to the town.");
+                    game.PointAt(Session.Nodes.FirstOrDefault(n => n.Def.Id == Ids.BerryBush));
+                    break;
                 case Step.Done:
-                    game.Hud.SetObjective("Opening complete!",
-                        "That's the end of the vertical slice. Harvest the newly revealed stone and berries, and keep an eye out: more is coming soon.");
+                    game.PointAt(null);
+                    game.Hud.SetObjective("Your town runs itself!",
+                        "Lemons and sugar cane flow home to the town, the stand makes lemonade, and berries keep your workers fed. Next up: heroes arriving to drink it.");
                     break;
                 case Step.Failed:
                     game.Hud.SetObjective("Try again", "Restarting the opening...");

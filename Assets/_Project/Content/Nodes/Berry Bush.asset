@@ -16,5 +16,5 @@ MonoBehaviour:
   displayName: Berry Bush
   Yield: {fileID: 11400000, guid: 1f132cfea1c26024eb6f9252b188dbb3, type: 2}
   YieldAmount: 1
-  HarvestCooldown: 0.4
+  HarvestSeconds: 1
   Prefab: {fileID: 0}

@@ -32,7 +32,7 @@ namespace HeroTown.Game
             cam.backgroundColor = new Color(0.55f, 0.72f, 0.82f);
         }
 
-        /// <summary>Jumps to look at a map's centre (used when switching Factory / Town view).</summary>
+        /// <summary>Jumps to look at a map's centre (used when leaving or entering town).</summary>
         public void LookAt(Vector3 point, bool instant)
         {
             // Aim a little below the map centre so the card tray at the bottom of the screen doesn't cover it.

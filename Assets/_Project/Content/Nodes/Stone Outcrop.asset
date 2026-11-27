@@ -16,5 +16,5 @@ MonoBehaviour:
   displayName: Stone Outcrop
   Yield: {fileID: 11400000, guid: 9a4eab74659761c41a15ccb3717185f9, type: 2}
   YieldAmount: 1
-  HarvestCooldown: 0.8
+  HarvestSeconds: 1.5
   Prefab: {fileID: 0}

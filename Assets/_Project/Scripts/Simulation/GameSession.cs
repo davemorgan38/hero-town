@@ -8,7 +8,7 @@ namespace HeroTown.Simulation
     /// Root of the game simulation. Pure C#: no Unity types, so it can be unit tested, saved and ticked headlessly.
     /// The Unity layer reads this state to draw the world and calls the player-action methods.
     /// </summary>
-    public sealed class GameSession
+    public sealed partial class GameSession
     {
         const float ConsumeSeconds = 1.5f;
         const float ServiceSearchInterval = 0.5f;
@@ -23,7 +23,7 @@ namespace HeroTown.Simulation
         public int Gold { get; private set; }
 
         /// <summary>The town tile's factory side.</summary>
-        public HexMap FactoryMap { get; }
+        public HexMap AreaMap { get; }
         public HexMap TownMap { get; }
         public HexCoord TownEntrance { get; set; }
         public HexCoord TownGatheringSpot { get; set; }
@@ -48,11 +48,11 @@ namespace HeroTown.Simulation
 
         public event Action<GameEvent> EventRaised;
 
-        public GameSession(ContentDb content, int seed, int factoryRadius = 4, int townRadius = 3)
+        public GameSession(ContentDb content, int seed, int areaRadius = 4, int townRadius = 3)
         {
             Content = content;
             rng = new Random(seed);
-            FactoryMap = new HexMap("Factory", MapKind.Factory, factoryRadius);
+            AreaMap = new HexMap("Area", MapKind.Area, areaRadius);
             TownMap = new HexMap("Town", MapKind.Town, townRadius);
             TownEntrance = new HexCoord(0, townRadius);
             TownGatheringSpot = HexCoord.Zero;
@@ -101,23 +101,69 @@ namespace HeroTown.Simulation
 
         // ------------------------------------------------------------------ player actions
 
+        /// <summary>The node the player is gathering from by hand (one at a time), or null.</summary>
+        public ResourceNode HarvestingNode { get; private set; }
+        /// <summary>0..1 progress of the current hand-gather.</summary>
+        public float HarvestProgress { get; private set; }
+
+        /// <summary>
+        /// Starts gathering from a node by hand. It takes the node's HarvestSeconds; clicking another node
+        /// switches to that one. Returns false if the node is hidden or already being gathered.
+        /// </summary>
         public bool Harvest(ResourceNode node)
         {
             var tile = node.Map.Get(node.Coord);
-            if (tile.Fogged || !node.CanHarvest) return false;
-            PlayerInventory.Add(node.Def.YieldItemId, node.Def.YieldAmount);
-            node.Cooldown = node.Def.HarvestCooldown;
-            Raise(GameEventType.Harvested, node, $"+{node.Def.YieldAmount} {Content.ItemName(node.Def.YieldItemId)}");
+            if (tile.Fogged || HarvestingNode == node) return false;
+            HarvestingNode = node;
+            HarvestProgress = 0f;
+            Touch();
             return true;
         }
 
-        public bool CanAfford(BuildingDef def) => PlayerInventory.HasAll(def.Cost);
+        public void CancelHarvest()
+        {
+            HarvestingNode = null;
+            HarvestProgress = 0f;
+            Touch();
+        }
+
+        void UpdateHarvest(float dt)
+        {
+            var node = HarvestingNode;
+            if (node == null) return;
+            HarvestProgress += dt / Math.Max(0.05f, node.Def.HarvestSeconds);
+            if (HarvestProgress < 1f) return;
+            HarvestingNode = null;
+            HarvestProgress = 0f;
+            PlayerInventory.Add(node.Def.YieldItemId, node.Def.YieldAmount);
+            Raise(GameEventType.Harvested, node, $"+{node.Def.YieldAmount} {Content.ItemName(node.Def.YieldItemId)}");
+        }
+
+        /// <summary>Places a building that comes with the map (like the town itself), without a card or cost.</summary>
+        public Building AddBuilding(string buildingDefId, HexMap map, HexCoord coord)
+        {
+            var def = Content.Buildings.Get(buildingDefId);
+            var building = new Building(def, map, coord) { Id = nextId++ };
+            map.Get(coord).Building = building;
+            Buildings.Add(building);
+            topologyDirty = true;
+            Touch();
+            return building;
+        }
+
+        public bool CanAfford(BuildingDef def) => CanPay(def.Cost);
 
         /// <summary>Pays for a building and puts it in the card tray, ready to be dragged onto a tile.</summary>
         public bool CreateBuildingCard(string buildingDefId)
         {
             var def = Content.Buildings.Get(buildingDefId);
-            if (!PlayerInventory.RemoveAll(def.Cost))
+            if (!def.Buildable) return false;
+            if (AtMaxCount(def))
+            {
+                Notify($"You can only have {def.MaxCount} {def.Name}.");
+                return false;
+            }
+            if (!Pay(def.Cost))
             {
                 Notify($"Not enough resources to build a {def.Name}.");
                 return false;
@@ -127,8 +173,22 @@ namespace HeroTown.Simulation
             return true;
         }
 
+        public bool AtMaxCount(BuildingDef def) =>
+            def.MaxCount > 0 && Buildings.Count(b => b.Def == def) + BuildingCards.Count(d => d == def) >= def.MaxCount;
+
         public bool CanPlace(BuildingDef def, HexMap map, HexCoord coord) =>
-            def.Placement == map.Kind && map.TryGet(coord, out var tile) && tile.IsBuildable && !HeroStandsOn(map, coord);
+            def.Placement == map.Kind && map.TryGet(coord, out var tile) && tile.IsBuildable && !HeroStandsOn(map, coord)
+            && (def.RequiredTerrain == null || tile.Terrain == def.RequiredTerrain);
+
+        /// <summary>Why a building can't go on a tile, in words for the player (null if it can).</summary>
+        public string PlacementProblem(BuildingDef def, HexMap map, HexCoord coord)
+        {
+            if (def.Placement != map.Kind) return def.Placement == MapKind.Town ? $"A {def.Name} is built in town." : $"A {def.Name} is built out in the area, not in town.";
+            if (!map.TryGet(coord, out var tile) || !tile.IsBuildable || HeroStandsOn(map, coord)) return "You can't build there.";
+            if (def.RequiredTerrain != null && tile.Terrain != def.RequiredTerrain)
+                return $"A {def.Name} must be built on {def.RequiredTerrain} land.";
+            return null;
+        }
 
         bool HeroStandsOn(HexMap map, HexCoord coord) =>
             map == TownMap && Heroes.Any(h => h.Position == coord || h.NextStep == coord);
@@ -140,6 +200,7 @@ namespace HeroTown.Simulation
             var building = new Building(def, map, coord) { Id = nextId++ };
             map.Get(coord).Building = building;
             Buildings.Add(building);
+            topologyDirty = true;
             Raise(GameEventType.BuildingPlaced, building, $"{def.Name} built");
             return building;
         }
@@ -224,7 +285,7 @@ namespace HeroTown.Simulation
                     foreach (var hero in survivors)
                         LeaveTown(hero, anyDied ? 4 : 5, hero.Def.VictoryQuote ?? "Decent town. Undead were adequately dead.");
                     Raise(GameEventType.BattleWon, group, $"{group.Name} defeated!");
-                    if (!EnemyGroups.Any(g => g.Map == FactoryMap)) ClearArea();
+                    if (!EnemyGroups.Any(g => g.Map == AreaMap)) ClearArea();
                     break;
                 case BattleOutcome.Retreated:
                     foreach (var hero in survivors)
@@ -244,10 +305,10 @@ namespace HeroTown.Simulation
             float gameHours = Clock.Advance(realSeconds);
             if (Clock.Paused || realSeconds <= 0f) return;
 
-            foreach (var node in Nodes)
-                if (node.Cooldown > 0f) node.Cooldown = Math.Max(0f, node.Cooldown - realSeconds);
+            UpdateHarvest(realSeconds);
 
             foreach (var building in Buildings) UpdateBuilding(building, realSeconds);
+            UpdateFactory(realSeconds, gameHours);
 
             foreach (var hero in Heroes.ToList()) UpdateHero(hero, realSeconds, gameHours);
             for (int i = Heroes.Count - 1; i >= 0; i--)
@@ -469,8 +530,8 @@ namespace HeroTown.Simulation
         void ClearArea()
         {
             AreaCleared = true;
-            foreach (var tile in FactoryMap.Tiles) tile.Fogged = false;
-            Raise(GameEventType.AreaCleared, FactoryMap, "The mists clear. This area is yours!");
+            foreach (var tile in AreaMap.Tiles) tile.Fogged = false;
+            Raise(GameEventType.AreaCleared, AreaMap, "The mists clear. This area is yours!");
         }
     }
 }

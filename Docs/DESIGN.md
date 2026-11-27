@@ -17,7 +17,7 @@ Living record of decisions made on top of the original concept notes
 ## Inventories
 - Separate stores: personal inventory (card tray), town store (shown at top of screen like a city builder), and each building's own input/output storage.
 
-## Factory paths
+## Paths
 - Path length matters via carter capacity per trip: throughput = capacity / round-trip time.
 - Long links are slower but fixable with more carters. Building UI should show link throughput vs. demand.
 
@@ -54,11 +54,10 @@ Code layout:
 - Content (items, nodes, recipes, buildings, cards, heroes, enemies) is ScriptableObject assets in `Assets/_Project/Content`, edited with Odin. `ContentDatabase.asset` lists them all; the GameController points at it. New asset: right-click > Create > Hero Town, then press "Collect all content assets" on the database. "Validate" checks for mistakes, and the Edit Mode tests run the same checks. Optional `Prefab` fields swap placeholders for real models.
 - `Ids.cs`/`OpeningScenario.cs` in the simulation hold the ids code relies on and the opening map layout.
 
-Controls: click to harvest/build/interact, drag building cards onto tiles, Tab switches Factory/Town, WASD pans, wheel zooms, P pauses, Space advances dialogue, Esc closes panels.
+Controls: click to harvest/build/interact, drag building cards onto tiles, Build (in the card tray) opens the Build menu, Leave Town / Enter Town (or Tab, or click the town) switch views, R (or Paths) toggles the path tool (drag to lay, right-click to remove), WASD pans, wheel zooms, P pauses, Space advances dialogue, Esc closes panels.
 
 Not built yet (deliberately left out of the slice):
-- Workers, carters, paths between buildings, storage, stables, cart routes.
-- Town store / top-bar town inventory (only the personal card tray exists).
+- Storage buildings, stables, cart routes between areas, worker levels, paths in town (hero speed).
 - World map, scouting, multiple areas, enemy group growth over time, raids.
 - Damage types and weaknesses, rows beyond Front/Back targeting, VIP heroes, hero houses.
 - Saving (Easy Save is installed, not wired up), random hero generation, returning heroes.
@@ -67,4 +66,15 @@ Not built yet (deliberately left out of the slice):
 Next steps to consider:
 - ~~Move content to ScriptableObjects~~ (done).
 - Import the KayKit packs and replace `Placeholders`.
-- Workers + paths + a second production chain (e.g. mining camp -> smelter) to prove the factory loop.
+- ~~Workers + paths + an automated chain~~ (done: automated lemonade). Next: heroes arriving regularly (random generation, returning heroes), which also gives workers gold to be paid with.
+- A multi-step chain with processing (e.g. mining camp -> smelter) and plain storage buildings.
+
+## Areas, workers and paths: how it works now
+- Paths: painted tile by tile in areas outside town (1 wood each, refunded on removal). Carters only walk on paths; neighbouring tiles connect directly.
+- Gatherers (Lemon Picker, Forager, Woodcutter) need a worker and a connection (adjacent or by path) to their node type. Farms need fertile land, which is a terrain type: some areas will have lots, others none.
+- Each carter slot is a worker who carries up to 5 items per trip to one destination and walks back, so longer paths mean lower throughput; add carters or shorten paths to fix it.
+- The town sits at the centre of its first area (click it, or Enter Town, to go back in; Leave Town to head out). Carters bring goods home to it, into the town's shared stock (shown under the top bar; click it to drop off or take items). Town buildings with "Uses Town Stock" (the Lemonade Stand) cook from it when staffed; workers eat from it; building and path costs come from your cards first, then the town.
+- Worker Homes house 2 each; a new worker moves in every half game hour (sped up for testing) while there's a free bed. Every 12 game hours is payday: each worker eats 1 food (and gold, currently set to 0 until heroes arrive regularly). The first missed payday is a warning; the second, the unfed workers leave and their jobs are emptied.
+- Problems (no worker, not connected, output full, no ingredients) show as a red marker over the building, a toast, and the building panel's status line.
+- All tuning (path cost, carter capacity/speed, payday, food/gold per worker, arrival time) is in the Rules section of ContentDatabase.asset.
+- Gathering by hand takes a moment (1 to 1.5 seconds, set per node as Harvest Seconds); a bar shows over the resource. Clicking another resource switches to it.

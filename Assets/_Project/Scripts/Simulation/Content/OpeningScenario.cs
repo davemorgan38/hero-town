@@ -20,6 +20,12 @@ namespace HeroTown.Simulation
 
         public const string LemonadeRecipe = "make_lemonade";
         public const string LemonadeStand = "lemonade_stand";
+        public const string LemonPicker = "lemon_picker";
+        public const string SugarCaneFarm = "sugar_cane_farm";
+        public const string Forager = "forager";
+        public const string Woodcutter = "woodcutter";
+        public const string Town = "town";
+        public const string WorkerHome = "worker_home";
 
         public const string PowerStrike = "power_strike";
         public const string ShieldUp = "shield_up";
@@ -37,27 +43,34 @@ namespace HeroTown.Simulation
     {
         public static GameSession CreateSession(ContentDb content, int seed = 1)
         {
-            var session = new GameSession(content, seed, factoryRadius: 4, townRadius: 3);
+            var session = new GameSession(content, seed, areaRadius: 4, townRadius: 3);
 
-            // Factory side: the inner part is yours, the outer ring is shrouded in mist until the skeleton is beaten.
-            foreach (var tile in session.FactoryMap.Tiles)
+            // The area around the town: the inner part is yours, the outer ring is shrouded in mist until the skeleton is beaten.
+            foreach (var tile in session.AreaMap.Tiles)
                 tile.Fogged = tile.Coord.DistanceTo(HexCoord.Zero) > 2;
-            session.FactoryMap.Get(new HexCoord(2, 0)).Terrain = Terrain.Water;
-            session.FactoryMap.Get(new HexCoord(-2, 0)).Terrain = Terrain.Dirt;
+            session.AreaMap.Get(new HexCoord(2, 0)).Terrain = Terrain.Water;
+            session.AreaMap.Get(new HexCoord(-2, 0)).Terrain = Terrain.Dirt;
 
-            session.AddNode(Ids.LemonTree, session.FactoryMap, new HexCoord(1, -1));
-            session.AddNode(Ids.OakTree, session.FactoryMap, new HexCoord(-1, 0));
-            session.AddNode(Ids.OakTree, session.FactoryMap, new HexCoord(-2, 1));
-            session.AddNode(Ids.OakTree, session.FactoryMap, new HexCoord(-1, 2));
-            session.AddNode(Ids.OakTree, session.FactoryMap, new HexCoord(0, -2));
+            // The town sits at the centre of its own area: carters bring goods home to it.
+            session.AddBuilding(Ids.Town, session.AreaMap, HexCoord.Zero);
+
+            // Fertile land: farms can only go here. A little near the start, more once the mist clears.
+            foreach (var c in new[] { new HexCoord(1, 1), new HexCoord(0, 2), new HexCoord(2, 1), new HexCoord(3, 0), new HexCoord(2, 2) })
+                session.AreaMap.Get(c).Terrain = Terrain.Fertile;
+
+            session.AddNode(Ids.LemonTree, session.AreaMap, new HexCoord(1, -1));
+            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, 0));
+            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-2, 1));
+            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, 2));
+            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(0, -2));
 
             // Hidden in the mist: rewards for clearing the area.
-            session.AddNode(Ids.StoneOutcrop, session.FactoryMap, new HexCoord(-3, 3));
-            session.AddNode(Ids.StoneOutcrop, session.FactoryMap, new HexCoord(-4, 2));
-            session.AddNode(Ids.BerryBush, session.FactoryMap, new HexCoord(1, 3));
-            session.AddNode(Ids.OakTree, session.FactoryMap, new HexCoord(-1, -3));
+            session.AddNode(Ids.StoneOutcrop, session.AreaMap, new HexCoord(-3, 3));
+            session.AddNode(Ids.StoneOutcrop, session.AreaMap, new HexCoord(-4, 2));
+            session.AddNode(Ids.BerryBush, session.AreaMap, new HexCoord(1, 3));
+            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, -3));
 
-            session.AddEnemyGroup("Lone Skeleton", session.FactoryMap, new HexCoord(3, -1), Ids.Skeleton);
+            session.AddEnemyGroup("Lone Skeleton", session.AreaMap, new HexCoord(3, -1), Ids.Skeleton);
 
             // Town side: a dirt road leads in from the entrance.
             for (int r = 0; r <= session.TownMap.Radius; r++)

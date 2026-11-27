@@ -19,11 +19,11 @@ namespace HeroTown.Tests
 
         void HarvestTimes(string nodeId, int times)
         {
-            var node = session.Nodes.First(n => n.Def.Id == nodeId && !session.FactoryMap.Get(n.Coord).Fogged);
+            var node = session.Nodes.First(n => n.Def.Id == nodeId && !session.AreaMap.Get(n.Coord).Fogged);
             for (int i = 0; i < times; i++)
             {
-                Assert.That(session.Harvest(node), Is.True, "harvest should succeed once the cooldown has passed");
-                Run(node.Def.HarvestCooldown + 0.1f);
+                Assert.That(session.Harvest(node), Is.True, "harvest should start");
+                Run(node.Def.HarvestSeconds + 0.1f);
             }
         }
 
@@ -46,15 +46,34 @@ namespace HeroTown.Tests
         }
 
         [Test]
-        public void Harvest_HasCooldownAndIgnoresFoggedNodes()
+        public void Harvest_TakesTime_AndIgnoresFoggedNodes()
         {
             var lemon = session.Nodes.First(n => n.Def.Id == Ids.LemonTree);
             Assert.That(session.Harvest(lemon), Is.True);
-            Assert.That(session.Harvest(lemon), Is.False);
-            Assert.That(session.PlayerInventory.Count(Ids.Lemon), Is.EqualTo(1));
+            Assert.That(session.Harvest(lemon), Is.False, "already gathering from it");
+            Assert.That(session.PlayerInventory.Count(Ids.Lemon), Is.EqualTo(0), "not instant");
 
-            var hidden = session.Nodes.First(n => session.FactoryMap.Get(n.Coord).Fogged);
+            Run(lemon.Def.HarvestSeconds * 0.5f);
+            Assert.That(session.HarvestProgress, Is.InRange(0.3f, 0.7f));
+            Run(lemon.Def.HarvestSeconds * 0.5f + 0.1f);
+            Assert.That(session.PlayerInventory.Count(Ids.Lemon), Is.EqualTo(1));
+            Assert.That(session.HarvestingNode, Is.Null);
+
+            var hidden = session.Nodes.First(n => session.AreaMap.Get(n.Coord).Fogged);
             Assert.That(session.Harvest(hidden), Is.False);
+        }
+
+        [Test]
+        public void Harvest_SwitchingNodes_CancelsTheFirst()
+        {
+            var lemon = session.Nodes.First(n => n.Def.Id == Ids.LemonTree);
+            var oak = session.Nodes.First(n => n.Def.Id == Ids.OakTree && !session.AreaMap.Get(n.Coord).Fogged);
+            session.Harvest(lemon);
+            Run(lemon.Def.HarvestSeconds * 0.5f);
+            Assert.That(session.Harvest(oak), Is.True);
+            Run(oak.Def.HarvestSeconds + 0.1f);
+            Assert.That(session.PlayerInventory.Count(Ids.Lemon), Is.EqualTo(0));
+            Assert.That(session.PlayerInventory.Count(Ids.Wood), Is.EqualTo(1));
         }
 
         [Test]
@@ -66,7 +85,7 @@ namespace HeroTown.Tests
             Assert.That(session.PlayerInventory.Count(Ids.Wood), Is.EqualTo(0));
 
             var def = session.BuildingCards.Single();
-            Assert.That(session.CanPlace(def, session.FactoryMap, HexCoord.Zero), Is.False, "town building on factory map");
+            Assert.That(session.CanPlace(def, session.AreaMap, HexCoord.Zero), Is.False, "town building on factory map");
             Assert.That(session.PlaceBuildingCard(def, session.TownMap, new HexCoord(1, 0)), Is.Not.Null);
             Assert.That(session.BuildingCards, Is.Empty);
         }
@@ -95,7 +114,7 @@ namespace HeroTown.Tests
 
             session.FinishBattle();
             Assert.That(session.AreaCleared, Is.True);
-            Assert.That(session.FactoryMap.Tiles.Any(t => t.Fogged), Is.False);
+            Assert.That(session.AreaMap.Tiles.Any(t => t.Fogged), Is.False);
             Assert.That(session.Reviews.Single().Stars, Is.EqualTo(5));
             Assert.That(hero.State, Is.EqualTo(HeroState.Leaving));
 

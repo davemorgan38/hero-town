@@ -14,13 +14,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.BuildingAsset
   id: lemonade_stand
   displayName: Lemonade Stand
-  Description: A crude stand. Turns lemons and sugar cane into lemonade for thirsty heroes.
+  Description: Turns lemons and sugar cane into lemonade for thirsty heroes. With a worker it makes lemonade on its own from the town's stock; you can also make it by hand.
   Placement: 1
   Cost:
   - Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
     Amount: 3
+  MaxCount: 0
+  Buildable: 1
+  AutoRecipe: {fileID: 11400000, guid: 84087009b5fcbeb419816758ad076395, type: 2}
+  RequiredNode: {fileID: 0}
+  RestrictTerrain: 0
+  RequiredTerrain: 4
+  UsesTownStock: 1
   Recipes:
   - {fileID: 11400000, guid: 84087009b5fcbeb419816758ad076395, type: 2}
   OutputCapacity: 5
+  InputCapacity: 10
+  IsTown: 0
   WorkerSlots: 1
+  CarterSlots: 0
+  Housing: 0
   Prefab: {fileID: 0}

@@ -11,7 +11,7 @@ namespace HeroTown.Simulation
         string Id { get; }
     }
 
-    public enum MapKind { Factory, Town }
+    public enum MapKind { Area, Town }
 
     public enum ItemCategory { Resource, Food, Drink, Equipment }
 
@@ -30,8 +30,8 @@ namespace HeroTown.Simulation
         public string Name { get; set; }
         public string YieldItemId { get; set; }
         public int YieldAmount { get; set; } = 1;
-        /// <summary>Real seconds between manual harvests.</summary>
-        public float HarvestCooldown { get; set; } = 0.4f;
+        /// <summary>Real seconds to gather once by hand.</summary>
+        public float HarvestSeconds { get; set; } = 1f;
     }
 
     public sealed class RecipeDef : IDef
@@ -51,9 +51,51 @@ namespace HeroTown.Simulation
         public string Description { get; set; }
         public MapKind Placement { get; set; }
         public ItemAmount[] Cost { get; set; } = Array.Empty<ItemAmount>();
+        /// <summary>Recipes the player can make by hand from their own inventory (town buildings).</summary>
         public string[] RecipeIds { get; set; } = Array.Empty<string>();
         public int OutputCapacity { get; set; } = 5;
+        /// <summary>Max of each input item held while waiting to be processed.</summary>
+        public int InputCapacity { get; set; } = 10;
+        /// <summary>Production workers needed to run at full speed (0 = runs without workers).</summary>
         public int WorkerSlots { get; set; }
+        /// <summary>Each carter delivers this building's output to one destination.</summary>
+        public int CarterSlots { get; set; }
+
+        /// <summary>What it makes on its own while staffed (null = nothing automatic).</summary>
+        public string AutoRecipeId { get; set; }
+        /// <summary>Must be connected (adjacent or by path) to a node of this type to produce.</summary>
+        public string RequiredNodeId { get; set; }
+        /// <summary>Can only be placed on this terrain (e.g. farms on fertile land).</summary>
+        public Terrain? RequiredTerrain { get; set; }
+        /// <summary>Takes its auto-recipe inputs from the town instead of its own input store.</summary>
+        public bool UsesTownStock { get; set; }
+        /// <summary>Everything delivered here goes into the shared town.</summary>
+        public bool IsTown { get; set; }
+        /// <summary>Workers who can live here (worker homes).</summary>
+        public int Housing { get; set; }
+        /// <summary>How many can exist per town (0 = unlimited).</summary>
+        public int MaxCount { get; set; }
+        /// <summary>Shown in the Build menu (false for things the map places, like the town).</summary>
+        public bool Buildable { get; set; } = true;
+    }
+
+    /// <summary>Global tuning numbers that aren't tied to one piece of content.</summary>
+    public sealed class GameRules
+    {
+        /// <summary>Paid per path tile laid; refunded when removed.</summary>
+        public ItemAmount PathCost { get; set; } = new ItemAmount("wood", 1);
+        /// <summary>Items a carter carries per trip.</summary>
+        public int CarterCapacity { get; set; } = 5;
+        /// <summary>Path tiles per real second.</summary>
+        public float CarterSpeed { get; set; } = 1.5f;
+        /// <summary>Game hours between paydays (workers are fed and paid each payday).</summary>
+        public float PaydayHours { get; set; } = 12f;
+        /// <summary>Food items each worker eats per payday, taken from the town.</summary>
+        public int WorkerFoodPerPayday { get; set; } = 1;
+        /// <summary>Gold each worker is paid per payday.</summary>
+        public int WorkerGoldPerPayday { get; set; } = 1;
+        /// <summary>Game hours for a new worker to move into an empty bed.</summary>
+        public float WorkerArrivalHours { get; set; } = 1f;
     }
 
     public enum CardEffect { BonusDamage, Block, Heal }
@@ -138,6 +180,7 @@ namespace HeroTown.Simulation
         public readonly Registry<CardDef> Cards = new Registry<CardDef>();
         public readonly Registry<HeroDef> Heroes = new Registry<HeroDef>();
         public readonly Registry<EnemyDef> Enemies = new Registry<EnemyDef>();
+        public GameRules Rules = new GameRules();
 
         public string ItemName(string itemId) => Items.TryGet(itemId, out var def) ? def.Name : itemId;
     }

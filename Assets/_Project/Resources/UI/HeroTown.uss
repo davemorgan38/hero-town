@@ -53,7 +53,7 @@
 
 .btn:disabled {
     background-color: rgb(110, 100, 90);
-    color: rgb(60, 55, 50);
+    color: rgb(175, 165, 150);
 }
 
 .btn--secondary {
@@ -407,4 +407,45 @@
     color: rgb(80, 60, 40);
     font-size: 13px;
     -unity-text-align: middle-center;
+}
+
+/* Town Store contents, just under the top bar. */
+.store-strip {
+    position: absolute;
+    top: 62px;
+    left: 35%;
+    right: 35%;
+    padding: 6px 12px;
+    background-color: rgba(58, 42, 30, 0.92);
+    border-color: rgb(120, 90, 60);
+    border-width: 2px;
+    border-radius: 8px;
+    -unity-text-align: middle-center;
+    font-size: 18px;
+    color: rgb(255, 235, 190);
+    white-space: normal;
+}
+
+.tool-hint {
+    position: absolute;
+    bottom: 215px;
+    left: 30%;
+    right: 30%;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.card--build .card__header { background-color: rgb(196, 140, 60); }
+.card--build .card__art { background-color: rgb(250, 225, 170); }
+.card--build .card__art-text { font-size: 56px; color: rgb(150, 95, 30); }
+.card--build { margin-right: 22px; }
+
+/* Hand-gathering progress, floating over the resource. */
+.harvest-bar {
+    position: absolute;
+    width: 90px;
+    height: 12px;
+    translate: -50% -50%;
+    border-width: 2px;
+    border-color: rgb(40, 25, 10);
 }

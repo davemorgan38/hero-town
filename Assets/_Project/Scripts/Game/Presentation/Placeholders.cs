@@ -18,6 +18,8 @@ namespace HeroTown.Game
         public static readonly Color Dirt = new Color(0.68f, 0.53f, 0.36f);
         public static readonly Color Stone = new Color(0.58f, 0.58f, 0.6f);
         public static readonly Color Water = new Color(0.30f, 0.58f, 0.86f);
+        public static readonly Color Fertile = new Color(0.45f, 0.36f, 0.2f);
+        public static readonly Color PathColor = new Color(0.8f, 0.7f, 0.5f);
         public static readonly Color Fog = new Color(0.62f, 0.66f, 0.72f);
         public static readonly Color Wood = new Color(0.45f, 0.30f, 0.18f);
         public static readonly Color Leaf = new Color(0.25f, 0.55f, 0.25f);
@@ -41,6 +43,7 @@ namespace HeroTown.Game
                 case Terrain.Dirt: return Dirt;
                 case Terrain.Stone: return Stone;
                 case Terrain.Water: return Water;
+                case Terrain.Fertile: return Fertile;
                 default: return Grass;
             }
         }
@@ -116,10 +119,93 @@ namespace HeroTown.Game
                     Part(t, PrimitiveType.Cube, Color.white, new Vector3(0.25f, 1.2f, 0), new Vector3(0.5f, 0.1f, 0.75f), new Vector3(15, 0, 0));
                     Part(t, PrimitiveType.Cylinder, new Color(1f, 0.95f, 0.5f), new Vector3(0.25f, 0.72f, 0.05f), new Vector3(0.18f, 0.12f, 0.18f));
                     break;
+                case Ids.LemonPicker:
+                    Hut(t, new Color(1f, 0.88f, 0.25f));
+                    break;
+                case Ids.Forager:
+                    Hut(t, new Color(0.8f, 0.2f, 0.35f));
+                    break;
+                case Ids.Woodcutter:
+                    Hut(t, new Color(0.45f, 0.3f, 0.18f));
+                    Part(t, PrimitiveType.Cylinder, Wood, new Vector3(0.45f, 0.12f, 0.35f), new Vector3(0.2f, 0.12f, 0.2f), new Vector3(0, 0, 90));
+                    break;
+                case Ids.SugarCaneFarm:
+                    Part(t, PrimitiveType.Cube, new Color(0.4f, 0.28f, 0.16f), new Vector3(0, 0.03f, 0), new Vector3(1.3f, 0.06f, 1.1f));
+                    var cane = new Color(0.55f, 0.8f, 0.35f);
+                    for (int x = -2; x <= 2; x++)
+                        for (int z = -1; z <= 1; z++)
+                            Part(t, PrimitiveType.Cylinder, cane, new Vector3(x * 0.25f, 0.3f, z * 0.3f), new Vector3(0.06f, 0.28f, 0.06f));
+                    break;
+                case Ids.Town:
+                    // A little cluster of houses, a tower and a flag: the town seen from out in its area.
+                    var wall = new Color(0.9f, 0.85f, 0.72f);
+                    var roofRed = new Color(0.72f, 0.28f, 0.2f);
+                    foreach (var (x, z, s) in new[] { (-0.35f, 0.2f, 0.5f), (0.35f, 0.25f, 0.45f), (0f, -0.3f, 0.55f) })
+                    {
+                        Part(t, PrimitiveType.Cube, wall, new Vector3(x, s * 0.5f, z), new Vector3(s, s, s * 0.9f));
+                        Part(t, PrimitiveType.Cube, roofRed, new Vector3(x, s + 0.12f, z), new Vector3(s * 0.75f, s * 0.75f, s * 0.95f), new Vector3(0, 0, 45));
+                    }
+                    Part(t, PrimitiveType.Cylinder, new Color(0.7f, 0.68f, 0.62f), new Vector3(0.1f, 0.6f, 0.45f), new Vector3(0.3f, 0.6f, 0.3f));
+                    Part(t, PrimitiveType.Cube, Wood, new Vector3(0.1f, 1.5f, 0.45f), new Vector3(0.04f, 0.6f, 0.04f));
+                    Part(t, PrimitiveType.Cube, new Color(0.25f, 0.45f, 0.85f), new Vector3(0.28f, 1.65f, 0.45f), new Vector3(0.32f, 0.2f, 0.02f));
+                    break;
+                case Ids.WorkerHome:
+                    Part(t, PrimitiveType.Cube, new Color(0.9f, 0.85f, 0.72f), new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.75f));
+                    Part(t, PrimitiveType.Cube, new Color(0.55f, 0.3f, 0.2f), new Vector3(0, 0.85f, 0), new Vector3(0.65f, 0.65f, 0.8f), new Vector3(0, 0, 45));
+                    Part(t, PrimitiveType.Cube, new Color(0.35f, 0.22f, 0.14f), new Vector3(0, 0.25f, -0.38f), new Vector3(0.22f, 0.4f, 0.02f));
+                    break;
                 default:
                     Part(t, PrimitiveType.Cube, Color.magenta, new Vector3(0, 0.4f, 0), Vector3.one * 0.8f);
                     break;
             }
+            return root;
+        }
+
+        /// <summary>A small gatherer's hut with a coloured roof to tell them apart.</summary>
+        static void Hut(Transform t, Color roof)
+        {
+            Part(t, PrimitiveType.Cube, new Color(0.72f, 0.55f, 0.36f), new Vector3(0, 0.25f, 0), new Vector3(0.7f, 0.5f, 0.6f));
+            Part(t, PrimitiveType.Cube, roof, new Vector3(0, 0.6f, 0), new Vector3(0.5f, 0.5f, 0.68f), new Vector3(0, 0, 45));
+            Part(t, PrimitiveType.Cube, new Color(0.3f, 0.2f, 0.12f), new Vector3(0, 0.2f, -0.31f), new Vector3(0.18f, 0.32f, 0.02f));
+        }
+
+        /// <summary>Furrows on fertile land.</summary>
+        public static GameObject Furrows(Transform parent)
+        {
+            var root = Root("Furrows", parent);
+            var color = new Color(0.33f, 0.24f, 0.14f);
+            for (int i = -2; i <= 2; i++)
+            {
+                var f = Part(root.transform, PrimitiveType.Cube, color, new Vector3(i * 0.28f, 0.02f, 0), new Vector3(0.1f, 0.04f, 1.2f - Mathf.Abs(i) * 0.25f));
+                Object.Destroy(f.GetComponent<Collider>());
+            }
+            return root;
+        }
+
+        /// <summary>Flat stepping stones on a path tile.</summary>
+        public static GameObject PathStones(Transform parent, int seed)
+        {
+            var root = Root("Path", parent);
+            var rand = new System.Random(seed);
+            var color = new Color(0.78f, 0.72f, 0.6f);
+            for (int i = 0; i < 5; i++)
+            {
+                var pos = new Vector3((float)rand.NextDouble() - 0.5f, 0.02f, (float)rand.NextDouble() - 0.5f);
+                var s = Part(root.transform, PrimitiveType.Cylinder, color, pos, new Vector3(0.3f, 0.02f, 0.3f));
+                Object.Destroy(s.GetComponent<Collider>());
+            }
+            return root;
+        }
+
+        /// <summary>A worker walking the paths with goods.</summary>
+        public static GameObject Carter(Transform parent)
+        {
+            var root = Root("Carter", parent);
+            var body = Part(root.transform, PrimitiveType.Capsule, new Color(0.85f, 0.5f, 0.2f), new Vector3(0, 0.3f, 0), new Vector3(0.22f, 0.25f, 0.18f));
+            var head = Part(root.transform, PrimitiveType.Sphere, new Color(0.96f, 0.8f, 0.65f), new Vector3(0, 0.65f, 0), Vector3.one * 0.2f);
+            var crate = Part(root.transform, PrimitiveType.Cube, new Color(0.7f, 0.5f, 0.3f), new Vector3(0, 0.4f, 0.18f), Vector3.one * 0.2f);
+            crate.name = "Crate";
+            foreach (var c in new[] { body, head, crate }) Object.Destroy(c.GetComponent<Collider>());
             return root;
         }
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace HeroTown.Simulation
 {
-    public enum Terrain { Grass, Dirt, Stone, Water }
+    public enum Terrain { Grass, Dirt, Stone, Water, Fertile }
 
     public sealed class HexTile
     {
@@ -13,6 +13,8 @@ namespace HeroTown.Simulation
         public ResourceNode Node { get; set; }
         public Building Building { get; set; }
         public EnemyGroup Enemy { get; set; }
+        /// <summary>Carters travel only along path tiles (factory areas).</summary>
+        public bool HasPath { get; set; }
 
         public HexTile(HexCoord coord, Terrain terrain)
         {
@@ -20,7 +22,7 @@ namespace HeroTown.Simulation
             Terrain = terrain;
         }
 
-        public bool IsEmpty => Node == null && Building == null && Enemy == null;
+        public bool IsEmpty => Node == null && Building == null && Enemy == null && !HasPath;
         public bool IsBuildable => !Fogged && IsEmpty && Terrain != Terrain.Water;
         public bool IsWalkable => Terrain != Terrain.Water && Building == null && Node == null;
     }

@@ -37,7 +37,12 @@ namespace HeroTown.Game
             public GameObject Go;
             public Renderer Renderer;
             public GameObject Mist;
+            public GameObject Decor;
+            public string DecorKind;
         }
+
+        readonly Dictionary<Building, GameObject> problemMarkers = new Dictionary<Building, GameObject>();
+        readonly Dictionary<Delivery, GameObject> carters = new Dictionary<Delivery, GameObject>();
 
         public HexMap Map => map;
         public Vector3 Origin => transform.position;
@@ -79,6 +84,7 @@ namespace HeroTown.Game
             if (session == null) return;
             if (session.Version != seenVersion) Refresh();
             if (map == session.TownMap) UpdateHeroes();
+            UpdateCarters();
         }
 
         void Refresh()
@@ -88,8 +94,23 @@ namespace HeroTown.Game
             foreach (var tile in map.Tiles)
             {
                 var visual = tiles[tile.Coord];
-                var color = tile.Fogged ? Placeholders.Fog : Placeholders.TerrainColor(tile.Terrain);
+                var color = tile.Fogged ? Placeholders.Fog
+                    : tile.HasPath ? Placeholders.PathColor
+                    : Placeholders.TerrainColor(tile.Terrain);
                 visual.Renderer.sharedMaterial = Placeholders.Mat(color);
+
+                string decor = tile.Fogged ? null
+                    : tile.HasPath ? "path"
+                    : tile.Terrain == Terrain.Fertile && tile.Building == null ? "furrows"
+                    : null;
+                if (decor != visual.DecorKind)
+                {
+                    if (visual.Decor != null) Destroy(visual.Decor);
+                    visual.Decor = decor == "path" ? Placeholders.PathStones(visual.Go.transform, tile.Coord.GetHashCode())
+                        : decor == "furrows" ? Placeholders.Furrows(visual.Go.transform)
+                        : null;
+                    visual.DecorKind = decor;
+                }
                 float y = tile.Terrain == Terrain.Water ? -0.08f : 0f;
                 var p = visual.Go.transform.position;
                 visual.Go.transform.position = new Vector3(p.x, y, p.z);
@@ -127,6 +148,24 @@ namespace HeroTown.Game
                 Punch.On(go);
             }
 
+            // A red marker over any building with a problem (no workers, output full...).
+            foreach (var building in session.Buildings.Where(b => b.Map == map))
+            {
+                problemMarkers.TryGetValue(building, out var marker);
+                bool problem = building.IsProblem && !(building.Status == BuildingStatus.NoWorkers && building.Def.RecipeIds.Length > 0);
+                if (problem && marker == null)
+                {
+                    marker = Placeholders.Marker(transform, new Color(0.95f, 0.3f, 0.15f));
+                    marker.transform.position = WorldOf(building.Coord) + Vector3.up * 1.7f;
+                    problemMarkers[building] = marker;
+                }
+                else if (!problem && marker != null)
+                {
+                    Destroy(marker);
+                    problemMarkers.Remove(building);
+                }
+            }
+
             // Enemy groups are always visible, even in the mist. Rebuild when membership changes (risen heroes).
             var liveGroups = new HashSet<EnemyGroup>(session.EnemyGroups.Where(g => g.Map == map));
             foreach (var group in liveGroups)
@@ -144,6 +183,48 @@ namespace HeroTown.Game
             {
                 Destroy(entities[stale]);
                 entities.Remove(stale);
+            }
+        }
+
+        /// <summary>Moves a little figure along each delivery route; hidden while the carter waits at the source.</summary>
+        void UpdateCarters()
+        {
+            var live = new HashSet<Delivery>();
+            foreach (var building in session.Buildings)
+            {
+                if (building.Map != map) continue;
+                foreach (var delivery in building.Deliveries)
+                {
+                    live.Add(delivery);
+                    if (!carters.TryGetValue(delivery, out var go))
+                    {
+                        go = Placeholders.Carter(transform);
+                        carters[delivery] = go;
+                    }
+
+                    bool moving = delivery.Route != null && delivery.Length > 0
+                        && (delivery.State == CarterState.Delivering || delivery.State == CarterState.Returning);
+                    if (go.activeSelf != moving) go.SetActive(moving);
+                    if (!moving) continue;
+
+                    var route = delivery.Route;
+                    float along = Mathf.Clamp(delivery.Progress, 0f, delivery.Length);
+                    if (delivery.State == CarterState.Returning) along = delivery.Length - along;
+                    int i = Mathf.Min(Mathf.FloorToInt(along), delivery.Length - 1);
+                    var from = WorldOf(route[i]);
+                    var to = WorldOf(route[i + 1]);
+                    var pos = Vector3.Lerp(from, to, along - i);
+                    var heading = delivery.State == CarterState.Returning ? from - to : to - from;
+                    go.transform.position = pos;
+                    if (heading.sqrMagnitude > 0.001f) go.transform.rotation = Quaternion.LookRotation(heading);
+                    go.transform.Find("Crate").gameObject.SetActive(delivery.IsCarrying);
+                }
+            }
+
+            foreach (var gone in carters.Keys.Where(d => !live.Contains(d)).ToList())
+            {
+                Destroy(carters[gone]);
+                carters.Remove(gone);
             }
         }
 

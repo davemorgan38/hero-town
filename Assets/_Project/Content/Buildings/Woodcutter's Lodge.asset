@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96255aabbdb76e64981e919e79e5b021, type: 3}
+  m_Name: Woodcutter's Lodge
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.BuildingAsset
+  id: woodcutter
+  displayName: Woodcutter's Lodge
+  Description: Chops wood from a connected Oak Tree.
+  Placement: 0
+  Cost:
+  - Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
+    Amount: 3
+  MaxCount: 0
+  Buildable: 1
+  AutoRecipe: {fileID: 11400000, guid: 2eaeef6e1f254944786830b18763de1a, type: 2}
+  RequiredNode: {fileID: 11400000, guid: 1c62e0434bcaa054abbcb79f588065eb, type: 2}
+  RestrictTerrain: 0
+  RequiredTerrain: 4
+  UsesTownStock: 0
+  Recipes: []
+  OutputCapacity: 10
+  InputCapacity: 10
+  IsTown: 0
+  WorkerSlots: 1
+  CarterSlots: 1
+  Housing: 0
+  Prefab: {fileID: 0}

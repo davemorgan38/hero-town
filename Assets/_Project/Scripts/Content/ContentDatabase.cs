@@ -21,6 +21,21 @@ namespace HeroTown.Content
         [Searchable] public List<HeroAsset> Heroes = new List<HeroAsset>();
         [Searchable] public List<EnemyAsset> Enemies = new List<EnemyAsset>();
 
+        [BoxGroup("Rules"), Tooltip("Paid per path tile; refunded when removed.")]
+        public ItemStack PathCost;
+        [BoxGroup("Rules"), MinValue(1), Tooltip("Items a carter carries per trip.")]
+        public int CarterCapacity = 5;
+        [BoxGroup("Rules"), MinValue(0.1f), SuffixLabel("tiles/sec")]
+        public float CarterSpeed = 1.5f;
+        [BoxGroup("Rules"), MinValue(1), SuffixLabel("game hours"), Tooltip("Workers are fed and paid this often.")]
+        public float PaydayHours = 12f;
+        [BoxGroup("Rules"), MinValue(0), Tooltip("Food each worker eats per payday, from the town.")]
+        public int WorkerFoodPerPayday = 1;
+        [BoxGroup("Rules"), MinValue(0), Tooltip("Gold each worker is paid per payday. 0 until heroes arrive regularly.")]
+        public int WorkerGoldPerPayday;
+        [BoxGroup("Rules"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("Time for a new worker to fill an empty bed.")]
+        public float WorkerArrivalHours = 1f;
+
         Dictionary<string, GameObject> prefabs;
 
         public IEnumerable<ContentAsset> All =>
@@ -38,6 +53,16 @@ namespace HeroTown.Content
             foreach (var a in Cards.Where(a => a != null)) db.Cards.Add(a.ToSim());
             foreach (var a in Heroes.Where(a => a != null)) db.Heroes.Add(a.ToSim());
             foreach (var a in Enemies.Where(a => a != null)) db.Enemies.Add(a.ToSim());
+            db.Rules = new GameRules
+            {
+                PathCost = PathCost.ToSim(),
+                CarterCapacity = CarterCapacity,
+                CarterSpeed = CarterSpeed,
+                PaydayHours = PaydayHours,
+                WorkerFoodPerPayday = WorkerFoodPerPayday,
+                WorkerGoldPerPayday = WorkerGoldPerPayday,
+                WorkerArrivalHours = WorkerArrivalHours,
+            };
             return db;
         }
 
@@ -98,7 +123,12 @@ namespace HeroTown.Content
             {
                 foreach (var c in b.Cost) MustBeRegistered(b, c.Item);
                 foreach (var r in b.Recipes) MustBeRegistered(b, r);
+                MustBeRegistered(b, b.AutoRecipe);
+                MustBeRegistered(b, b.RequiredNode);
             }
+            if (PathCost.Item == null) errors.Add("Database: Rules > Path Cost has no item");
+            else if (!registered.Contains(PathCost.Item)) errors.Add($"Database: Path Cost uses {PathCost.Item.name}, which is not in the Content Database");
+            if (Buildings.Count(b => b != null && b.IsTown) > 1) errors.Add("Database: more than one building is marked as the town");
             foreach (var h in Heroes.Where(a => a != null))
             {
                 foreach (var c in h.Cards) MustBeRegistered(h, c);

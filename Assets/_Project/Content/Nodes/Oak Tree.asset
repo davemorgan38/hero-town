@@ -16,5 +16,5 @@ MonoBehaviour:
   displayName: Oak Tree
   Yield: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
   YieldAmount: 1
-  HarvestCooldown: 0.4
+  HarvestSeconds: 1.2
   Prefab: {fileID: 0}

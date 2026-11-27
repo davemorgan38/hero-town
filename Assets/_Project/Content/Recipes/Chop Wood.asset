@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6234f2662652ded4bb9357335a9f0f70, type: 3}
+  m_Name: Chop Wood
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.RecipeAsset
+  id: chop_wood
+  displayName: Chop Wood
+  Inputs: []
+  Output:
+    Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
+    Amount: 1
+  CraftSeconds: 5

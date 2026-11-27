@@ -15,7 +15,7 @@ namespace HeroTown.Game
     /// </summary>
     public sealed class GameController : MonoBehaviour
     {
-        static readonly Vector3 FactoryOrigin = Vector3.zero;
+        static readonly Vector3 AreaOrigin = Vector3.zero;
         static readonly Vector3 TownOrigin = new Vector3(40f, 0f, 0f);
 
         [SerializeField, Tooltip("All game content. Lives at Assets/_Project/Content/ContentDatabase.asset.")]
@@ -30,7 +30,7 @@ namespace HeroTown.Game
         public GameView CurrentView { get; private set; }
 
         CameraRig cameraRig;
-        MapView factoryView;
+        MapView areaView;
         MapView townView;
         VisualElement uiRoot;
         GameObject hoverMarker;
@@ -59,7 +59,7 @@ namespace HeroTown.Game
             cameraRig = cam.gameObject.AddComponent<CameraRig>();
             cameraRig.Init(cam);
 
-            factoryView = CreateMapView("Factory Map", Session.FactoryMap, FactoryOrigin);
+            areaView = CreateMapView("Area Map", Session.AreaMap, AreaOrigin);
             townView = CreateMapView("Town Map", Session.TownMap, TownOrigin);
 
             hoverMarker = Placeholders.Marker(transform, Color.green);
@@ -69,7 +69,7 @@ namespace HeroTown.Game
             pointer.SetActive(false);
 
             CreateUi();
-            SwitchView(playTutorial ? GameView.Town : GameView.Factory, instant: true);
+            SwitchView(playTutorial ? GameView.Town : GameView.Area, instant: true);
 
             if (playTutorial)
             {
@@ -123,6 +123,16 @@ namespace HeroTown.Game
             Hud = new HudView(uiRoot, Session);
             Hud.ViewRequested += v => SwitchView(v, instant: false);
             Hud.PauseToggled += TogglePause;
+            Hud.PathToolToggled += () => SetPathTool(!pathTool);
+            Hud.BuildClicked += () =>
+            {
+                if (!Dialogue.IsOpen) OpenBuildMenu();
+            };
+            Hud.TownStockClicked += () =>
+            {
+                var town = Session.Buildings.FirstOrDefault(b => b.Def.IsTown);
+                if (town != null && !Dialogue.IsOpen) Panels.OpenBuilding(Modal, Session, town);
+            };
             Hud.HeroCardClicked += hero => Panels.OpenHero(Modal, Session, hero);
             Hud.BuildingCardDragged += (def, screen) => ShowPlacementPreview(def, screen);
             Hud.BuildingCardDropped += DropBuildingCard;
@@ -151,16 +161,77 @@ namespace HeroTown.Game
             if (keyboard == null) return;
             if (keyboard.spaceKey.wasPressedThisFrame && Dialogue.IsOpen) Dialogue.Advance();
             if (keyboard.escapeKey.wasPressedThisFrame && Modal.IsOpen && Session.ActiveBattle == null) Modal.Close();
+            else if (keyboard.escapeKey.wasPressedThisFrame && pathTool) SetPathTool(false);
+            if (keyboard.rKey.wasPressedThisFrame && !Modal.IsOpen) SetPathTool(!pathTool);
             if (keyboard.pKey.wasPressedThisFrame) TogglePause();
             if (keyboard.tabKey.wasPressedThisFrame && !Modal.IsOpen)
-                SwitchView(CurrentView == GameView.Factory ? GameView.Town : GameView.Factory, instant: false);
+                SwitchView(CurrentView == GameView.Area ? GameView.Town : GameView.Area, instant: false);
             cameraRig.InputEnabled = !Modal.IsOpen;
+        }
+
+        // ------------------------------------------------------------------ path tool
+
+        bool pathTool;
+        bool pathCostWarned;
+
+        public bool PathToolActive => pathTool;
+
+        public void SetPathTool(bool on)
+        {
+            pathTool = on && CurrentView == GameView.Area;
+            pathCostWarned = false;
+            Hud.SetPathTool(pathTool, CurrentView == GameView.Area);
+            if (!pathTool) hoverMarker.SetActive(false);
+        }
+
+        /// <summary>Hold left to paint paths across tiles, hold right to remove them.</summary>
+        void HandlePathTool(Mouse mouse)
+        {
+            var screen = mouse.position.ReadValue();
+            TileRef tile = null;
+            if (!Modal.IsOpen && !Dialogue.IsOpen && !IsOverUi(screen) && Raycast(screen, out var hit))
+                tile = hit.collider.GetComponent<TileRef>();
+            if (tile == null || tile.Map != Session.AreaMap)
+            {
+                hoverMarker.SetActive(false);
+                return;
+            }
+
+            var tileData = tile.Map.Get(tile.Coord);
+            bool canLay = Session.CanLayPath(tile.Map, tile.Coord);
+            hoverMarker.SetActive(true);
+            hoverMarker.transform.position = HexLayout.ToWorld(tile.Coord, MapOrigin(tile.Map)) + Vector3.up * 0.8f;
+            hoverMarker.GetComponentInChildren<Renderer>().sharedMaterial =
+                Placeholders.Mat(tileData.HasPath ? new Color(1f, 0.85f, 0.2f) : canLay ? Color.green : Color.red);
+
+            if (mouse.leftButton.isPressed && !tileData.HasPath)
+            {
+                if (canLay)
+                {
+                    Session.LayPath(tile.Map, tile.Coord);
+                }
+                else if (mouse.leftButton.wasPressedThisFrame && tileData.IsBuildable && !pathCostWarned)
+                {
+                    var cost = Session.Content.Rules.PathCost;
+                    Hud.Toast($"Each path tile costs {cost.Amount} {Session.Content.ItemName(cost.ItemId)}.", warning: true);
+                    pathCostWarned = true;
+                }
+            }
+            else if (mouse.rightButton.isPressed && tileData.HasPath)
+            {
+                Session.RemovePath(tile.Map, tile.Coord);
+            }
         }
 
         void HandleWorldPointer()
         {
             var mouse = Mouse.current;
             if (mouse == null || Hud.IsDragging) return;
+            if (pathTool)
+            {
+                HandlePathTool(mouse);
+                return;
+            }
             if (!mouse.leftButton.wasPressedThisFrame) return;
             if (Modal.IsOpen || Dialogue.IsOpen) return;
             var screen = mouse.position.ReadValue();
@@ -194,11 +265,10 @@ namespace HeroTown.Game
             switch (entity.Entity)
             {
                 case ResourceNode node:
-                    if (Session.Harvest(node))
-                    {
-                        Punch.On(entity.gameObject);
-                        Hud.Float($"+{node.Def.YieldAmount} {Session.Content.ItemName(node.Def.YieldItemId)}", entity.transform.position + Vector3.up * 1.5f, cameraRig.Camera);
-                    }
+                    Session.Harvest(node); // takes a moment; a bar shows progress and "+1" floats up when done
+                    break;
+                case Building building when building.Def.IsTown:
+                    SwitchView(GameView.Town, instant: false); // clicking the town takes you back into it
                     break;
                 case Building building:
                     Panels.OpenBuilding(Modal, Session, building);
@@ -225,16 +295,21 @@ namespace HeroTown.Game
                 Hud.Toast("This land is shrouded in mist. Defeat the undead here to claim it.");
                 return;
             }
-            if (!tile.IsBuildable) return;
+        }
+
+        void OpenBuildMenu()
+        {
             Panels.OpenBuildMenu(Modal, Session, def =>
             {
                 if (Session.CreateBuildingCard(def.Id))
                 {
                     Modal.Close();
-                    Hud.Toast($"{def.Name} added to your cards. Drag it onto a tile in the {def.Placement} view.");
+                    Hud.Toast($"{def.Name} added to your cards. Drag it onto a tile {WhereBuilt(def)}.");
                 }
             });
         }
+
+        public static string WhereBuilt(BuildingDef def) => def.Placement == MapKind.Town ? "in town" : "out in the area";
 
         void StartBattle(EnemyGroup group, Hero[] team)
         {
@@ -272,24 +347,25 @@ namespace HeroTown.Game
                 Hud.Toast("That tile is already taken.", warning: true);
                 return;
             }
-            if (def.Placement != tile.Map.Kind)
+            var problem = Session.PlacementProblem(def, tile.Map, tile.Coord);
+            if (problem != null)
             {
-                Hud.Toast($"A {def.Name} goes in the {def.Placement} view.", warning: true);
+                Hud.Toast(problem, warning: true);
                 return;
             }
-            if (Session.PlaceBuildingCard(def, tile.Map, tile.Coord) == null)
-                Hud.Toast("You can't build there.", warning: true);
+            Session.PlaceBuildingCard(def, tile.Map, tile.Coord);
         }
 
-        Vector3 MapOrigin(HexMap map) => map == Session.TownMap ? TownOrigin : FactoryOrigin;
+        Vector3 MapOrigin(HexMap map) => map == Session.TownMap ? TownOrigin : AreaOrigin;
 
         // ------------------------------------------------------------------ helpers used by the tutorial
 
         public void SwitchView(GameView view, bool instant)
         {
             CurrentView = view;
-            cameraRig.LookAt(view == GameView.Town ? TownOrigin : FactoryOrigin, instant);
+            cameraRig.LookAt(view == GameView.Town ? TownOrigin : AreaOrigin, instant);
             Hud.SetView(view);
+            SetPathTool(pathTool);
         }
 
         public void TogglePause()
@@ -303,7 +379,7 @@ namespace HeroTown.Game
             GameObject go = null;
             if (entity != null)
             {
-                go = factoryView.ViewOf(entity);
+                go = areaView.ViewOf(entity);
                 if (go == null) go = townView.ViewOf(entity);
             }
             pointerTarget = go != null ? go.transform : null;
@@ -314,6 +390,18 @@ namespace HeroTown.Game
             bool show = pointerTarget != null && pointerTarget.gameObject.activeInHierarchy;
             if (pointer.activeSelf != show) pointer.SetActive(show);
             if (show) pointer.transform.position = pointerTarget.position + Vector3.up * 2.2f;
+
+            var gathering = Session.HarvestingNode;
+            var nodeView = gathering == null ? null : ViewOfEntity(gathering);
+            Hud.ShowHarvest(nodeView != null ? nodeView.transform.position + Vector3.up * 1.7f : (Vector3?)null,
+                Session.HarvestProgress, cameraRig.Camera);
+        }
+
+        GameObject ViewOfEntity(object entity)
+        {
+            var go = areaView.ViewOf(entity);
+            if (go == null) go = townView.ViewOf(entity);
+            return go;
         }
 
         public void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
@@ -325,12 +413,22 @@ namespace HeroTown.Game
                 case GameEventType.Notice:
                     Hud.Toast(e.Message, warning: true);
                     break;
+                case GameEventType.Harvested when e.Subject is ResourceNode node:
+                    var view = ViewOfEntity(node);
+                    if (view != null)
+                    {
+                        Punch.On(view);
+                        Hud.Float(e.Message, view.transform.position + Vector3.up * 1.5f, cameraRig.Camera);
+                    }
+                    break;
                 case GameEventType.HeroNeedMet:
                 case GameEventType.HeroReady:
                 case GameEventType.ReviewPosted:
                 case GameEventType.HeroDied:
                 case GameEventType.CraftCompleted:
                 case GameEventType.BuildingPlaced:
+                case GameEventType.WorkerArrived:
+                case GameEventType.Payday:
                     Hud.Toast(e.Message);
                     break;
             }

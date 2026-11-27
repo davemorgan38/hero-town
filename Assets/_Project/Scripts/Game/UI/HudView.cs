@@ -9,7 +9,7 @@ using static HeroTown.Game.UI.UiKit;
 
 namespace HeroTown.Game.UI
 {
-    public enum GameView { Factory, Town }
+    public enum GameView { Area, Town }
 
     /// <summary>Always-on UI: top bar, objective, toasts, floating text and the card tray.</summary>
     public sealed class HudView
@@ -19,9 +19,14 @@ namespace HeroTown.Game.UI
         readonly Label clock;
         readonly Label gold;
         readonly Label status;
-        readonly Button factoryTab;
-        readonly Button townTab;
+        readonly Button viewButton;
+        readonly VisualElement harvestBar;
+        GameView currentView = GameView.Town;
         readonly Button pauseButton;
+        readonly Button pathsButton;
+        readonly Label workers;
+        readonly Label store;
+        readonly Label toolHint;
         readonly VisualElement objective;
         readonly Label objectiveTitle;
         readonly Label objectiveText;
@@ -37,6 +42,9 @@ namespace HeroTown.Game.UI
 
         public event Action<GameView> ViewRequested;
         public event Action PauseToggled;
+        public event Action PathToolToggled;
+        public event Action BuildClicked;
+        public event Action TownStockClicked;
         public event Action<Hero> HeroCardClicked;
         public event Action<BuildingDef, Vector2> BuildingCardDragged;
         public event Action<BuildingDef, Vector2> BuildingCardDropped;
@@ -51,11 +59,26 @@ namespace HeroTown.Game.UI
             clock = Text("", "top-bar__item");
             gold = Text("", "top-bar__item top-bar__gold");
             status = Text("", "top-bar__item subtle");
-            factoryTab = Btn("Factory", () => ViewRequested?.Invoke(GameView.Factory), "btn btn--secondary");
-            townTab = Btn("Town", () => ViewRequested?.Invoke(GameView.Town), "btn btn--secondary");
+            viewButton = Btn("Leave Town", () => ViewRequested?.Invoke(currentView == GameView.Town ? GameView.Area : GameView.Town));
             pauseButton = Btn("Pause", () => PauseToggled?.Invoke(), "btn btn--secondary");
-            root.Add(El("top-bar", Text("HERO TOWN", "top-bar__item title"), clock, gold, status,
-                El("top-bar__spacer"), El("view-tabs", factoryTab, townTab), pauseButton));
+            pathsButton = Btn("Paths", () => PathToolToggled?.Invoke(), "btn btn--secondary");
+            workers = Text("", "top-bar__item");
+            root.Add(El("top-bar", Text("HERO TOWN", "top-bar__item title"), clock, gold, workers, status,
+                El("top-bar__spacer"), pathsButton, viewButton, pauseButton));
+
+            store = Text("", "store-strip");
+            store.tooltip = "Click to see the town's stock";
+            store.RegisterCallback<ClickEvent>(_ => TownStockClicked?.Invoke());
+            root.Add(store);
+
+            harvestBar = Progress(0f, "harvest-bar");
+            harvestBar.pickingMode = PickingMode.Ignore;
+            root.Add(harvestBar);
+            Show(harvestBar, false);
+            toolHint = Text("Path tool: click or drag to lay paths (1 wood each, from your cards or the town). Right-click to remove. Esc or R to finish.", "panel tool-hint");
+            toolHint.pickingMode = PickingMode.Ignore;
+            root.Add(toolHint);
+            Show(toolHint, false);
 
             objectiveTitle = Text("", "title");
             objectiveText = Text("", "body-text");
@@ -82,8 +105,27 @@ namespace HeroTown.Game.UI
 
         public void SetView(GameView view)
         {
-            factoryTab.EnableInClassList("view-tab--active", view == GameView.Factory);
-            townTab.EnableInClassList("view-tab--active", view == GameView.Town);
+            currentView = view;
+            viewButton.text = view == GameView.Town ? "Leave Town" : "Enter Town";
+        }
+
+        /// <summary>The small bar over a resource while the player gathers it by hand (null hides it).</summary>
+        public void ShowHarvest(Vector3? worldPos, float progress, Camera cam)
+        {
+            Show(harvestBar, worldPos.HasValue);
+            if (!worldPos.HasValue) return;
+            var screen = cam.WorldToScreenPoint(worldPos.Value);
+            var panelPos = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
+            harvestBar.style.left = panelPos.x;
+            harvestBar.style.top = panelPos.y;
+            SetProgress(harvestBar, progress);
+        }
+
+        public void SetPathTool(bool on, bool available)
+        {
+            pathsButton.EnableInClassList("view-tab--active", on);
+            pathsButton.SetEnabled(available);
+            Show(toolHint, on);
         }
 
         public void SetObjective(string title, string text)
@@ -120,6 +162,13 @@ namespace HeroTown.Game.UI
             gold.text = $"{session.Gold} gold";
             status.text = session.AreaCleared ? "Area: yours" : $"Undead nearby: {session.EnemyGroups.Count}";
             pauseButton.text = session.Clock.Paused ? "Resume" : "Pause";
+            workers.text = session.WorkerCapacity == 0 ? string.Empty : $"Workers {session.FreeWorkers} free / {session.Workers}";
+            workers.EnableInClassList("missing", session.UnpaidStrikes > 0);
+            store.text = session.HasTown
+                ? "In town: " + (session.TownStock.IsEmpty ? "nothing yet"
+                    : string.Join("   ", session.TownStock.Items.Select(s => $"{s.Amount} {session.Content.ItemName(s.ItemId)}")))
+                : string.Empty;
+            Show(store, session.HasTown);
 
             for (int i = activeFloaters.Count - 1; i >= 0; i--)
             {
@@ -144,6 +193,10 @@ namespace HeroTown.Game.UI
             trayVersion = session.Version;
             tray.Clear();
             tray.Add(Text("YOUR CARDS", "tray__label"));
+            var build = Card("Build", "+", "New building", "card--build");
+            build.tooltip = "Choose a building to make. It goes into your cards; drag it onto a tile.";
+            build.RegisterCallback<ClickEvent>(_ => BuildClicked?.Invoke());
+            tray.Add(build);
 
             foreach (var hero in session.ReadyHeroes)
             {
