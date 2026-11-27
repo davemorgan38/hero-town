@@ -3,8 +3,8 @@ using System.Collections.Generic;
 
 namespace HeroTown.Simulation
 {
-    // Static game data. For the vertical slice these are built in code (StarterContent);
-    // later they will be authored as ScriptableObjects and converted into these classes.
+    // Static game data, authored as ScriptableObjects (HeroTown.Content) and converted
+    // into these plain classes by ContentDatabase.Build(), so the simulation never touches Unity.
 
     public interface IDef
     {

@@ -3,6 +3,7 @@
     "rootNamespace": "HeroTown.Game",
     "references": [
         "HeroTown.Simulation",
+        "HeroTown.Content",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

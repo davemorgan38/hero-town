@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9295ca348fe9c1c459ffe539f34ab7a6, type: 3}
+  m_Name: Brannoc
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.HeroAsset
+  id: brannoc
+  displayName: Brannoc
+  Species: Human
+  HeroClass: Fighter
+  Level: 1
+  MaxHp: 12
+  Attack: 2
+  AttackInterval: 1
+  Ranged: 0
+  PreferredRow: 0
+  Cards:
+  - {fileID: 11400000, guid: 77aceeca9ab7d0f4482e0be748df9235, type: 2}
+  - {fileID: 11400000, guid: 77aceeca9ab7d0f4482e0be748df9235, type: 2}
+  - {fileID: 11400000, guid: 1b747e17606b5fb4c9f9b933c7924430, type: 2}
+  - {fileID: 11400000, guid: 1b747e17606b5fb4c9f9b933c7924430, type: 2}
+  - {fileID: 11400000, guid: c203251bccf4e6f428a53fa0b21775ec, type: 2}
+  Needs:
+  - {fileID: 11400000, guid: 9f5f49d17fb5d3840ad9980bf432befe, type: 2}
+  Gold: 15
+  PatienceDrainPerHour: 0
+  WalkSpeed: 1.5
+  VictoryQuote: Lemonade was cold, skeleton was colder. Five stars, would get thirsty again.
+  Prefab: {fileID: 0}

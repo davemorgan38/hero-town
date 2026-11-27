@@ -123,13 +123,21 @@ namespace HeroTown.Game
             return root;
         }
 
-        public static GameObject Enemy(Transform parent, int memberCount)
+        /// <summary>Up to four figures for an enemy group; uses <paramref name="memberPrefab"/> when one is set.</summary>
+        public static GameObject Enemy(Transform parent, int memberCount, GameObject memberPrefab = null)
         {
             var root = Root("EnemyGroup", parent);
             var bone = new Color(0.93f, 0.92f, 0.86f);
             for (int i = 0; i < Mathf.Min(memberCount, 4); i++)
             {
                 var offset = i == 0 ? Vector3.zero : Quaternion.Euler(0, 120 * i, 0) * new Vector3(0.4f, 0, 0);
+                if (memberPrefab != null)
+                {
+                    var figure = Object.Instantiate(memberPrefab, root.transform);
+                    figure.transform.localPosition = offset;
+                    MapView.EnsureClickable(figure);
+                    continue;
+                }
                 var t = Root("Skeleton", root.transform).transform;
                 t.localPosition = offset;
                 Part(t, PrimitiveType.Capsule, bone, new Vector3(0, 0.45f, 0), new Vector3(0.28f, 0.35f, 0.2f));

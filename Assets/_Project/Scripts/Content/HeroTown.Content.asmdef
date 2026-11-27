@@ -1,0 +1,16 @@
+{
+    "name": "HeroTown.Content",
+    "rootNamespace": "HeroTown.Content",
+    "references": [
+        "HeroTown.Simulation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

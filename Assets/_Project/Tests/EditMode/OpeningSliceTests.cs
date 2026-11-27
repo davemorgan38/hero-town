@@ -10,7 +10,7 @@ namespace HeroTown.Tests
         GameSession session;
 
         [SetUp]
-        public void SetUp() => session = StarterContent.CreateOpeningSession(seed: 42);
+        public void SetUp() => session = OpeningScenario.CreateSession(TestContent.Load().Build(), seed: 42);
 
         void Run(float seconds, float step = 0.1f)
         {

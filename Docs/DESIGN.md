@@ -51,7 +51,8 @@ Code layout:
 - `Assets/_Project/Scripts/Simulation`: pure C# game rules (`GameSession` is the root). No UnityEngine references (enforced by its asmdef).
 - `Assets/_Project/Scripts/Game`: Unity side. `GameController` (scene entry), `MapView` (hex maps), `Placeholders` (primitive stand-in models; swap for KayKit prefabs here), `UI/` (UI Toolkit built in code, styles in `Resources/UI/HeroTown.uss`), `TutorialDirector` (the opening script).
 - `Assets/_Project/Tests/EditMode`: NUnit tests, including a full play-through of the opening.
-- Content is defined in code in `StarterContent.cs` for now.
+- Content (items, nodes, recipes, buildings, cards, heroes, enemies) is ScriptableObject assets in `Assets/_Project/Content`, edited with Odin. `ContentDatabase.asset` lists them all; the GameController points at it. New asset: right-click > Create > Hero Town, then press "Collect all content assets" on the database. "Validate" checks for mistakes, and the Edit Mode tests run the same checks. Optional `Prefab` fields swap placeholders for real models.
+- `Ids.cs`/`OpeningScenario.cs` in the simulation hold the ids code relies on and the opening map layout.
 
 Controls: click to harvest/build/interact, drag building cards onto tiles, Tab switches Factory/Town, WASD pans, wheel zooms, P pauses, Space advances dialogue, Esc closes panels.
 
@@ -64,6 +65,6 @@ Not built yet (deliberately left out of the slice):
 - Real art, animation, audio, game feel (Feel/DOTween installed, not used yet).
 
 Next steps to consider:
-- Move content from `StarterContent.cs` to ScriptableObjects edited with Odin.
+- ~~Move content to ScriptableObjects~~ (done).
 - Import the KayKit packs and replace `Placeholders`.
 - Workers + paths + a second production chain (e.g. mining camp -> smelter) to prove the factory loop.

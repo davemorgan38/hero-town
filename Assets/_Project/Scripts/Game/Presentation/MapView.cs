@@ -26,6 +26,7 @@ namespace HeroTown.Game
         HexMap map;
         Mesh tileMesh;
         int seenVersion = -1;
+        System.Func<string, GameObject> prefabFor;
 
         readonly Dictionary<HexCoord, TileVisual> tiles = new Dictionary<HexCoord, TileVisual>();
         readonly Dictionary<object, GameObject> entities = new Dictionary<object, GameObject>();
@@ -41,10 +42,12 @@ namespace HeroTown.Game
         public HexMap Map => map;
         public Vector3 Origin => transform.position;
 
-        public void Init(GameSession session, HexMap map)
+        /// <param name="prefabFor">Returns the model for a content id, or null to use a placeholder.</param>
+        public void Init(GameSession session, HexMap map, System.Func<string, GameObject> prefabFor)
         {
             this.session = session;
             this.map = map;
+            this.prefabFor = prefabFor;
             tileMesh = HexLayout.CreatePrism(HexLayout.Size * 0.97f, HexLayout.TileHeight);
 
             foreach (var tile in map.Tiles)
@@ -108,7 +111,7 @@ namespace HeroTown.Game
                 bool visible = !map.Get(node.Coord).Fogged;
                 if (!entities.TryGetValue(node, out var go))
                 {
-                    go = Placeholders.Node(node.Def.Id, transform);
+                    go = Visual(node.Def.Id, () => Placeholders.Node(node.Def.Id, transform));
                     Place(go, node.Coord, node);
                     entities[node] = go;
                 }
@@ -118,7 +121,7 @@ namespace HeroTown.Game
             foreach (var building in session.Buildings.Where(b => b.Map == map))
             {
                 if (entities.ContainsKey(building)) continue;
-                var go = Placeholders.Building(building.Def.Id, transform);
+                var go = Visual(building.Def.Id, () => Placeholders.Building(building.Def.Id, transform));
                 Place(go, building.Coord, building);
                 entities[building] = go;
                 Punch.On(go);
@@ -131,7 +134,7 @@ namespace HeroTown.Game
                 if (entities.TryGetValue(group, out var existing) && existing.transform.childCount == Mathf.Min(group.Members.Count, 4) + 1)
                     continue;
                 if (existing != null) Destroy(existing);
-                var go = Placeholders.Enemy(transform, group.Members.Count);
+                var go = Placeholders.Enemy(transform, group.Members.Count, prefabFor?.Invoke(group.Members[0].Def.Id));
                 var marker = Placeholders.Marker(go.transform, new Color(0.9f, 0.2f, 0.2f));
                 marker.transform.localPosition = new Vector3(0, 1.6f, 0);
                 Place(go, group.Coord, group);
@@ -142,6 +145,29 @@ namespace HeroTown.Game
                 Destroy(entities[stale]);
                 entities.Remove(stale);
             }
+        }
+
+        /// <summary>The content's prefab if it has one (e.g. a KayKit model), otherwise the placeholder.</summary>
+        GameObject Visual(string contentId, System.Func<GameObject> placeholder)
+        {
+            var prefab = prefabFor?.Invoke(contentId);
+            if (prefab == null) return placeholder();
+            var go = Instantiate(prefab, transform);
+            EnsureClickable(go);
+            return go;
+        }
+
+        /// <summary>Imported models often have no colliders; add a box around the renderers so they can be clicked.</summary>
+        internal static void EnsureClickable(GameObject go)
+        {
+            if (go.GetComponentInChildren<Collider>() != null) return;
+            var renderers = go.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            var box = go.AddComponent<BoxCollider>();
+            box.center = go.transform.InverseTransformPoint(bounds.center);
+            box.size = go.transform.InverseTransformVector(bounds.size);
         }
 
         void Place(GameObject go, HexCoord coord, object entity)
@@ -157,7 +183,7 @@ namespace HeroTown.Game
             {
                 if (!heroes.TryGetValue(hero, out var go))
                 {
-                    go = Placeholders.Hero(transform, new Color(0.25f, 0.45f, 0.85f));
+                    go = Visual(hero.Def.Id, () => Placeholders.Hero(transform, new Color(0.25f, 0.45f, 0.85f)));
                     go.AddComponent<EntityRef>().Entity = hero;
                     var bubble = Placeholders.Marker(go.transform, new Color(1f, 0.9f, 0.3f));
                     bubble.name = "NeedBubble";

@@ -382,6 +382,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b11103f941be042428a96b33b343452f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HeroTown.Game::HeroTown.Game.GameController
+  content: {fileID: 11400000, guid: 259131663e14f98439b9989c942ca3ae, type: 2}
   seed: 1
   playTutorial: 1
 --- !u!1660057539 &9223372036854775807

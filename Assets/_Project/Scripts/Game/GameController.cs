@@ -1,4 +1,5 @@
 using System.Linq;
+using HeroTown.Content;
 using HeroTown.Game.UI;
 using HeroTown.Simulation;
 using UnityEngine;
@@ -17,6 +18,8 @@ namespace HeroTown.Game
         static readonly Vector3 FactoryOrigin = Vector3.zero;
         static readonly Vector3 TownOrigin = new Vector3(40f, 0f, 0f);
 
+        [SerializeField, Tooltip("All game content. Lives at Assets/_Project/Content/ContentDatabase.asset.")]
+        ContentDatabase content;
         [SerializeField] int seed = 1;
         [SerializeField] bool playTutorial = true;
 
@@ -37,7 +40,18 @@ namespace HeroTown.Game
 
         void Start()
         {
-            Session = StarterContent.CreateOpeningSession(seed);
+            if (content == null)
+            {
+                Debug.LogError("GameController has no Content Database assigned.", this);
+                enabled = false;
+                return;
+            }
+#if UNITY_EDITOR
+            var problems = content.Validate();
+            if (problems.Count > 0)
+                Debug.LogError("Content Database has problems:\n- " + string.Join("\n- ", problems), content);
+#endif
+            Session = OpeningScenario.CreateSession(content.Build(), seed);
             Session.EventRaised += OnGameEvent;
 
             SetUpLighting();
@@ -69,7 +83,7 @@ namespace HeroTown.Game
             var go = new GameObject(name);
             go.transform.position = origin;
             var view = go.AddComponent<MapView>();
-            view.Init(Session, map);
+            view.Init(Session, map, content.PrefabFor);
             return view;
         }
 
