@@ -1,0 +1,40 @@
+namespace HeroTown.Simulation
+{
+    public enum GameEventType
+    {
+        Harvested,
+        BuildingCardCreated,
+        BuildingPlaced,
+        CraftStarted,
+        CraftCompleted,
+        HeroArrived,
+        HeroNeedMet,
+        HeroReady,
+        HeroLeft,
+        HeroDied,
+        BattleStarted,
+        BattleWon,
+        BattleLost,
+        BattleRetreated,
+        AreaCleared,
+        ReviewPosted,
+        /// <summary>A warning for the player (output full, not enough resources...).</summary>
+        Notice,
+    }
+
+    public sealed class GameEvent
+    {
+        public GameEventType Type { get; }
+        public object Subject { get; }
+        public string Message { get; }
+
+        public GameEvent(GameEventType type, object subject = null, string message = null)
+        {
+            Type = type;
+            Subject = subject;
+            Message = message;
+        }
+
+        public override string ToString() => $"{Type}: {Message}";
+    }
+}

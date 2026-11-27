@@ -1,0 +1,191 @@
+using System.Collections.Generic;
+using System.Linq;
+using HeroTown.Simulation;
+using UnityEngine;
+using Terrain = HeroTown.Simulation.Terrain;
+
+namespace HeroTown.Game
+{
+    /// <summary>Identifies a hex tile under the cursor.</summary>
+    public sealed class TileRef : MonoBehaviour
+    {
+        [System.NonSerialized] public HexMap Map;
+        [System.NonSerialized] public HexCoord Coord;
+    }
+
+    /// <summary>Links a GameObject back to the simulation object it shows (node, building, enemy group, hero).</summary>
+    public sealed class EntityRef : MonoBehaviour
+    {
+        [System.NonSerialized] public object Entity;
+    }
+
+    /// <summary>Draws one <see cref="HexMap"/> and everything on it. Rebuilds pieces when the session version changes.</summary>
+    public sealed class MapView : MonoBehaviour
+    {
+        GameSession session;
+        HexMap map;
+        Mesh tileMesh;
+        int seenVersion = -1;
+
+        readonly Dictionary<HexCoord, TileVisual> tiles = new Dictionary<HexCoord, TileVisual>();
+        readonly Dictionary<object, GameObject> entities = new Dictionary<object, GameObject>();
+        readonly Dictionary<Hero, GameObject> heroes = new Dictionary<Hero, GameObject>();
+
+        sealed class TileVisual
+        {
+            public GameObject Go;
+            public Renderer Renderer;
+            public GameObject Mist;
+        }
+
+        public HexMap Map => map;
+        public Vector3 Origin => transform.position;
+
+        public void Init(GameSession session, HexMap map)
+        {
+            this.session = session;
+            this.map = map;
+            tileMesh = HexLayout.CreatePrism(HexLayout.Size * 0.97f, HexLayout.TileHeight);
+
+            foreach (var tile in map.Tiles)
+            {
+                var go = new GameObject($"Tile {tile.Coord}");
+                go.transform.SetParent(transform, false);
+                go.transform.position = HexLayout.ToWorld(tile.Coord, Origin);
+                go.AddComponent<MeshFilter>().sharedMesh = tileMesh;
+                var renderer = go.AddComponent<MeshRenderer>();
+                go.AddComponent<MeshCollider>().sharedMesh = tileMesh;
+                var tileRef = go.AddComponent<TileRef>();
+                tileRef.Map = map;
+                tileRef.Coord = tile.Coord;
+                tiles[tile.Coord] = new TileVisual { Go = go, Renderer = renderer };
+            }
+            Refresh();
+        }
+
+        public Vector3 WorldOf(HexCoord coord) => HexLayout.ToWorld(coord, Origin);
+
+        public GameObject ViewOf(object entity)
+        {
+            if (entity is Hero hero) return heroes.TryGetValue(hero, out var h) ? h : null;
+            return entity != null && entities.TryGetValue(entity, out var go) ? go : null;
+        }
+
+        void Update()
+        {
+            if (session == null) return;
+            if (session.Version != seenVersion) Refresh();
+            if (map == session.TownMap) UpdateHeroes();
+        }
+
+        void Refresh()
+        {
+            seenVersion = session.Version;
+
+            foreach (var tile in map.Tiles)
+            {
+                var visual = tiles[tile.Coord];
+                var color = tile.Fogged ? Placeholders.Fog : Placeholders.TerrainColor(tile.Terrain);
+                visual.Renderer.sharedMaterial = Placeholders.Mat(color);
+                float y = tile.Terrain == Terrain.Water ? -0.08f : 0f;
+                var p = visual.Go.transform.position;
+                visual.Go.transform.position = new Vector3(p.x, y, p.z);
+
+                if (tile.Fogged && visual.Mist == null)
+                {
+                    visual.Mist = Placeholders.Mist(visual.Go.transform, tile.Coord.GetHashCode());
+                }
+                else if (!tile.Fogged && visual.Mist != null)
+                {
+                    Destroy(visual.Mist);
+                    visual.Mist = null;
+                }
+            }
+
+            // Nodes: hidden while fogged.
+            foreach (var node in session.Nodes.Where(n => n.Map == map))
+            {
+                bool visible = !map.Get(node.Coord).Fogged;
+                if (!entities.TryGetValue(node, out var go))
+                {
+                    go = Placeholders.Node(node.Def.Id, transform);
+                    Place(go, node.Coord, node);
+                    entities[node] = go;
+                }
+                if (go.activeSelf != visible) go.SetActive(visible);
+            }
+
+            foreach (var building in session.Buildings.Where(b => b.Map == map))
+            {
+                if (entities.ContainsKey(building)) continue;
+                var go = Placeholders.Building(building.Def.Id, transform);
+                Place(go, building.Coord, building);
+                entities[building] = go;
+                Punch.On(go);
+            }
+
+            // Enemy groups are always visible, even in the mist. Rebuild when membership changes (risen heroes).
+            var liveGroups = new HashSet<EnemyGroup>(session.EnemyGroups.Where(g => g.Map == map));
+            foreach (var group in liveGroups)
+            {
+                if (entities.TryGetValue(group, out var existing) && existing.transform.childCount == Mathf.Min(group.Members.Count, 4) + 1)
+                    continue;
+                if (existing != null) Destroy(existing);
+                var go = Placeholders.Enemy(transform, group.Members.Count);
+                var marker = Placeholders.Marker(go.transform, new Color(0.9f, 0.2f, 0.2f));
+                marker.transform.localPosition = new Vector3(0, 1.6f, 0);
+                Place(go, group.Coord, group);
+                entities[group] = go;
+            }
+            foreach (var stale in entities.Keys.OfType<EnemyGroup>().Where(g => !liveGroups.Contains(g)).ToList())
+            {
+                Destroy(entities[stale]);
+                entities.Remove(stale);
+            }
+        }
+
+        void Place(GameObject go, HexCoord coord, object entity)
+        {
+            go.transform.position = WorldOf(coord);
+            go.transform.rotation = Quaternion.Euler(0f, (coord.GetHashCode() & 3) * 30f, 0f);
+            go.AddComponent<EntityRef>().Entity = entity;
+        }
+
+        void UpdateHeroes()
+        {
+            foreach (var hero in session.Heroes)
+            {
+                if (!heroes.TryGetValue(hero, out var go))
+                {
+                    go = Placeholders.Hero(transform, new Color(0.25f, 0.45f, 0.85f));
+                    go.AddComponent<EntityRef>().Entity = hero;
+                    var bubble = Placeholders.Marker(go.transform, new Color(1f, 0.9f, 0.3f));
+                    bubble.name = "NeedBubble";
+                    bubble.transform.localPosition = new Vector3(0, 1.45f, 0);
+                    heroes[hero] = go;
+                }
+
+                bool inTown = hero.State != HeroState.InBattle;
+                if (go.activeSelf != inTown) go.SetActive(inTown);
+                if (!inTown) continue;
+
+                var from = WorldOf(hero.Position);
+                var to = hero.NextStep.HasValue ? WorldOf(hero.NextStep.Value) : from;
+                var pos = Vector3.Lerp(from, to, hero.StepProgress);
+                go.transform.position = pos;
+                if ((to - from).sqrMagnitude > 0.001f)
+                    go.transform.rotation = Quaternion.Slerp(go.transform.rotation, Quaternion.LookRotation(to - from), Time.deltaTime * 10f);
+                else if (hero.TargetBuilding != null)
+                    go.transform.rotation = Quaternion.LookRotation(WorldOf(hero.TargetBuilding.Coord) - pos);
+
+                go.transform.Find("NeedBubble").gameObject.SetActive(!hero.AllNeedsMet);
+            }
+
+            foreach (var gone in heroes.Keys.Where(h => !session.Heroes.Contains(h)).ToList())
+            {
+                Destroy(heroes[gone]);
+                heroes.Remove(gone);
+            }
+        }
+    }
+}

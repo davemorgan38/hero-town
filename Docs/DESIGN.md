@@ -43,3 +43,27 @@ Living record of decisions made on top of the original concept notes
 
 ## First milestone
 - Vertical slice of the opening: wake in the abandoned town, harvest lemons/wood, build the lemonade stand, make lemonade, satisfy the level 1 hero, fight the lone skeleton, area clears.
+
+## Build status (vertical slice, playable)
+Open `Assets/_Project/Scenes/Main.unity` and press Play.
+
+Code layout:
+- `Assets/_Project/Scripts/Simulation`: pure C# game rules (`GameSession` is the root). No UnityEngine references (enforced by its asmdef).
+- `Assets/_Project/Scripts/Game`: Unity side. `GameController` (scene entry), `MapView` (hex maps), `Placeholders` (primitive stand-in models; swap for KayKit prefabs here), `UI/` (UI Toolkit built in code, styles in `Resources/UI/HeroTown.uss`), `TutorialDirector` (the opening script).
+- `Assets/_Project/Tests/EditMode`: NUnit tests, including a full play-through of the opening.
+- Content is defined in code in `StarterContent.cs` for now.
+
+Controls: click to harvest/build/interact, drag building cards onto tiles, Tab switches Factory/Town, WASD pans, wheel zooms, P pauses, Space advances dialogue, Esc closes panels.
+
+Not built yet (deliberately left out of the slice):
+- Workers, carters, paths between buildings, storage, stables, cart routes.
+- Town store / top-bar town inventory (only the personal card tray exists).
+- World map, scouting, multiple areas, enemy group growth over time, raids.
+- Damage types and weaknesses, rows beyond Front/Back targeting, VIP heroes, hero houses.
+- Saving (Easy Save is installed, not wired up), random hero generation, returning heroes.
+- Real art, animation, audio, game feel (Feel/DOTween installed, not used yet).
+
+Next steps to consider:
+- Move content from `StarterContent.cs` to ScriptableObjects edited with Odin.
+- Import the KayKit packs and replace `Placeholders`.
+- Workers + paths + a second production chain (e.g. mining camp -> smelter) to prove the factory loop.
