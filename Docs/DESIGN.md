@@ -1,0 +1,45 @@
+# Hero Town — Design Decisions
+
+Living record of decisions made on top of the original concept notes
+(`C:\Users\davem\Projects\hero town.txt`). Update as things change.
+
+## Platform & tech
+- PC / Steam. Unity 6.6 (6000.6.10f1), URP, 3D models with a fixed isometric camera.
+- Art: KayKit low-poly family (Medieval Hexagon, Adventurers, Skeletons, Forest Nature, Resource Bits; maybe Fantasy Weapons Bits). Do not mix in other art styles.
+- Tools owned: Odin Inspector, Easy Save 3, Feel, DOTween Pro. Dialogue: Yarn Spinner (free).
+- Architecture: game simulation (production ticks, hero needs, combat rules, world gen) in plain C# with no UnityEngine dependency; Unity layer only displays it and sends player input. Data defined as ScriptableObjects (edited with Odin).
+
+## Time & saving
+- 1 real minute = 1 game hour, so a game day is 24 real minutes (may halve/quarter after playtesting).
+- Time runs continuously unless the player pauses.
+- No offline progress: the game stops completely when closed.
+
+## Inventories
+- Separate stores: personal inventory (card tray), town store (shown at top of screen like a city builder), and each building's own input/output storage.
+
+## Factory paths
+- Path length matters via carter capacity per trip: throughput = capacity / round-trip time.
+- Long links are slower but fixable with more carters. Building UI should show link throughput vs. demand.
+
+## Heroes
+- Level cap 20.
+- Regular heroes die permanently. Town Heroes (hero house) cannot die.
+- Scouts are heroes whose town needs are already met.
+- A hero who dies in battle rises as an extra undead in that enemy group (same stats as the group, not stronger). Ideas: show them by name ("Risen Sir Aldric"); defeating the group recovers some gear / reputation.
+
+## Combat (first prototype — expect heavy iteration)
+- All heroes act automatically; cards enhance them.
+- Two rows: front (2–3 slots) and back. Enemies target front first; melee attacks only from front, ranged/casters only from back. Some undead break this (wraiths reach the back row, archers hit back).
+- Each hero has an attack timer (e.g. every 3 ticks) set by class/gear.
+- Enemies show their next action (intents).
+- Energy per round (~3) with 0–2 cost cards. Test against the original "one card per round".
+- Each hero adds 2–3 cards to the deck; a fallen hero's cards become useless.
+- Safety valves: retreat (costs reputation/loot) and a "death's door" downed state.
+- Weaknesses (blunt/pierce/slash, fire/poison/ice…) are discovered on first hit and stored in a bestiary; scouting fills it in early.
+
+## Enemies & threat
+- Visible enemy groups grow the longer they are left. Cap the growth and show it on the map.
+- Town raids that strengthen the longer you don't attack; town defences as a mid-game mechanic.
+
+## First milestone
+- Vertical slice of the opening: wake in the abandoned town, harvest lemons/wood, build the lemonade stand, make lemonade, satisfy the level 1 hero, fight the lone skeleton, area clears.
