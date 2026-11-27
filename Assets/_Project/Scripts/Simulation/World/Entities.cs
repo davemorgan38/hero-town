@@ -66,6 +66,8 @@ namespace HeroTown.Simulation
     {
         Idle,
         Working,
+        /// <summary>A town shop with a full counter, waiting for heroes. Fine, not a problem.</summary>
+        Stocked,
         NoWorkers,
         NoInput,
         OutputFull,

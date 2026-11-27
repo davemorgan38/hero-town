@@ -14,10 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.BuildingAsset
   id: worker_home
   displayName: Worker Home
-  Description: Houses 2 workers. Workers eat food from the town each payday.
+  Description: A sturdy stone house for 8 workers. Workers eat food from the town and are paid each payday.
   Placement: 1
   Cost:
   - Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
+    Amount: 6
+  - Item: {fileID: 11400000, guid: 9a4eab74659761c41a15ccb3717185f9, type: 2}
     Amount: 5
   MaxCount: 0
   Buildable: 1
@@ -32,5 +34,5 @@ MonoBehaviour:
   IsTown: 0
   WorkerSlots: 0
   CarterSlots: 0
-  Housing: 2
+  Housing: 8
   Prefab: {fileID: 0}

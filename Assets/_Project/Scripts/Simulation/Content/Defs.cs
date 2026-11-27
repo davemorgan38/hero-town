@@ -96,6 +96,15 @@ namespace HeroTown.Simulation
         public int WorkerGoldPerPayday { get; set; } = 1;
         /// <summary>Game hours for a new worker to move into an empty bed.</summary>
         public float WorkerArrivalHours { get; set; } = 1f;
+
+        /// <summary>Game hours between hero arrivals at an average (3-star) reputation.</summary>
+        public float HeroArrivalHours { get; set; } = 2f;
+        /// <summary>No new arrivals while this many heroes are already in town.</summary>
+        public int MaxHeroesInTown { get; set; } = 4;
+        /// <summary>Chance (0..1) that an arrival is a returning hero rather than a new one.</summary>
+        public float ReturnChance { get; set; } = 0.35f;
+        /// <summary>Game days a hero stays away before they might come back.</summary>
+        public float MinDaysAway { get; set; } = 1f;
     }
 
     public enum CardEffect { BonusDamage, Block, Heal }
@@ -135,6 +144,24 @@ namespace HeroTown.Simulation
         public string[] CardIds { get; set; } = Array.Empty<string>();
         /// <summary>Review text the hero leaves after a winning fight (null = generic).</summary>
         public string VictoryQuote { get; set; }
+    }
+
+    /// <summary>A hero class (Fighter, Wizard...) used to generate random heroes: stats at level 1 plus growth.</summary>
+    public sealed class HeroClassDef : IDef
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public int MaxHp { get; set; } = 10;
+        public int HpPerLevel { get; set; } = 2;
+        public int Attack { get; set; } = 2;
+        /// <summary>Extra attack gained every level after the first.</summary>
+        public float AttackPerLevel { get; set; } = 0.5f;
+        public int AttackInterval { get; set; } = 1;
+        public bool Ranged { get; set; }
+        public CombatRow PreferredRow { get; set; }
+        public string[] CardIds { get; set; } = Array.Empty<string>();
+        /// <summary>Base patience drain per game hour while waiting; higher levels lose patience faster.</summary>
+        public float PatienceDrainPerHour { get; set; } = 0.4f;
     }
 
     public sealed class EnemyDef : IDef
@@ -181,6 +208,10 @@ namespace HeroTown.Simulation
         public readonly Registry<HeroDef> Heroes = new Registry<HeroDef>();
         public readonly Registry<EnemyDef> Enemies = new Registry<EnemyDef>();
         public GameRules Rules = new GameRules();
+        public readonly Registry<HeroClassDef> HeroClasses = new Registry<HeroClassDef>();
+        /// <summary>Species and first names random heroes are drawn from.</summary>
+        public List<string> Species = new List<string> { "Human" };
+        public List<string> HeroNames = new List<string> { "Hero" };
 
         public string ItemName(string itemId) => Items.TryGet(itemId, out var def) ? def.Name : itemId;
     }

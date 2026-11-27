@@ -60,13 +60,13 @@ Not built yet (deliberately left out of the slice):
 - Storage buildings, stables, cart routes between areas, worker levels, paths in town (hero speed).
 - World map, scouting, multiple areas, enemy group growth over time, raids.
 - Damage types and weaknesses, rows beyond Front/Back targeting, VIP heroes, hero houses.
-- Saving (Easy Save is installed, not wired up), random hero generation, returning heroes.
+- Saving (Easy Save is installed, not wired up). More enemies and areas to send ready heroes against (they currently wait, then wander off).
 - Real art, animation, audio, game feel (Feel/DOTween installed, not used yet).
 
 Next steps to consider:
 - ~~Move content to ScriptableObjects~~ (done).
 - Import the KayKit packs and replace `Placeholders`.
-- ~~Workers + paths + an automated chain~~ (done: automated lemonade). Next: heroes arriving regularly (random generation, returning heroes), which also gives workers gold to be paid with.
+- ~~Workers + paths + an automated chain~~ (done). ~~Heroes arriving regularly~~ (done). Next: the world map and more areas/enemies, so ready heroes have somewhere to fight.
 - A multi-step chain with processing (e.g. mining camp -> smelter) and plain storage buildings.
 
 ## Areas, workers and paths: how it works now
@@ -74,7 +74,26 @@ Next steps to consider:
 - Gatherers (Lemon Picker, Forager, Woodcutter) need a worker and a connection (adjacent or by path) to their node type. Farms need fertile land, which is a terrain type: some areas will have lots, others none.
 - Each carter slot is a worker who carries up to 5 items per trip to one destination and walks back, so longer paths mean lower throughput; add carters or shorten paths to fix it.
 - The town sits at the centre of its first area (click it, or Enter Town, to go back in; Leave Town to head out). Carters bring goods home to it, into the town's shared stock (shown under the top bar; click it to drop off or take items). Town buildings with "Uses Town Stock" (the Lemonade Stand) cook from it when staffed; workers eat from it; building and path costs come from your cards first, then the town.
-- Worker Homes house 2 each; a new worker moves in every half game hour (sped up for testing) while there's a free bed. Every 12 game hours is payday: each worker eats 1 food (and gold, currently set to 0 until heroes arrive regularly). The first missed payday is a warning; the second, the unfed workers leave and their jobs are emptied.
+- Worker Homes (6 wood + 5 stone, so only after the mist clears) house 8 each; a new worker moves in every half game hour (sped up for testing) while there's a free bed. Every 12 game hours is payday: each worker eats 1 food and is paid 1 gold. The first missed payday is a warning; the second, the unfed workers leave and their jobs are emptied.
 - Problems (no worker, not connected, output full, no ingredients) show as a red marker over the building, a toast, and the building panel's status line.
 - All tuning (path cost, carter capacity/speed, payday, food/gold per worker, arrival time) is in the Rules section of ContentDatabase.asset.
 - Gathering by hand takes a moment (1 to 1.5 seconds, set per node as Harvest Seconds); a bar shows over the resource. Clicking another resource switches to it.
+
+## Heroes arriving: how it works now
+- After the opening, heroes arrive on their own: about every 2 game hours at a 3-star rating, faster with better reviews (0.5x at 5 stars, 1.5x at 1 star). No new arrivals while 4 are in town.
+- New heroes are rolled from Hero Class assets (Fighter, Wizard, Cleric, Rogue, Ranger: stats, growth per level, cards, patience, tunic colour) plus species and name lists on the Content Database. Level cap comes from reputation: level 2 at 3.5+ stars with 2+ reviews, level 3 at 4.5+ with 5+. Higher levels bring more gold, want two things instead of one, and lose patience faster; patience is also randomised per hero.
+- Needs are drawn only from food/drink that town buildings make (currently Lemonade and Berry Bowl), so every request can be met.
+- Heroes who leave alive can return after a game day away (35% of arrivals when anyone is eligible), with fresh needs and gold. Fallen heroes never return.
+- Reviews: when all needs are met the hero reviews the town (5/4/3 stars by patience left); giving up waiting or running out of gold is 1 star; winning a fight is 4-5 stars. The Reviews button shows the rating and every review.
+- Worker wages are on (1 gold per worker per payday). Watch early gold: wages start before many heroes have visited.
+- Town shops with a full counter show "fully stocked" rather than a problem.
+
+## Town look and levels
+- Town tiles are grey (darker grey road) so it's obvious you're in town, until real art arrives.
+- The town square holds a Ruined Statue (town level 1). Plan: repairing it raises the town level, and each later level builds it grander. Each stage costs lots of materials, some only found in far areas (e.g. silver from the mountains), so levelling is gated by exploration. Repair is not built yet.
+- When a hero arrives wanting something nobody is making, a TIP suggests serving them by hand: which building makes it, the ingredients, and whether the town's stock has them.
+
+## Post-battle needs (proposed, not built)
+- A visit has phases: arrival needs (1-2 early, maybe 6-7+ late game), then the compulsory fight, then optional post-battle needs that come from what happened in the fight: injured -> healing potion or healer; looted -> sell loot to the town; and so on, shaped by class/personality traits (a rogue loves to loot and sell).
+- A post-battle need that can't apply (nothing looted) is skipped. When none are left the hero leaves.
+- The review moves to when the hero leaves and covers the whole visit. Heroes who die leave no review.

@@ -47,9 +47,31 @@ namespace HeroTown.Tests
         /// <summary>A worker home in town, then waits for both workers to move in.</summary>
         void HireTwoWorkers()
         {
+            session.PlayerInventory.Add(Ids.Stone, 5);
             Build(Ids.WorkerHome, session.TownMap, new HexCoord(1, 0));
             Run(65f, 0.5f);
             Assert.That(session.Workers, Is.EqualTo(2), "a worker every half game hour");
+            session.Content.Rules.WorkerArrivalHours = 9999f; // keep it at two so payday maths stays simple
+        }
+
+        [Test]
+        public void WorkerHome_NeedsStone_AndHousesEight()
+        {
+            Assert.That(session.CreateBuildingCard(Ids.WorkerHome), Is.False, "no stone yet");
+            session.PlayerInventory.Add(Ids.Stone, 5);
+            Assert.That(session.CreateBuildingCard(Ids.WorkerHome), Is.True);
+            session.PlaceBuildingCard(session.BuildingCards.Single(), session.TownMap, new HexCoord(1, 0));
+            Assert.That(session.WorkerCapacity, Is.EqualTo(8));
+        }
+
+        [Test]
+        public void TheTownSquare_HasARuinedStatue()
+        {
+            var statue = session.Buildings.Single(b => b.Def.Id == Ids.TownStatue);
+            Assert.That(statue.Map, Is.EqualTo(session.TownMap));
+            Assert.That(statue.Coord, Is.EqualTo(HexCoord.Zero));
+            Assert.That(session.CreateBuildingCard(Ids.TownStatue), Is.False, "it can be repaired, not built");
+            Assert.That(session.TownLevel, Is.EqualTo(1));
         }
 
         [Test]
@@ -180,6 +202,27 @@ namespace HeroTown.Tests
         }
 
         [Test]
+        public void FullTownShop_IsStocked_NotAProblem()
+        {
+            HireTwoWorkers();
+            var stand = Build(Ids.LemonadeStand, session.TownMap, new HexCoord(2, -1));
+            session.AssignWorker(stand);
+            stand.Output.Add(Ids.Lemonade, 5);
+            session.TownStock.Add(Ids.Lemon, 1);
+            session.TownStock.Add(Ids.SugarCane, 1);
+            Run(1f);
+            Assert.That(stand.Status, Is.EqualTo(BuildingStatus.Stocked));
+            Assert.That(stand.IsProblem, Is.False);
+
+            var picker = Build(Ids.LemonPicker, session.AreaMap, PickerTile);
+            session.AssignWorker(picker);
+            picker.Output.Add(Ids.Lemon, 10);
+            Run(1f);
+            Assert.That(picker.Status, Is.EqualTo(BuildingStatus.OutputFull), "out in the area, a full hut means nobody is collecting");
+            Assert.That(picker.IsProblem, Is.True);
+        }
+
+        [Test]
         public void DepositToTown_MovesThePlayersItems()
         {
             session.PlayerInventory.Add(Ids.Berries, 3);
@@ -193,11 +236,13 @@ namespace HeroTown.Tests
         {
             session.PlayerInventory.Remove(Ids.Wood, session.PlayerInventory.Count(Ids.Wood));
             session.PlayerInventory.Add(Ids.Wood, 2);
-            session.TownStock.Add(Ids.Wood, 5);
-            Assert.That(session.Spendable(Ids.Wood), Is.EqualTo(7));
-            Assert.That(session.CreateBuildingCard(Ids.WorkerHome), Is.True, "costs 5: 2 from the player, 3 from the town");
+            session.TownStock.Add(Ids.Wood, 6);
+            session.TownStock.Add(Ids.Stone, 5);
+            Assert.That(session.Spendable(Ids.Wood), Is.EqualTo(8));
+            Assert.That(session.CreateBuildingCard(Ids.WorkerHome), Is.True, "6 wood: 2 from the player, 4 from the town");
             Assert.That(session.PlayerInventory.Count(Ids.Wood), Is.EqualTo(0));
             Assert.That(session.TownStock.Count(Ids.Wood), Is.EqualTo(2));
+            Assert.That(session.TownStock.Count(Ids.Stone), Is.EqualTo(0));
             Assert.That(session.LayPath(session.AreaMap, PathTile), Is.True, "path paid from the town");
             Assert.That(session.TownStock.Count(Ids.Wood), Is.EqualTo(1));
         }
@@ -207,8 +252,10 @@ namespace HeroTown.Tests
         {
             HireTwoWorkers();
             session.TownStock.Add(Ids.Berries, 5);
+            session.AddGold(10);
             RunUntilMinute(12 * 60 + 1);
             Assert.That(session.TownStock.Count(Ids.Berries), Is.EqualTo(3));
+            Assert.That(session.Gold, Is.EqualTo(8), "two workers, one gold each");
             Assert.That(session.UnpaidStrikes, Is.EqualTo(0));
         }
 

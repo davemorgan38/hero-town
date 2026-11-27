@@ -108,7 +108,7 @@ namespace HeroTown.Game.UI
             var gold = Text("", "body-text");
             var patience = Progress(1f);
             modal.Open(ModalHost.Frame(hero.Name, modal.Close,
-                    Text($"Level {hero.Level} {hero.Def.Species} {hero.Def.HeroClass}", "subtle"),
+                    Text($"Level {hero.Level} {hero.Def.Species} {hero.Def.HeroClass}" + (hero.Visits > 1 ? $" (visit {hero.Visits})" : string.Empty), "subtle"),
                     Text($"HP {hero.Def.MaxHp}   Attack {hero.Def.Attack} every {hero.Def.AttackInterval} round(s)   Row: {hero.Def.PreferredRow}", "subtle"),
                     state, gold, Text("Patience", "subtle"), patience, Text("Needs", "unit__name"), needs),
                 _ =>

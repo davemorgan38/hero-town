@@ -236,14 +236,29 @@ namespace HeroTown.Simulation
             return moved;
         }
 
-        public Hero SpawnHero(string heroDefId)
+        public Hero SpawnHero(string heroDefId) => SpawnHero(Content.Heroes.Get(heroDefId));
+
+        /// <summary>A hero walks in from the town entrance to somewhere near the middle of town.</summary>
+        public Hero SpawnHero(HeroDef def)
         {
-            var hero = new Hero(Content.Heroes.Get(heroDefId), TownEntrance) { Id = nextId++ };
+            var hero = new Hero(def, TownEntrance) { Id = nextId++ };
             Heroes.Add(hero);
             hero.State = HeroState.Arriving;
-            SetPath(hero, TownGatheringSpot);
-            Raise(GameEventType.HeroArrived, hero, $"{hero.Name} has arrived in town");
+            WalkIn(hero);
+            Raise(GameEventType.HeroArrived, hero, $"{hero.Name} the {def.Species} {def.HeroClass} (Lv {def.Level}) has arrived. Wants: {NeedsText(hero)}");
             return hero;
+        }
+
+        string NeedsText(Hero hero) => string.Join(", ", hero.Needs.Select(n => Content.ItemName(n.ItemId)));
+
+        /// <summary>Walks to a free-ish spot near the town centre so visitors don't all stand on one tile.</summary>
+        void WalkIn(Hero hero)
+        {
+            var spots = HexCoord.Range(TownGatheringSpot, 1)
+                .Where(c => TownMap.TryGet(c, out var t) && t.IsWalkable)
+                .OrderBy(c => Heroes.Count(h => h != hero && h.Position == c) * 10 + rng.Next(10))
+                .ToList();
+            if (!SetPath(hero, spots.Count > 0 ? spots[0] : TownGatheringSpot)) hero.Path.Clear();
         }
 
         public Battle StartBattle(EnemyGroup group, IEnumerable<Hero> heroes)
@@ -309,11 +324,13 @@ namespace HeroTown.Simulation
 
             foreach (var building in Buildings) UpdateBuilding(building, realSeconds);
             UpdateFactory(realSeconds, gameHours);
+            UpdateArrivals(gameHours);
 
             foreach (var hero in Heroes.ToList()) UpdateHero(hero, realSeconds, gameHours);
             for (int i = Heroes.Count - 1; i >= 0; i--)
             {
                 if (Heroes[i].State != HeroState.Gone) continue;
+                Heroes[i].DepartedAtMinutes = Clock.TotalMinutes;
                 DepartedHeroes.Add(Heroes[i]);
                 Heroes.RemoveAt(i);
                 Touch();
@@ -472,6 +489,7 @@ namespace HeroTown.Simulation
 
             if (hero.AllNeedsMet)
             {
+                PostReview(HeroGenerator.HappyReview(hero, rng));
                 hero.State = HeroState.Ready;
                 hero.Patience = 1f;
                 Raise(GameEventType.HeroReady, hero, $"{hero.Name} is ready to fight!");
@@ -485,12 +503,7 @@ namespace HeroTown.Simulation
 
         void LeaveTown(Hero hero, int stars, string reviewText)
         {
-            if (stars > 0 && reviewText != null)
-            {
-                var review = new Review(hero.Name, stars, reviewText);
-                Reviews.Add(review);
-                Raise(GameEventType.ReviewPosted, review, $"{hero.Name} left a {stars}-star review");
-            }
+            if (stars > 0 && reviewText != null) PostReview(new Review(hero.Name, stars, reviewText));
             hero.TargetBuilding = null;
             hero.State = HeroState.Leaving;
             if (!SetPath(hero, TownEntrance)) hero.State = HeroState.Gone;

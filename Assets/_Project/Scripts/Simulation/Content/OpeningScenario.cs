@@ -26,6 +26,9 @@ namespace HeroTown.Simulation
         public const string Woodcutter = "woodcutter";
         public const string Town = "town";
         public const string WorkerHome = "worker_home";
+        public const string FruitStall = "fruit_stall";
+        public const string BerryBowl = "berry_bowl";
+        public const string TownStatue = "town_statue";
 
         public const string PowerStrike = "power_strike";
         public const string ShieldUp = "shield_up";
@@ -75,6 +78,9 @@ namespace HeroTown.Simulation
             // Town side: a dirt road leads in from the entrance.
             for (int r = 0; r <= session.TownMap.Radius; r++)
                 session.TownMap.Get(new HexCoord(0, r)).Terrain = Terrain.Dirt;
+
+            // The town square: a ruined statue. Restoring it (and building it bigger) is how the town levels up.
+            session.AddBuilding(Ids.TownStatue, session.TownMap, HexCoord.Zero);
 
             return session;
         }

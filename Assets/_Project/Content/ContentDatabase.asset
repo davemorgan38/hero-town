@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.ContentDatabase
   Items:
   - {fileID: 11400000, guid: 1f132cfea1c26024eb6f9252b188dbb3, type: 2}
+  - {fileID: 11400000, guid: bf8a9829f556b9949bae45340be58e88, type: 2}
   - {fileID: 11400000, guid: bf1709fb98b51794faa59c7ecb0fb3a4, type: 2}
   - {fileID: 11400000, guid: 9f5f49d17fb5d3840ad9980bf432befe, type: 2}
   - {fileID: 11400000, guid: 9a4eab74659761c41a15ccb3717185f9, type: 2}
@@ -30,15 +31,24 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e3cf1cb27ce8c174d89febab20b9b4fc, type: 2}
   - {fileID: 11400000, guid: 84087009b5fcbeb419816758ad076395, type: 2}
   - {fileID: 11400000, guid: 08f058b8c3082244da6e375abed5bf76, type: 2}
+  - {fileID: 11400000, guid: 9c21335cddcef5043b98fdac020937ee, type: 2}
   Buildings:
   - {fileID: 11400000, guid: 0db4a12933fe9964fa10b1532542566d, type: 2}
+  - {fileID: 11400000, guid: af802920419c6d344acbdcdfd05448e0, type: 2}
   - {fileID: 11400000, guid: 83d4232cabe78834d95a5f766e8f01ed, type: 2}
   - {fileID: 11400000, guid: b86126244f0b6134f8c1073ec023969a, type: 2}
+  - {fileID: 11400000, guid: b74d7c1cd884efd4ea9c1c130c7b3ac4, type: 2}
   - {fileID: 11400000, guid: b2202a6e94158bf409c7024b293f112e, type: 2}
   - {fileID: 11400000, guid: e5adc44ad1d7c324a99fd713bd3232ac, type: 2}
   - {fileID: 11400000, guid: 3e64bf72318f9e74eb88daa254ee63a4, type: 2}
   - {fileID: 11400000, guid: 8107a8547784cea46a25f8690368c9a4, type: 2}
   Cards:
+  - {fileID: 11400000, guid: e39c0475773be3a4d9db2d6f8fc549bf, type: 2}
+  - {fileID: 11400000, guid: fac0511016359d24191e1acbd265d65f, type: 2}
+  - {fileID: 11400000, guid: 1fea1ae582a036c498225f487878b682, type: 2}
+  - {fileID: 11400000, guid: 6adb587899662d641879249dfb5f2a33, type: 2}
+  - {fileID: 11400000, guid: 8799e97161772c54e8acdff9f6d75e21, type: 2}
+  - {fileID: 11400000, guid: 70ffa4a703ddd094fb06fb0fa52ea065, type: 2}
   - {fileID: 11400000, guid: 77aceeca9ab7d0f4482e0be748df9235, type: 2}
   - {fileID: 11400000, guid: c203251bccf4e6f428a53fa0b21775ec, type: 2}
   - {fileID: 11400000, guid: 1b747e17606b5fb4c9f9b933c7924430, type: 2}
@@ -46,6 +56,55 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4ede8aa51ad84eb45b214685d469f20b, type: 2}
   Enemies:
   - {fileID: 11400000, guid: 148d0b111e7afe947bb238442f8ff015, type: 2}
+  HeroClasses:
+  - {fileID: 11400000, guid: da4fa8f25480ed54c9f27eaf9f25610d, type: 2}
+  - {fileID: 11400000, guid: 003518ef85181784799a58d35dcaa236, type: 2}
+  - {fileID: 11400000, guid: a125a0eebe1b3df4a832b074ad0caa3a, type: 2}
+  - {fileID: 11400000, guid: d52abf0b038ae7d4d81baa00d438aa62, type: 2}
+  - {fileID: 11400000, guid: 490fd5a28af58cf43b096dd7576cb167, type: 2}
+  Species:
+  - Human
+  - Elf
+  - Dwarf
+  - Halfling
+  - Half-Orc
+  - Gnome
+  - Tiefling
+  HeroNames:
+  - Aldric
+  - Bryn
+  - Corwin
+  - Dessa
+  - Elowen
+  - Fenwick
+  - Garrick
+  - Hollis
+  - Isolde
+  - Jorvik
+  - Kestrel
+  - Maren
+  - Nyssa
+  - Osric
+  - Pell
+  - Quill
+  - Rowan
+  - Sable
+  - Tamsin
+  - Ulric
+  - Vesna
+  - Wren
+  - Zara
+  - Bramble
+  - Thistle
+  - Morrow
+  - Hesper
+  - Grub
+  - Ottoline
+  - Barnaby
+  HeroArrivalHours: 2
+  MaxHeroesInTown: 4
+  ReturnChance: 0.35
+  MinDaysAway: 1
   PathCost:
     Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
     Amount: 1
@@ -53,5 +112,5 @@ MonoBehaviour:
   CarterSpeed: 1.5
   PaydayHours: 12
   WorkerFoodPerPayday: 1
-  WorkerGoldPerPayday: 0
+  WorkerGoldPerPayday: 1
   WorkerArrivalHours: 0.5

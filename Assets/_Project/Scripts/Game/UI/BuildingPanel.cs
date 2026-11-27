@@ -153,6 +153,16 @@ namespace HeroTown.Game.UI
                     body.Add(section);
                 }
 
+                // --- The town statue: how the town will level up
+                if (def.Id == Ids.TownStatue)
+                {
+                    var section = Section($"Town level {session.TownLevel}");
+                    section.Add(Text("Restoring this statue, and later building it grander, is how your town grows. " +
+                                     "Each stage will need a lot of materials, some only found in far-off areas.", "body-text"));
+                    section.Add(Text("Repairs aren't available yet.", "subtle"));
+                    body.Add(section);
+                }
+
                 // --- Worker Home
                 if (def.Housing > 0)
                 {

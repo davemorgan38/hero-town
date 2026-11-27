@@ -24,6 +24,7 @@ namespace HeroTown.Game.UI
         GameView currentView = GameView.Town;
         readonly Button pauseButton;
         readonly Button pathsButton;
+        readonly Button reviewsButton;
         readonly Label workers;
         readonly Label store;
         readonly Label toolHint;
@@ -45,6 +46,7 @@ namespace HeroTown.Game.UI
         public event Action PathToolToggled;
         public event Action BuildClicked;
         public event Action TownStockClicked;
+        public event Action ReviewsClicked;
         public event Action<Hero> HeroCardClicked;
         public event Action<BuildingDef, Vector2> BuildingCardDragged;
         public event Action<BuildingDef, Vector2> BuildingCardDropped;
@@ -62,9 +64,10 @@ namespace HeroTown.Game.UI
             viewButton = Btn("Leave Town", () => ViewRequested?.Invoke(currentView == GameView.Town ? GameView.Area : GameView.Town));
             pauseButton = Btn("Pause", () => PauseToggled?.Invoke(), "btn btn--secondary");
             pathsButton = Btn("Paths", () => PathToolToggled?.Invoke(), "btn btn--secondary");
+            reviewsButton = Btn("Reviews", () => ReviewsClicked?.Invoke(), "btn btn--secondary");
             workers = Text("", "top-bar__item");
             root.Add(El("top-bar", Text("HERO TOWN", "top-bar__item title"), clock, gold, workers, status,
-                El("top-bar__spacer"), pathsButton, viewButton, pauseButton));
+                El("top-bar__spacer"), reviewsButton, pathsButton, viewButton, pauseButton));
 
             store = Text("", "store-strip");
             store.tooltip = "Click to see the town's stock";
@@ -143,6 +146,15 @@ namespace HeroTown.Game.UI
             while (toasts.childCount > 5) toasts.RemoveAt(0);
         }
 
+        /// <summary>A tip for the player: stays longer and is styled differently from news and warnings.</summary>
+        public void Hint(string message)
+        {
+            var toast = Text("TIP: " + message, "panel toast toast--hint");
+            toasts.Add(toast);
+            toast.schedule.Execute(() => toast.RemoveFromHierarchy()).StartingIn(10000);
+            while (toasts.childCount > 5) toasts.RemoveAt(0);
+        }
+
         /// <summary>"+1 Lemon" style text that rises from a point in the world.</summary>
         public void Float(string message, Vector3 worldPos, Camera cam)
         {
@@ -163,6 +175,7 @@ namespace HeroTown.Game.UI
             status.text = session.AreaCleared ? "Area: yours" : $"Undead nearby: {session.EnemyGroups.Count}";
             pauseButton.text = session.Clock.Paused ? "Resume" : "Pause";
             workers.text = session.WorkerCapacity == 0 ? string.Empty : $"Workers {session.FreeWorkers} free / {session.Workers}";
+            reviewsButton.text = session.Reviews.Count == 0 ? "Reviews" : $"Reviews {session.Rating:0.0}/5";
             workers.EnableInClassList("missing", session.UnpaidStrikes > 0);
             store.text = session.HasTown
                 ? "In town: " + (session.TownStock.IsEmpty ? "nothing yet"

@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace HeroTown.Simulation
+{
+    /// <summary>
+    /// Rolls up random heroes from the content's classes, species and names. A better reputation allows
+    /// higher-level heroes, who carry more gold, want more things and have less patience.
+    /// </summary>
+    public static class HeroGenerator
+    {
+        /// <summary>Highest level that can turn up, from the town's star rating and how many reviews it has.</summary>
+        public static int MaxLevel(float rating, int reviewCount)
+        {
+            if (rating >= 4.5f && reviewCount >= 5) return 3;
+            if (rating >= 3.5f && reviewCount >= 2) return 2;
+            return 1;
+        }
+
+        /// <summary>
+        /// Things a hero can want: drinks and food that some town building makes (automatically or by hand).
+        /// Needs are only drawn from these, so every request can be met in principle.
+        /// </summary>
+        public static List<string> NeedPool(ContentDb content)
+        {
+            var pool = new List<string>();
+            foreach (var building in content.Buildings.All.Where(b => b.Placement == MapKind.Town))
+            {
+                var recipeIds = building.RecipeIds.AsEnumerable();
+                if (building.AutoRecipeId != null) recipeIds = recipeIds.Append(building.AutoRecipeId);
+                foreach (var recipeId in recipeIds)
+                {
+                    if (!content.Recipes.TryGet(recipeId, out var recipe)) continue;
+                    var itemId = recipe.Output.ItemId;
+                    if (!content.Items.TryGet(itemId, out var item) || item.Price <= 0) continue;
+                    if (item.Category != ItemCategory.Food && item.Category != ItemCategory.Drink) continue;
+                    if (!pool.Contains(itemId)) pool.Add(itemId);
+                }
+            }
+            return pool;
+        }
+
+        public static HeroDef Generate(ContentDb content, Random rng, float rating, int reviewCount, string id)
+        {
+            var classes = content.HeroClasses.All;
+            if (classes.Count == 0) throw new InvalidOperationException("No hero classes in the content");
+            var heroClass = classes[rng.Next(classes.Count)];
+
+            // Lower levels are more common even when higher ones are allowed.
+            int maxLevel = MaxLevel(rating, reviewCount);
+            int level = 1;
+            while (level < maxLevel && rng.NextDouble() < 0.5) level++;
+
+            var pool = NeedPool(content);
+            int needCount = Math.Min(pool.Count, level >= 2 ? 2 : 1);
+            var needs = pool.OrderBy(_ => rng.Next()).Take(needCount).ToArray();
+
+            float patienceJitter = 0.7f + (float)rng.NextDouble() * 0.6f; // some level 1s are grumpier than some level 3s
+            return new HeroDef
+            {
+                Id = id,
+                Name = Pick(content.HeroNames, rng),
+                Species = Pick(content.Species, rng),
+                HeroClass = heroClass.Name,
+                Level = level,
+                MaxHp = heroClass.MaxHp + heroClass.HpPerLevel * (level - 1),
+                Attack = heroClass.Attack + (int)Math.Floor(heroClass.AttackPerLevel * (level - 1)),
+                AttackInterval = heroClass.AttackInterval,
+                Ranged = heroClass.Ranged,
+                PreferredRow = heroClass.PreferredRow,
+                CardIds = heroClass.CardIds,
+                Needs = needs,
+                Gold = RollGold(level, rng),
+                PatienceDrainPerHour = heroClass.PatienceDrainPerHour * (1f + 0.25f * (level - 1)) * patienceJitter,
+                WalkSpeed = 1.2f + (float)rng.NextDouble() * 0.6f,
+            };
+        }
+
+        /// <summary>Gold a hero brings on a visit; returning heroes roll again.</summary>
+        public static int RollGold(int level, Random rng) => level * 10 + rng.Next(0, 11);
+
+        /// <summary>Fresh needs for a returning hero: the same number they had before, drawn again.</summary>
+        public static string[] RollNeeds(ContentDb content, Random rng, int count)
+        {
+            var pool = NeedPool(content);
+            return pool.OrderBy(_ => rng.Next()).Take(Math.Min(count, pool.Count)).ToArray();
+        }
+
+        static string Pick(List<string> list, Random rng) => list.Count == 0 ? "Hero" : list[rng.Next(list.Count)];
+
+        static readonly string[] FiveStar =
+        {
+            "Exactly what I needed. I'd walk here through a horde for this.",
+            "Clean town, cold drinks, only mildly haunted. Five stars.",
+            "Fast service. The skeletons nearby are a fun touch.",
+        };
+
+        static readonly string[] FourStar =
+        {
+            "Good stuff, bit of a wait. I've queued for worse dungeons.",
+            "Solid. Would visit again between quests.",
+        };
+
+        static readonly string[] ThreeStar =
+        {
+            "Got what I came for eventually. My patience is not a renewable resource.",
+            "Fine. Just fine. The waiting was a side quest of its own.",
+        };
+
+        /// <summary>A review for a hero whose needs were all met; stars depend on the patience they had left.</summary>
+        public static Review HappyReview(Hero hero, Random rng)
+        {
+            int stars = hero.Patience > 0.66f ? 5 : hero.Patience > 0.33f ? 4 : 3;
+            var lines = stars == 5 ? FiveStar : stars == 4 ? FourStar : ThreeStar;
+            return new Review(hero.Name, stars, lines[rng.Next(lines.Length)]);
+        }
+    }
+}

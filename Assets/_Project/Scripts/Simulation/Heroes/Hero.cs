@@ -59,6 +59,26 @@ namespace HeroTown.Simulation
             Needs = def.Needs.Select(id => new HeroNeed(id)).ToList();
         }
 
+        /// <summary>Game time (minutes) the hero last left town; used to decide when they may return.</summary>
+        public double DepartedAtMinutes { get; internal set; }
+        /// <summary>How many times this hero has visited the town.</summary>
+        public int Visits { get; internal set; } = 1;
+
+        /// <summary>Gets a returning hero ready for a new visit: fresh needs and gold, full patience.</summary>
+        internal void ResetForVisit(IEnumerable<string> needs, int gold, HexCoord entrance)
+        {
+            Needs.Clear();
+            Needs.AddRange(needs.Select(id => new HeroNeed(id)));
+            Gold = gold;
+            Patience = 1f;
+            Position = entrance;
+            Path.Clear();
+            StepProgress = 0f;
+            TargetBuilding = null;
+            Timer = 0f;
+            Visits++;
+        }
+
         public bool AllNeedsMet => Needs.All(n => n.Met);
         public bool IsInTown => State != HeroState.Gone && State != HeroState.Dead;
         public bool IsWalking => Path.Count > 0;

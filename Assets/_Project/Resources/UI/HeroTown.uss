@@ -449,3 +449,8 @@
     border-width: 2px;
     border-color: rgb(40, 25, 10);
 }
+
+.toast--hint {
+    border-color: rgb(120, 190, 255);
+    background-color: rgb(40, 52, 70);
+}

@@ -27,6 +27,7 @@ namespace HeroTown.Game
         Mesh tileMesh;
         int seenVersion = -1;
         System.Func<string, GameObject> prefabFor;
+        System.Func<string, Color> heroColour;
 
         readonly Dictionary<HexCoord, TileVisual> tiles = new Dictionary<HexCoord, TileVisual>();
         readonly Dictionary<object, GameObject> entities = new Dictionary<object, GameObject>();
@@ -48,11 +49,12 @@ namespace HeroTown.Game
         public Vector3 Origin => transform.position;
 
         /// <param name="prefabFor">Returns the model for a content id, or null to use a placeholder.</param>
-        public void Init(GameSession session, HexMap map, System.Func<string, GameObject> prefabFor)
+        public void Init(GameSession session, HexMap map, System.Func<string, GameObject> prefabFor, System.Func<string, Color> heroColour = null)
         {
             this.session = session;
             this.map = map;
             this.prefabFor = prefabFor;
+            this.heroColour = heroColour;
             tileMesh = HexLayout.CreatePrism(HexLayout.Size * 0.97f, HexLayout.TileHeight);
 
             foreach (var tile in map.Tiles)
@@ -96,6 +98,7 @@ namespace HeroTown.Game
                 var visual = tiles[tile.Coord];
                 var color = tile.Fogged ? Placeholders.Fog
                     : tile.HasPath ? Placeholders.PathColor
+                    : map.Kind == MapKind.Town ? Placeholders.TownTileColor(tile.Terrain)
                     : Placeholders.TerrainColor(tile.Terrain);
                 visual.Renderer.sharedMaterial = Placeholders.Mat(color);
 
@@ -264,7 +267,8 @@ namespace HeroTown.Game
             {
                 if (!heroes.TryGetValue(hero, out var go))
                 {
-                    go = Visual(hero.Def.Id, () => Placeholders.Hero(transform, new Color(0.25f, 0.45f, 0.85f)));
+                    var tunic = heroColour?.Invoke(hero.Def.HeroClass) ?? new Color(0.25f, 0.45f, 0.85f);
+                    go = Visual(hero.Def.Id, () => Placeholders.Hero(transform, tunic));
                     go.AddComponent<EntityRef>().Entity = hero;
                     var bubble = Placeholders.Marker(go.transform, new Color(1f, 0.9f, 0.3f));
                     bubble.name = "NeedBubble";

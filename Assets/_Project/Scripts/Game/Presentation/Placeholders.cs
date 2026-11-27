@@ -36,6 +36,10 @@ namespace HeroTown.Game
             return mat;
         }
 
+        /// <summary>Town tiles are paved grey so it's obvious you're in town; the road is a darker grey.</summary>
+        public static Color TownTileColor(Terrain terrain) =>
+            terrain == Terrain.Dirt ? new Color(0.5f, 0.49f, 0.47f) : new Color(0.68f, 0.68f, 0.66f);
+
         public static Color TerrainColor(Terrain terrain)
         {
             switch (terrain)
@@ -118,6 +122,31 @@ namespace HeroTown.Game
                     Part(t, PrimitiveType.Cube, new Color(1f, 0.9f, 0.3f), new Vector3(-0.25f, 1.2f, 0), new Vector3(0.5f, 0.1f, 0.75f), new Vector3(15, 0, 0));
                     Part(t, PrimitiveType.Cube, Color.white, new Vector3(0.25f, 1.2f, 0), new Vector3(0.5f, 0.1f, 0.75f), new Vector3(15, 0, 0));
                     Part(t, PrimitiveType.Cylinder, new Color(1f, 0.95f, 0.5f), new Vector3(0.25f, 0.72f, 0.05f), new Vector3(0.18f, 0.12f, 0.18f));
+                    break;
+                case Ids.TownStatue:
+                    // Cracked plinth, a pair of stone legs still standing, the rest toppled in the square.
+                    var stone = new Color(0.78f, 0.77f, 0.72f);
+                    var mossy = new Color(0.6f, 0.65f, 0.55f);
+                    Part(t, PrimitiveType.Cylinder, mossy, new Vector3(0, 0.15f, 0), new Vector3(1.1f, 0.15f, 1.1f));
+                    Part(t, PrimitiveType.Cube, stone, new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.4f, 0.6f), new Vector3(0, 8, 0));
+                    Part(t, PrimitiveType.Cube, stone, new Vector3(-0.1f, 0.85f, 0), new Vector3(0.12f, 0.45f, 0.14f));
+                    Part(t, PrimitiveType.Cube, stone, new Vector3(0.12f, 0.8f, 0.02f), new Vector3(0.12f, 0.35f, 0.14f), new Vector3(0, 0, -6));
+                    Part(t, PrimitiveType.Cube, stone, new Vector3(0.45f, 0.42f, -0.35f), new Vector3(0.28f, 0.5f, 0.2f), new Vector3(80, 30, 0));
+                    Part(t, PrimitiveType.Sphere, stone, new Vector3(-0.42f, 0.42f, -0.38f), Vector3.one * 0.24f);
+                    Part(t, PrimitiveType.Cube, stone, new Vector3(-0.35f, 0.33f, 0.4f), new Vector3(0.35f, 0.08f, 0.1f), new Vector3(0, 40, 10));
+                    break;
+                case Ids.FruitStall:
+                    var stallWood = new Color(0.62f, 0.45f, 0.3f);
+                    Part(t, PrimitiveType.Cube, stallWood, new Vector3(0, 0.3f, 0), new Vector3(1.0f, 0.6f, 0.5f));
+                    Part(t, PrimitiveType.Cube, Wood, new Vector3(-0.45f, 0.85f, -0.2f), new Vector3(0.08f, 0.6f, 0.08f));
+                    Part(t, PrimitiveType.Cube, Wood, new Vector3(0.45f, 0.85f, -0.2f), new Vector3(0.08f, 0.6f, 0.08f));
+                    Part(t, PrimitiveType.Cube, new Color(0.8f, 0.2f, 0.3f), new Vector3(-0.25f, 1.2f, 0), new Vector3(0.5f, 0.1f, 0.75f), new Vector3(15, 0, 0));
+                    Part(t, PrimitiveType.Cube, Color.white, new Vector3(0.25f, 1.2f, 0), new Vector3(0.5f, 0.1f, 0.75f), new Vector3(15, 0, 0));
+                    foreach (var x in new[] { -0.25f, 0.05f, 0.32f })
+                    {
+                        Part(t, PrimitiveType.Cylinder, new Color(0.85f, 0.8f, 0.7f), new Vector3(x, 0.63f, 0.05f), new Vector3(0.2f, 0.03f, 0.2f));
+                        Part(t, PrimitiveType.Sphere, new Color(0.75f, 0.12f, 0.3f), new Vector3(x, 0.68f, 0.05f), new Vector3(0.14f, 0.08f, 0.14f));
+                    }
                     break;
                 case Ids.LemonPicker:
                     Hut(t, new Color(1f, 0.88f, 0.25f));

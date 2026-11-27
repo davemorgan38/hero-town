@@ -115,7 +115,8 @@ namespace HeroTown.Tests
             session.FinishBattle();
             Assert.That(session.AreaCleared, Is.True);
             Assert.That(session.AreaMap.Tiles.Any(t => t.Fogged), Is.False);
-            Assert.That(session.Reviews.Single().Stars, Is.EqualTo(5));
+            Assert.That(session.Reviews.Count, Is.EqualTo(2), "one for the lemonade, one for the fight");
+            Assert.That(session.Reviews.All(r => r.Stars == 5), Is.True);
             Assert.That(hero.State, Is.EqualTo(HeroState.Leaving));
 
             Run(20f);

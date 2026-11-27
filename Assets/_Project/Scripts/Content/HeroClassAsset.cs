@@ -1,0 +1,51 @@
+using System.Collections.Generic;
+using System.Linq;
+using HeroTown.Simulation;
+using Sirenix.OdinInspector;
+using UnityEngine;
+
+namespace HeroTown.Content
+{
+    /// <summary>A class random heroes can roll (Fighter, Wizard...): level 1 stats, growth per level, and their cards.</summary>
+    [CreateAssetMenu(menuName = "Hero Town/Hero Class", order = 5)]
+    public sealed class HeroClassAsset : ContentAsset
+    {
+        [BoxGroup("Combat"), MinValue(1)] public int MaxHp = 10;
+        [BoxGroup("Combat"), MinValue(0), Tooltip("Extra HP for each level after the first.")] public int HpPerLevel = 2;
+        [BoxGroup("Combat"), MinValue(0)] public int Attack = 2;
+        [BoxGroup("Combat"), MinValue(0), Tooltip("Extra attack per level after the first (rounded down).")] public float AttackPerLevel = 0.5f;
+        [BoxGroup("Combat"), MinValue(1), SuffixLabel("rounds")] public int AttackInterval = 1;
+        [BoxGroup("Combat")] public bool Ranged;
+        [BoxGroup("Combat")] public CombatRow PreferredRow;
+        [BoxGroup("Combat"), Tooltip("Cards this class adds to the battle deck. Duplicates allowed.")]
+        public List<CardAsset> Cards = new List<CardAsset>();
+
+        [BoxGroup("Town"), MinValue(0), Tooltip("Patience lost per game hour while waiting, at level 1. Higher levels lose it faster.")]
+        public float PatienceDrainPerHour = 0.4f;
+
+        [Tooltip("Tunic colour for the placeholder model.")] public Color Colour = new Color(0.25f, 0.45f, 0.85f);
+
+        public HeroClassDef ToSim() => new HeroClassDef
+        {
+            Id = Id,
+            Name = DisplayName,
+            MaxHp = MaxHp,
+            HpPerLevel = HpPerLevel,
+            Attack = Attack,
+            AttackPerLevel = AttackPerLevel,
+            AttackInterval = AttackInterval,
+            Ranged = Ranged,
+            PreferredRow = PreferredRow,
+            CardIds = Cards.Where(c => c != null).Select(c => c.Id).ToArray(),
+            PatienceDrainPerHour = PatienceDrainPerHour,
+        };
+
+        public override void Validate(List<string> errors)
+        {
+            base.Validate(errors);
+            if (Cards.Count == 0) errors.Add($"{name}: has no cards");
+            if (Cards.Any(c => c == null)) errors.Add($"{name}: Cards has an empty slot");
+            if (!Ranged && PreferredRow == CombatRow.Back) errors.Add($"{name}: melee class in the back row can never attack");
+        }
+    }
+}

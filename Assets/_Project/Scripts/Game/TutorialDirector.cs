@@ -202,8 +202,9 @@ namespace HeroTown.Game
                     break;
                 case Step.BuildHome:
                     game.Hud.SetObjective("Get some workers",
-                        "Nobody can run a town alone. Click Build and make a Worker Home, then place it in town. Workers move in one every half hour of game time.");
-                    game.PointAt(null);
+                        "Nobody can run a town alone. Worker Homes are built from stone, and the mist has uncovered some: gather stone from the outcrops, then Build a Worker Home and place it in town. It houses 8 workers, who move in one every half game hour.");
+                    game.PointAt(Session.Nodes.FirstOrDefault(n => n.Def.Id == Ids.StoneOutcrop));
+                    Session.HeroArrivalsEnabled = true; // word of Brannoc's review gets around: visitors start arriving
                     break;
                 case Step.StaffPicker:
                     game.Hud.SetObjective("Automate lemons",
@@ -232,7 +233,7 @@ namespace HeroTown.Game
                 case Step.Done:
                     game.PointAt(null);
                     game.Hud.SetObjective("Your town runs itself!",
-                        "Lemons and sugar cane flow home to the town, the stand makes lemonade, and berries keep your workers fed. Next up: heroes arriving to drink it.");
+                        "Lemons and sugar cane flow home, the stand makes lemonade, and berries feed your workers. Heroes now visit on their own: build a Fruit Stall to feed hungry ones, and check Reviews to see what they think.");
                     break;
                 case Step.Failed:
                     game.Hud.SetObjective("Try again", "Restarting the opening...");

@@ -20,6 +20,20 @@ namespace HeroTown.Content
         [Searchable] public List<CardAsset> Cards = new List<CardAsset>();
         [Searchable] public List<HeroAsset> Heroes = new List<HeroAsset>();
         [Searchable] public List<EnemyAsset> Enemies = new List<EnemyAsset>();
+        [Searchable] public List<HeroClassAsset> HeroClasses = new List<HeroClassAsset>();
+
+        [BoxGroup("Hero Generation"), Tooltip("Species random heroes are drawn from.")]
+        public List<string> Species = new List<string>();
+        [BoxGroup("Hero Generation"), Tooltip("First names random heroes are drawn from.")]
+        public List<string> HeroNames = new List<string>();
+        [BoxGroup("Hero Generation"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("Time between arrivals at a 3-star reputation (faster when rated higher).")]
+        public float HeroArrivalHours = 2f;
+        [BoxGroup("Hero Generation"), MinValue(1), Tooltip("No new arrivals while this many heroes are in town.")]
+        public int MaxHeroesInTown = 4;
+        [BoxGroup("Hero Generation"), Range(0f, 1f), Tooltip("Chance an arrival is a returning hero.")]
+        public float ReturnChance = 0.35f;
+        [BoxGroup("Hero Generation"), MinValue(0), SuffixLabel("game days"), Tooltip("How long a hero stays away before they might return.")]
+        public float MinDaysAway = 1f;
 
         [BoxGroup("Rules"), Tooltip("Paid per path tile; refunded when removed.")]
         public ItemStack PathCost;
@@ -31,7 +45,7 @@ namespace HeroTown.Content
         public float PaydayHours = 12f;
         [BoxGroup("Rules"), MinValue(0), Tooltip("Food each worker eats per payday, from the town.")]
         public int WorkerFoodPerPayday = 1;
-        [BoxGroup("Rules"), MinValue(0), Tooltip("Gold each worker is paid per payday. 0 until heroes arrive regularly.")]
+        [BoxGroup("Rules"), MinValue(0), Tooltip("Gold each worker is paid per payday.")]
         public int WorkerGoldPerPayday;
         [BoxGroup("Rules"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("Time for a new worker to fill an empty bed.")]
         public float WorkerArrivalHours = 1f;
@@ -40,7 +54,7 @@ namespace HeroTown.Content
 
         public IEnumerable<ContentAsset> All =>
             Items.Cast<ContentAsset>().Concat(Nodes).Concat(Recipes).Concat(Buildings)
-                 .Concat(Cards).Concat(Heroes).Concat(Enemies);
+                 .Concat(Cards).Concat(Heroes).Concat(Enemies).Concat(HeroClasses);
 
         /// <summary>Converts the assets into the simulation's plain C# definitions.</summary>
         public ContentDb Build()
@@ -53,6 +67,9 @@ namespace HeroTown.Content
             foreach (var a in Cards.Where(a => a != null)) db.Cards.Add(a.ToSim());
             foreach (var a in Heroes.Where(a => a != null)) db.Heroes.Add(a.ToSim());
             foreach (var a in Enemies.Where(a => a != null)) db.Enemies.Add(a.ToSim());
+            foreach (var a in HeroClasses.Where(a => a != null)) db.HeroClasses.Add(a.ToSim());
+            db.Species = Species.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+            db.HeroNames = HeroNames.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
             db.Rules = new GameRules
             {
                 PathCost = PathCost.ToSim(),
@@ -62,8 +79,19 @@ namespace HeroTown.Content
                 WorkerFoodPerPayday = WorkerFoodPerPayday,
                 WorkerGoldPerPayday = WorkerGoldPerPayday,
                 WorkerArrivalHours = WorkerArrivalHours,
+                HeroArrivalHours = HeroArrivalHours,
+                MaxHeroesInTown = MaxHeroesInTown,
+                ReturnChance = ReturnChance,
+                MinDaysAway = MinDaysAway,
             };
             return db;
+        }
+
+        /// <summary>Placeholder tunic colour for a hero of this class name (blue if unknown).</summary>
+        public Color ColourForClass(string className)
+        {
+            var heroClass = HeroClasses.FirstOrDefault(c => c != null && c.DisplayName == className);
+            return heroClass != null ? heroClass.Colour : new Color(0.25f, 0.45f, 0.85f);
         }
 
         /// <summary>The model to show for a node, building, hero or enemy id, or null to use a placeholder.</summary>
@@ -99,6 +127,7 @@ namespace HeroTown.Content
             CheckNulls(Cards, nameof(Cards));
             CheckNulls(Heroes, nameof(Heroes));
             CheckNulls(Enemies, nameof(Enemies));
+            CheckNulls(HeroClasses, nameof(HeroClasses));
 
             var all = All.Where(a => a != null).ToList();
             foreach (var asset in all) asset.Validate(errors);
@@ -129,6 +158,10 @@ namespace HeroTown.Content
             if (PathCost.Item == null) errors.Add("Database: Rules > Path Cost has no item");
             else if (!registered.Contains(PathCost.Item)) errors.Add($"Database: Path Cost uses {PathCost.Item.name}, which is not in the Content Database");
             if (Buildings.Count(b => b != null && b.IsTown) > 1) errors.Add("Database: more than one building is marked as the town");
+            foreach (var c in HeroClasses.Where(a => a != null))
+                foreach (var card in c.Cards) MustBeRegistered(c, card);
+            if (HeroClasses.Count > 0 && (Species.Count == 0 || HeroNames.Count == 0))
+                errors.Add("Database: Hero Generation needs at least one species and one name");
             foreach (var h in Heroes.Where(a => a != null))
             {
                 foreach (var c in h.Cards) MustBeRegistered(h, c);
@@ -155,6 +188,7 @@ namespace HeroTown.Content
             Cards = Find<CardAsset>();
             Heroes = Find<HeroAsset>();
             Enemies = Find<EnemyAsset>();
+            HeroClasses = Find<HeroClassAsset>();
             UnityEditor.EditorUtility.SetDirty(this);
         }
 

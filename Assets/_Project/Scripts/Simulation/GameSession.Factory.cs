@@ -294,10 +294,15 @@ namespace HeroTown.Simulation
                 case BuildingStatus.NoWorkers: return "needs a worker";
                 case BuildingStatus.NoInput: return "waiting for ingredients";
                 case BuildingStatus.OutputFull: return "stopped, output store is full";
+                case BuildingStatus.Stocked: return "fully stocked, waiting for heroes";
                 case BuildingStatus.NotConnected: return "not connected to a resource";
                 default: return "idle";
             }
         }
+
+        /// <summary>A full output is a problem out in the area (nobody is collecting) but just "stocked" for a town shop.</summary>
+        static BuildingStatus Full(Building building) =>
+            building.Def.Placement == MapKind.Town ? BuildingStatus.Stocked : BuildingStatus.OutputFull;
 
         BuildingStatus RunProduction(Building building, float dt)
         {
@@ -313,7 +318,7 @@ namespace HeroTown.Simulation
 
             if (!building.AutoCycleStarted)
             {
-                if (building.Output.SpaceFor(output.ItemId) < output.Amount) return BuildingStatus.OutputFull;
+                if (building.Output.SpaceFor(output.ItemId) < output.Amount) return Full(building);
                 if (!source.HasAll(recipe.Inputs)) return BuildingStatus.NoInput;
                 source.RemoveAll(recipe.Inputs);
                 building.AutoCycleStarted = true;
@@ -324,7 +329,7 @@ namespace HeroTown.Simulation
             building.AutoProgress = Math.Min(1f, building.AutoProgress + dt * staffing / Math.Max(0.01f, recipe.CraftSeconds));
             if (building.AutoProgress < 1f) return BuildingStatus.Working;
 
-            if (building.Output.SpaceFor(output.ItemId) < output.Amount) return BuildingStatus.OutputFull;
+            if (building.Output.SpaceFor(output.ItemId) < output.Amount) return Full(building);
             building.Output.Add(output.ItemId, output.Amount);
             building.AutoProgress = 0f;
             building.AutoCycleStarted = false;

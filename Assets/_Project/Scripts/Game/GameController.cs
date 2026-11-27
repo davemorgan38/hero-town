@@ -52,6 +52,7 @@ namespace HeroTown.Game
                 Debug.LogError("Content Database has problems:\n- " + string.Join("\n- ", problems), content);
 #endif
             Session = OpeningScenario.CreateSession(content.Build(), seed);
+            Session.HeroArrivalsEnabled = !playTutorial; // the opening only has Brannoc; the tutorial switches arrivals on afterwards
             Session.EventRaised += OnGameEvent;
 
             SetUpLighting();
@@ -83,7 +84,7 @@ namespace HeroTown.Game
             var go = new GameObject(name);
             go.transform.position = origin;
             var view = go.AddComponent<MapView>();
-            view.Init(Session, map, content.PrefabFor);
+            view.Init(Session, map, content.PrefabFor, content.ColourForClass);
             return view;
         }
 
@@ -124,6 +125,10 @@ namespace HeroTown.Game
             Hud.ViewRequested += v => SwitchView(v, instant: false);
             Hud.PauseToggled += TogglePause;
             Hud.PathToolToggled += () => SetPathTool(!pathTool);
+            Hud.ReviewsClicked += () =>
+            {
+                if (!Dialogue.IsOpen) Panels.OpenReviews(Modal, Session);
+            };
             Hud.BuildClicked += () =>
             {
                 if (!Dialogue.IsOpen) OpenBuildMenu();
@@ -410,6 +415,10 @@ namespace HeroTown.Game
         {
             switch (e.Type)
             {
+                case GameEventType.HeroArrived when e.Subject is Hero arrived && Session.HeroArrivalsEnabled:
+                    Hud.Toast(e.Message);
+                    foreach (var hint in ServiceHints.For(Session, arrived)) Hud.Hint(hint);
+                    break;
                 case GameEventType.Notice:
                     Hud.Toast(e.Message, warning: true);
                     break;
@@ -421,6 +430,7 @@ namespace HeroTown.Game
                         Hud.Float(e.Message, view.transform.position + Vector3.up * 1.5f, cameraRig.Camera);
                     }
                     break;
+                case GameEventType.HeroArrived:
                 case GameEventType.HeroNeedMet:
                 case GameEventType.HeroReady:
                 case GameEventType.ReviewPosted:
