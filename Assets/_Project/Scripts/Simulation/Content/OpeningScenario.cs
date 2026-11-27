@@ -29,6 +29,21 @@ namespace HeroTown.Simulation
         public const string FruitStall = "fruit_stall";
         public const string BerryBowl = "berry_bowl";
         public const string TownStatue = "town_statue";
+        public const string TownGate = "town_gate";
+
+        public const string Herbs = "herbs";
+        public const string HealingPotion = "healing_potion";
+        public const string Silver = "silver";
+        public const string ScrapIron = "scrap_iron";
+        public const string HerbPatch = "herb_patch";
+        public const string SilverVein = "silver_vein";
+        public const string Apothecary = "apothecary";
+        public const string Herbalist = "herbalist";
+        public const string SilverMine = "silver_mine";
+        public const string TradingPost = "trading_post";
+        public const string Zombie = "zombie";
+        public const string Wraith = "wraith";
+        public const string Necromancer = "necromancer";
 
         public const string PowerStrike = "power_strike";
         public const string ShieldUp = "shield_up";
@@ -81,6 +96,12 @@ namespace HeroTown.Simulation
 
             // The town square: a ruined statue. Restoring it (and building it bigger) is how the town levels up.
             session.AddBuilding(Ids.TownStatue, session.TownMap, HexCoord.Zero);
+
+            // The gate at the end of the road: heroes come and go through it, and clicking it takes you out of town.
+            session.AddBuilding(Ids.TownGate, session.TownMap, session.TownEntrance, rotation: 5); // arch across the road
+
+            // Everything beyond the town: rings of areas generated from the seed.
+            session.GenerateWorld(seed);
 
             return session;
         }

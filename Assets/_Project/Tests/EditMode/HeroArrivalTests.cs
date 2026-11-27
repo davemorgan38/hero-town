@@ -141,6 +141,11 @@ namespace HeroTown.Tests
             Assert.That(hero.State, Is.EqualTo(HeroState.Ready));
             Assert.That(hero.Gold, Is.EqualTo(goldBefore - 5));
             Assert.That(session.Gold, Is.EqualTo(5));
+            Assert.That(session.Reviews, Is.Empty, "heroes review on the way out, not when served");
+
+            // Nobody to fight, so eventually they get bored and leave; that's not held against the town.
+            def.PatienceDrainPerHour = 10f;
+            Run(30f);
             var review = session.Reviews.Single();
             Assert.That(review.HeroName, Is.EqualTo(hero.Name));
             Assert.That(review.Stars, Is.GreaterThanOrEqualTo(4), "served quickly");

@@ -132,7 +132,8 @@ namespace HeroTown.Game
             // Nodes: hidden while fogged.
             foreach (var node in session.Nodes.Where(n => n.Map == map))
             {
-                bool visible = !map.Get(node.Coord).Fogged;
+                var nodeTile = map.Get(node.Coord);
+                bool visible = !nodeTile.Fogged || nodeTile.Scouted;
                 if (!entities.TryGetValue(node, out var go))
                 {
                     go = Visual(node.Def.Id, () => Placeholders.Node(node.Def.Id, transform));
@@ -170,13 +171,18 @@ namespace HeroTown.Game
             }
 
             // Enemy groups are always visible, even in the mist. Rebuild when membership changes (risen heroes).
-            var liveGroups = new HashSet<EnemyGroup>(session.EnemyGroups.Where(g => g.Map == map));
+            // Out in unclaimed land you always see the next group; scouting reveals the rest.
+            var area = session.AreaOf(map);
+            var next = area == null ? null : session.NextGroup(area);
+            var liveGroups = new HashSet<EnemyGroup>(session.EnemyGroups.Where(g => g.Map == map
+                && (area == null || area.Claimed || g == next || g.Revealed || area == session.World?.Home)));
             foreach (var group in liveGroups)
             {
                 if (entities.TryGetValue(group, out var existing) && existing.transform.childCount == Mathf.Min(group.Members.Count, 4) + 1)
                     continue;
                 if (existing != null) Destroy(existing);
-                var go = Placeholders.Enemy(transform, group.Members.Count, prefabFor?.Invoke(group.Members[0].Def.Id));
+                var lead = group.Members.FirstOrDefault(m => m.Def.IsBoss) ?? group.Members[0];
+                var go = Placeholders.Enemy(transform, group.Members.Count, prefabFor?.Invoke(lead.Def.Id), lead.Def.Id);
                 var marker = Placeholders.Marker(go.transform, new Color(0.9f, 0.2f, 0.2f));
                 marker.transform.localPosition = new Vector3(0, 1.6f, 0);
                 Place(go, group.Coord, group);
@@ -231,6 +237,9 @@ namespace HeroTown.Game
             }
         }
 
+        /// <summary>Buildings face one of six directions (a hex side each); step 0 faces the default camera.</summary>
+        public static float BuildingYaw(int rotation) => rotation * 60f + 30f;
+
         /// <summary>The content's prefab if it has one (e.g. a KayKit model), otherwise the placeholder.</summary>
         GameObject Visual(string contentId, System.Func<GameObject> placeholder)
         {
@@ -257,7 +266,7 @@ namespace HeroTown.Game
         void Place(GameObject go, HexCoord coord, object entity)
         {
             go.transform.position = WorldOf(coord);
-            go.transform.rotation = Quaternion.Euler(0f, (coord.GetHashCode() & 3) * 30f, 0f);
+            go.transform.rotation = Quaternion.Euler(0f, entity is Building b ? BuildingYaw(b.Rotation) : (coord.GetHashCode() & 3) * 30f, 0f);
             go.AddComponent<EntityRef>().Entity = entity;
         }
 
@@ -276,7 +285,7 @@ namespace HeroTown.Game
                     heroes[hero] = go;
                 }
 
-                bool inTown = hero.State != HeroState.InBattle;
+                bool inTown = !hero.IsAway;
                 if (go.activeSelf != inTown) go.SetActive(inTown);
                 if (!inTown) continue;
 

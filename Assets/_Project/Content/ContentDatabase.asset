@@ -15,31 +15,45 @@ MonoBehaviour:
   Items:
   - {fileID: 11400000, guid: 1f132cfea1c26024eb6f9252b188dbb3, type: 2}
   - {fileID: 11400000, guid: bf8a9829f556b9949bae45340be58e88, type: 2}
+  - {fileID: 11400000, guid: 9a094fe905211d84f88cfe5156cf022b, type: 2}
+  - {fileID: 11400000, guid: 61a2893415d341e44b3c1c8ffec1ca6b, type: 2}
   - {fileID: 11400000, guid: bf1709fb98b51794faa59c7ecb0fb3a4, type: 2}
   - {fileID: 11400000, guid: 9f5f49d17fb5d3840ad9980bf432befe, type: 2}
+  - {fileID: 11400000, guid: 8bec988c10f742e40a21989cbacc7c4c, type: 2}
+  - {fileID: 11400000, guid: 0e579f476695b5543a62c92e03aaceda, type: 2}
   - {fileID: 11400000, guid: 9a4eab74659761c41a15ccb3717185f9, type: 2}
   - {fileID: 11400000, guid: eb7f50ace6fcf6843bfabfb38d0c657f, type: 2}
   - {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
   Nodes:
   - {fileID: 11400000, guid: da7acd0cb12c2514ca4068025eda6e53, type: 2}
+  - {fileID: 11400000, guid: d16e9dfb82fa7ee4b9a7197ec7ed2b76, type: 2}
   - {fileID: 11400000, guid: 7832b25be3469b9418ab7575b9698c2e, type: 2}
   - {fileID: 11400000, guid: 1c62e0434bcaa054abbcb79f588065eb, type: 2}
+  - {fileID: 11400000, guid: 7bd844e81b60f1244b9815f580614b1d, type: 2}
   - {fileID: 11400000, guid: dd4e7bc056a5e25448b657ff6c2d0323, type: 2}
   Recipes:
   - {fileID: 11400000, guid: 2eaeef6e1f254944786830b18763de1a, type: 2}
   - {fileID: 11400000, guid: 65ec5d3efa712114291f8d60b0bb5056, type: 2}
+  - {fileID: 11400000, guid: b2708d99dfe70a34780110e0394cb67f, type: 2}
   - {fileID: 11400000, guid: e3cf1cb27ce8c174d89febab20b9b4fc, type: 2}
+  - {fileID: 11400000, guid: e801f3575a7701e45b9a34288a41a0e3, type: 2}
   - {fileID: 11400000, guid: 84087009b5fcbeb419816758ad076395, type: 2}
+  - {fileID: 11400000, guid: 2f0c2b32d525149408ee2c2935548e86, type: 2}
   - {fileID: 11400000, guid: 08f058b8c3082244da6e375abed5bf76, type: 2}
   - {fileID: 11400000, guid: 9c21335cddcef5043b98fdac020937ee, type: 2}
   Buildings:
+  - {fileID: 11400000, guid: 826467223a0dfe14eb752c245673f1d1, type: 2}
   - {fileID: 11400000, guid: 0db4a12933fe9964fa10b1532542566d, type: 2}
   - {fileID: 11400000, guid: af802920419c6d344acbdcdfd05448e0, type: 2}
+  - {fileID: 11400000, guid: a9b09dc53f0f57f4d9f457cf2bdac4cb, type: 2}
   - {fileID: 11400000, guid: 83d4232cabe78834d95a5f766e8f01ed, type: 2}
   - {fileID: 11400000, guid: b86126244f0b6134f8c1073ec023969a, type: 2}
   - {fileID: 11400000, guid: b74d7c1cd884efd4ea9c1c130c7b3ac4, type: 2}
+  - {fileID: 11400000, guid: 85dbb730668a57b439332ba9715018bc, type: 2}
   - {fileID: 11400000, guid: b2202a6e94158bf409c7024b293f112e, type: 2}
   - {fileID: 11400000, guid: e5adc44ad1d7c324a99fd713bd3232ac, type: 2}
+  - {fileID: 11400000, guid: edb08240609e260498804c4de2eb57b1, type: 2}
+  - {fileID: 11400000, guid: 596bb1f55c203b24a8817494f37b514d, type: 2}
   - {fileID: 11400000, guid: 3e64bf72318f9e74eb88daa254ee63a4, type: 2}
   - {fileID: 11400000, guid: 8107a8547784cea46a25f8690368c9a4, type: 2}
   Cards:
@@ -56,6 +70,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4ede8aa51ad84eb45b214685d469f20b, type: 2}
   Enemies:
   - {fileID: 11400000, guid: 148d0b111e7afe947bb238442f8ff015, type: 2}
+  - {fileID: 11400000, guid: 1cb0073755beb4243804c209ec723475, type: 2}
+  - {fileID: 11400000, guid: a32ff3e3a4fe3e0428d9b79a876e3613, type: 2}
+  - {fileID: 11400000, guid: 36a7cc0717bd5814bb2e47229922bf2b, type: 2}
   HeroClasses:
   - {fileID: 11400000, guid: da4fa8f25480ed54c9f27eaf9f25610d, type: 2}
   - {fileID: 11400000, guid: 003518ef85181784799a58d35dcaa236, type: 2}
@@ -104,6 +121,13 @@ MonoBehaviour:
   HeroArrivalHours: 2
   MaxHeroesInTown: 4
   ReturnChance: 0.35
+  WorldRadius: 3
+  WaveSize: 3
+  EnemyGrowthHours: 16
+  EnemyGrowthMax: 3
+  ScoutHoursPerRing: 2
+  RevealsPerScout: 3
+  InjuredBelow: 0.6
   MinDaysAway: 1
   PathCost:
     Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}

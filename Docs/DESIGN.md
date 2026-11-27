@@ -54,11 +54,11 @@ Code layout:
 - Content (items, nodes, recipes, buildings, cards, heroes, enemies) is ScriptableObject assets in `Assets/_Project/Content`, edited with Odin. `ContentDatabase.asset` lists them all; the GameController points at it. New asset: right-click > Create > Hero Town, then press "Collect all content assets" on the database. "Validate" checks for mistakes, and the Edit Mode tests run the same checks. Optional `Prefab` fields swap placeholders for real models.
 - `Ids.cs`/`OpeningScenario.cs` in the simulation hold the ids code relies on and the opening map layout.
 
-Controls: click to harvest/build/interact, drag building cards onto tiles, Build (in the card tray) opens the Build menu, Leave Town / Enter Town (or Tab, or click the town) switch views, R (or Paths) toggles the path tool (drag to lay, right-click to remove), WASD pans, wheel zooms, P pauses, Space advances dialogue, Esc closes panels.
+Controls: click to harvest/build/interact, drag building cards onto tiles, Build (in the card tray) opens the Build menu, Leave Town / Enter Town (or Tab, or click the town) switch views, M (or World Map) opens the world map, Q / E rotate the view (also on-screen on the world map), mouse wheel or the map +/- buttons zoom, R (or Paths) toggles the path tool (drag to lay, right-click to remove), WASD pans, wheel zooms, P pauses, Space advances dialogue, Esc closes panels.
 
 Not built yet (deliberately left out of the slice):
 - Storage buildings, stables, cart routes between areas, worker levels, paths in town (hero speed).
-- World map, scouting, multiple areas, enemy group growth over time, raids.
+- Cart routes and stables between areas (goods in far areas must be carried home by hand for now), town raids, the mountain warm-cloak gate, the necromancer finale.
 - Damage types and weaknesses, rows beyond Front/Back targeting, VIP heroes, hero houses.
 - Saving (Easy Save is installed, not wired up). More enemies and areas to send ready heroes against (they currently wait, then wander off).
 - Real art, animation, audio, game feel (Feel/DOTween installed, not used yet).
@@ -93,7 +93,24 @@ Next steps to consider:
 - The town square holds a Ruined Statue (town level 1). Plan: repairing it raises the town level, and each later level builds it grander. Each stage costs lots of materials, some only found in far areas (e.g. silver from the mountains), so levelling is gated by exploration. Repair is not built yet.
 - When a hero arrives wanting something nobody is making, a TIP suggests serving them by hand: which building makes it, the ingredients, and whether the town's stock has them.
 
-## Post-battle needs (proposed, not built)
+## Post-battle needs (built with the world map)
 - A visit has phases: arrival needs (1-2 early, maybe 6-7+ late game), then the compulsory fight, then optional post-battle needs that come from what happened in the fight: injured -> healing potion or healer; looted -> sell loot to the town; and so on, shaped by class/personality traits (a rogue loves to loot and sell).
 - A post-battle need that can't apply (nothing looted) is skipped. When none are left the hero leaves.
 - The review moves to when the hero leaves and covers the whole visit. Heroes who die leave no review.
+
+## World map: how it works now
+- Seeded world (Rules > World Radius, default 3 = 37 areas): the town's area in the middle, rings of areas around it. Same seed, same world.
+- Each area has a biome (grassland, forest, hills, marsh, mountains), a size (small/medium/large hex map), resources by biome (berries/lemons, oaks and herbs, stone, herbs, stone and silver), fertile land (lots in grassland, none in mountains) and undead groups. Further rings have more groups, bigger groups, tougher undead (zombies from ring 2, wraiths from ring 3) and higher levels (+35% stats per level). The Necromancer's Lair is always in the outer ring.
+- World Map (M): your areas show their biome; areas next to yours show through thin mist with a red marker if undead remain; the rest is fog. Click an area for what you know about it, then Go there / Look closer, Send scouts, or Fight the next group.
+- You can always see an area's next group (but not what's in it). Scouts are ready heroes sent away for 2 game hours per ring; each uncovers up to 3 hidden things (resources, group make-up) and comes back still ready to fight.
+- Groups fight in waves of 3. Undead destroyed in a lost or abandoned fight stay destroyed. Groups at the edge of your land gain a member every 16 game hours (up to +3). Beat every group in an area to claim it: the mist lifts and it's yours to build in, which opens up the areas beyond.
+- After a fight: heroes below 60% HP want a healing potion (Apothecary: 2 herbs per potion), and heroes who looted (Rogues most often) want to sell to a Trading Post, where the town pays gold and keeps the loot (scrap iron, silver). Needs the town can't serve are skipped with a tip. The review comes when the hero leaves, averaging the whole visit; heroes who die leave none.
+- Balance note: a single level-1 hero usually loses to a two-skeleton patrol without good card play; send two.
+
+## Unlocks, Build menu and card tray
+- Materials are discovered when you've had some (cards or town stock), can see a node that gives them (out of the mist), or an unlocked building can make them from known materials (a farm only needs wood, so sugar cane counts). Buildings stay hidden until every material they involve (cost, ingredients, node) is discovered; the Build menu says how many more are waiting. Hero requests only use buildings you've unlocked.
+- Build menu filter (on by default): only town buildings in town, only area buildings outside it. Untick to see everything.
+- Card tray tabs (after Factory Planner): All Cards / Buildings / Heroes / Resources / Goods, with counts. The tray flicks to Buildings when you make a building card, Heroes when a hero is ready, Resources when you gather. The Build card stays at the front of every tab.
+- Town Gate at the end of the road: heroes arrive and leave through it; click it (or Leave Town / Tab) to head out. Clicking the town out in its area zooms you back in. Moving between town, areas and the world map now cuts with a short zoom rather than sliding sideways.
+- Placing a building: a ghost of it follows the cursor; right-click or Q / E turns it a hex side at a time, and it keeps that direction once placed.
+- Making things by hand uses your cards first, then the town's stock (same as building costs).

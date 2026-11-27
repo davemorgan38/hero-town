@@ -3,12 +3,20 @@ using UnityEngine.InputSystem;
 
 namespace HeroTown.Game
 {
-    /// <summary>Orthographic isometric camera: WASD/arrows to pan, mouse wheel to zoom.</summary>
+    /// <summary>
+    /// Orthographic isometric camera. WASD/arrows pan, the mouse wheel zooms, Q/E rotate in 60-degree steps
+    /// (one hex side at a time). Buttons on screen call <see cref="ZoomBy"/> and <see cref="RotateBy"/>.
+    /// </summary>
     public sealed class CameraRig : MonoBehaviour
     {
+        const float Pitch = 50f;
+        const float RotateStep = 60f;
+        /// <summary>World units to aim below the map centre so the card tray doesn't cover it.</summary>
+        const float TrayOffset = 1f;
+
         public float PanSpeed = 8f;
         public float MinZoom = 3.5f;
-        public float MaxZoom = 11f;
+        public float MaxZoom = 14f;
         public float PanLimit = 9f;
 
         Camera cam;
@@ -16,27 +24,50 @@ namespace HeroTown.Game
         Vector3 focus;
         Vector3 targetFocus;
         float targetZoom = 7f;
+        float yaw = 30f;
+        float targetYaw = 30f;
 
         public Camera Camera => cam;
         public bool InputEnabled { get; set; } = true;
+        /// <summary>While placing a building, Q/E turn the building instead of the camera.</summary>
+        public bool RotationLocked { get; set; }
 
         public void Init(Camera camera)
         {
             cam = camera;
             cam.orthographic = true;
             cam.orthographicSize = targetZoom;
-            cam.transform.rotation = Quaternion.Euler(50f, 30f, 0f);
+            cam.transform.rotation = Quaternion.Euler(Pitch, yaw, 0f);
             cam.nearClipPlane = 0.1f;
             cam.farClipPlane = 200f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.55f, 0.72f, 0.82f);
         }
 
-        /// <summary>Jumps to look at a map's centre (used when leaving or entering town).</summary>
+        /// <summary>Sets how far out the camera is zoomed (orthographic size).</summary>
+        public void SetZoom(float size) => targetZoom = Mathf.Clamp(size, MinZoom, MaxZoom);
+
+        /// <summary>Jumps the zoom straight to a size this frame (for transitions); the target zoom is unchanged.</summary>
+        public void SnapZoom(float size)
+        {
+            if (cam != null) cam.orthographicSize = size;
+        }
+
+        /// <summary>Zooms towards a size beyond the normal limits (for transitions).</summary>
+        public void ZoomUnclamped(float size) => targetZoom = size;
+
+        /// <summary>Positive zooms out, negative zooms in.</summary>
+        public void ZoomBy(float amount) => SetZoom(targetZoom + amount);
+
+        /// <summary>Turns the view around the point it's looking at; positive is clockwise.</summary>
+        public void RotateBy(float degrees) => targetYaw += degrees;
+
+        public void RotateStepLeft() => RotateBy(-RotateStep);
+        public void RotateStepRight() => RotateBy(RotateStep);
+
+        /// <summary>Jumps to look at a map's centre (used when moving between town, areas and the world map).</summary>
         public void LookAt(Vector3 point, bool instant)
         {
-            // Aim a little below the map centre so the card tray at the bottom of the screen doesn't cover it.
-            if (cam != null) point -= Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized * 1.0f;
             anchor = point;
             targetFocus = point;
             if (instant) focus = point;
@@ -50,6 +81,9 @@ namespace HeroTown.Game
 
             if (InputEnabled && keyboard != null)
             {
+                if (keyboard.qKey.wasPressedThisFrame && !RotationLocked) RotateStepLeft();
+                if (keyboard.eKey.wasPressedThisFrame && !RotationLocked) RotateStepRight();
+
                 var input = Vector2.zero;
                 if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) input.y += 1;
                 if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) input.y -= 1;
@@ -66,13 +100,18 @@ namespace HeroTown.Game
             if (InputEnabled && mouse != null)
             {
                 float scroll = mouse.scroll.ReadValue().y;
-                if (Mathf.Abs(scroll) > 0.01f)
-                    targetZoom = Mathf.Clamp(targetZoom - Mathf.Sign(scroll) * 0.6f, MinZoom, MaxZoom);
+                if (Mathf.Abs(scroll) > 0.01f) ZoomBy(-Mathf.Sign(scroll) * 0.6f);
             }
 
-            focus = Vector3.Lerp(focus, targetFocus, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
-            cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, targetZoom, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
-            cam.transform.position = focus - cam.transform.forward * 40f;
+            float t = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);
+            yaw = Mathf.Lerp(yaw, targetYaw, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
+            focus = Vector3.Lerp(focus, targetFocus, t);
+            cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, targetZoom, t);
+            cam.transform.rotation = Quaternion.Euler(Pitch, yaw, 0f);
+
+            var flatForward = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+            var aim = focus - flatForward * TrayOffset;
+            cam.transform.position = aim - cam.transform.forward * 40f;
         }
     }
 }

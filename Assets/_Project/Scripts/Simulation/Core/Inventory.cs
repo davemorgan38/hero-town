@@ -26,6 +26,8 @@ namespace HeroTown.Simulation
         public int StackLimit { get; }
 
         public event Action Changed;
+        /// <summary>Raised with the item id whenever some of an item is added.</summary>
+        public event Action<string> ItemAdded;
 
         public Inventory(int stackLimit = 0)
         {
@@ -53,6 +55,7 @@ namespace HeroTown.Simulation
             if (added == 0) return 0;
             if (!counts.ContainsKey(itemId)) order.Add(itemId);
             counts[itemId] = Count(itemId) + added;
+            ItemAdded?.Invoke(itemId);
             Changed?.Invoke();
             return added;
         }

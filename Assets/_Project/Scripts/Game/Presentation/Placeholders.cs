@@ -94,6 +94,18 @@ namespace HeroTown.Game
                     Part(t, PrimitiveType.Cube, Stone, new Vector3(0, 0.2f, 0), new Vector3(0.6f, 0.45f, 0.5f), new Vector3(0, 20, 8));
                     Part(t, PrimitiveType.Cube, Stone * 0.9f, new Vector3(0.3f, 0.15f, 0.25f), new Vector3(0.35f, 0.3f, 0.35f), new Vector3(10, 40, 0));
                     break;
+                case Ids.HerbPatch:
+                    var herb = new Color(0.35f, 0.65f, 0.4f);
+                    foreach (var p in new[] { new Vector3(-0.2f, 0, 0.1f), new Vector3(0.2f, 0, -0.1f), new Vector3(0f, 0, 0.3f), new Vector3(0.1f, 0, -0.35f) })
+                        Part(t, PrimitiveType.Cube, herb, p + new Vector3(0, 0.15f, 0), new Vector3(0.12f, 0.3f, 0.12f), new Vector3(0, 30, 15));
+                    Part(t, PrimitiveType.Sphere, new Color(0.85f, 0.75f, 0.95f), new Vector3(0f, 0.33f, 0.3f), Vector3.one * 0.1f);
+                    break;
+                case Ids.SilverVein:
+                    Part(t, PrimitiveType.Cube, Stone * 0.85f, new Vector3(0, 0.25f, 0), new Vector3(0.7f, 0.5f, 0.55f), new Vector3(0, 15, 6));
+                    var shine = new Color(0.88f, 0.9f, 0.95f);
+                    Part(t, PrimitiveType.Cube, shine, new Vector3(0.1f, 0.4f, -0.28f), new Vector3(0.3f, 0.06f, 0.04f), new Vector3(0, 15, 20));
+                    Part(t, PrimitiveType.Cube, shine, new Vector3(-0.15f, 0.3f, -0.26f), new Vector3(0.2f, 0.05f, 0.04f), new Vector3(0, 15, -10));
+                    break;
                 case Ids.BerryBush:
                     Part(t, PrimitiveType.Sphere, new Color(0.2f, 0.5f, 0.25f), new Vector3(0, 0.25f, 0), new Vector3(0.8f, 0.5f, 0.8f));
                     var berry = new Color(0.8f, 0.15f, 0.3f);
@@ -123,6 +135,17 @@ namespace HeroTown.Game
                     Part(t, PrimitiveType.Cube, Color.white, new Vector3(0.25f, 1.2f, 0), new Vector3(0.5f, 0.1f, 0.75f), new Vector3(15, 0, 0));
                     Part(t, PrimitiveType.Cylinder, new Color(1f, 0.95f, 0.5f), new Vector3(0.25f, 0.72f, 0.05f), new Vector3(0.18f, 0.12f, 0.18f));
                     break;
+                case Ids.TownGate:
+                    // Two squat stone towers either side of the road, a timber arch and a banner.
+                    var gateStone = new Color(0.72f, 0.7f, 0.65f);
+                    foreach (var x in new[] { -0.42f, 0.42f })
+                    {
+                        Part(t, PrimitiveType.Cylinder, gateStone, new Vector3(x, 0.45f, 0), new Vector3(0.3f, 0.45f, 0.3f));
+                        Part(t, PrimitiveType.Cube, new Color(0.72f, 0.28f, 0.2f), new Vector3(x, 1.0f, 0), new Vector3(0.28f, 0.22f, 0.28f), new Vector3(0, 45, 0));
+                    }
+                    Part(t, PrimitiveType.Cube, Wood, new Vector3(0, 0.95f, 0), new Vector3(0.9f, 0.12f, 0.16f));
+                    Part(t, PrimitiveType.Cube, new Color(0.25f, 0.45f, 0.85f), new Vector3(0, 0.75f, 0.02f), new Vector3(0.3f, 0.3f, 0.02f));
+                    break;
                 case Ids.TownStatue:
                     // Cracked plinth, a pair of stone legs still standing, the rest toppled in the square.
                     var stone = new Color(0.78f, 0.77f, 0.72f);
@@ -147,6 +170,29 @@ namespace HeroTown.Game
                         Part(t, PrimitiveType.Cylinder, new Color(0.85f, 0.8f, 0.7f), new Vector3(x, 0.63f, 0.05f), new Vector3(0.2f, 0.03f, 0.2f));
                         Part(t, PrimitiveType.Sphere, new Color(0.75f, 0.12f, 0.3f), new Vector3(x, 0.68f, 0.05f), new Vector3(0.14f, 0.08f, 0.14f));
                     }
+                    break;
+                case Ids.Herbalist:
+                    Hut(t, new Color(0.35f, 0.65f, 0.4f));
+                    break;
+                case Ids.SilverMine:
+                    Part(t, PrimitiveType.Cube, Stone, new Vector3(0, 0.3f, 0.1f), new Vector3(0.9f, 0.6f, 0.6f));
+                    Part(t, PrimitiveType.Cube, new Color(0.12f, 0.1f, 0.1f), new Vector3(0, 0.25f, -0.21f), new Vector3(0.35f, 0.4f, 0.02f));
+                    Part(t, PrimitiveType.Cube, Wood, new Vector3(-0.2f, 0.3f, -0.22f), new Vector3(0.06f, 0.5f, 0.06f));
+                    Part(t, PrimitiveType.Cube, Wood, new Vector3(0.2f, 0.3f, -0.22f), new Vector3(0.06f, 0.5f, 0.06f));
+                    Part(t, PrimitiveType.Cube, Wood, new Vector3(0, 0.55f, -0.22f), new Vector3(0.5f, 0.06f, 0.06f));
+                    break;
+                case Ids.Apothecary:
+                    Part(t, PrimitiveType.Cube, new Color(0.8f, 0.78f, 0.7f), new Vector3(0, 0.35f, 0), new Vector3(0.8f, 0.7f, 0.7f));
+                    Part(t, PrimitiveType.Cube, new Color(0.3f, 0.5f, 0.35f), new Vector3(0, 0.85f, 0), new Vector3(0.6f, 0.6f, 0.75f), new Vector3(0, 0, 45));
+                    Part(t, PrimitiveType.Sphere, new Color(0.85f, 0.2f, 0.25f), new Vector3(0.25f, 0.2f, -0.42f), new Vector3(0.18f, 0.22f, 0.18f));
+                    Part(t, PrimitiveType.Cylinder, new Color(0.85f, 0.2f, 0.25f), new Vector3(0.25f, 0.35f, -0.42f), new Vector3(0.06f, 0.06f, 0.06f));
+                    break;
+                case Ids.TradingPost:
+                    Part(t, PrimitiveType.Cube, new Color(0.6f, 0.42f, 0.25f), new Vector3(0, 0.35f, 0), new Vector3(0.95f, 0.7f, 0.7f));
+                    Part(t, PrimitiveType.Cube, new Color(0.3f, 0.35f, 0.6f), new Vector3(0, 0.78f, 0), new Vector3(1.05f, 0.15f, 0.85f));
+                    Part(t, PrimitiveType.Cube, new Color(0.7f, 0.55f, 0.3f), new Vector3(-0.3f, 0.12f, -0.48f), Vector3.one * 0.22f);
+                    Part(t, PrimitiveType.Cylinder, new Color(0.5f, 0.35f, 0.2f), new Vector3(0.3f, 0.15f, -0.48f), new Vector3(0.22f, 0.15f, 0.22f));
+                    Part(t, PrimitiveType.Sphere, new Color(0.95f, 0.8f, 0.3f), new Vector3(0.3f, 0.33f, -0.48f), Vector3.one * 0.1f);
                     break;
                 case Ids.LemonPicker:
                     Hut(t, new Color(1f, 0.88f, 0.25f));
@@ -239,10 +285,15 @@ namespace HeroTown.Game
         }
 
         /// <summary>Up to four figures for an enemy group; uses <paramref name="memberPrefab"/> when one is set.</summary>
-        public static GameObject Enemy(Transform parent, int memberCount, GameObject memberPrefab = null)
+        /// <summary>Up to four figures for an enemy group; uses <paramref name="memberPrefab"/> when one is set.</summary>
+        public static GameObject Enemy(Transform parent, int memberCount, GameObject memberPrefab = null, string enemyId = Ids.Skeleton)
         {
             var root = Root("EnemyGroup", parent);
-            var bone = new Color(0.93f, 0.92f, 0.86f);
+            Color body = enemyId == Ids.Zombie ? new Color(0.45f, 0.58f, 0.4f)
+                : enemyId == Ids.Wraith ? new Color(0.35f, 0.33f, 0.45f)
+                : enemyId == Ids.Necromancer ? new Color(0.15f, 0.1f, 0.18f)
+                : new Color(0.93f, 0.92f, 0.86f);
+            Color head = enemyId == Ids.Necromancer ? new Color(0.9f, 0.88f, 0.8f) : body;
             for (int i = 0; i < Mathf.Min(memberCount, 4); i++)
             {
                 var offset = i == 0 ? Vector3.zero : Quaternion.Euler(0, 120 * i, 0) * new Vector3(0.4f, 0, 0);
@@ -253,13 +304,24 @@ namespace HeroTown.Game
                     MapView.EnsureClickable(figure);
                     continue;
                 }
-                var t = Root("Skeleton", root.transform).transform;
+                var t = Root("Undead", root.transform).transform;
                 t.localPosition = offset;
-                Part(t, PrimitiveType.Capsule, bone, new Vector3(0, 0.45f, 0), new Vector3(0.28f, 0.35f, 0.2f));
-                Part(t, PrimitiveType.Sphere, bone, new Vector3(0, 0.95f, 0), Vector3.one * 0.3f);
-                Part(t, PrimitiveType.Cube, Color.black, new Vector3(-0.06f, 0.98f, 0.13f), Vector3.one * 0.06f);
-                Part(t, PrimitiveType.Cube, Color.black, new Vector3(0.06f, 0.98f, 0.13f), Vector3.one * 0.06f);
-                Part(t, PrimitiveType.Cube, new Color(0.5f, 0.45f, 0.4f), new Vector3(0.22f, 0.55f, 0.05f), new Vector3(0.05f, 0.45f, 0.05f), new Vector3(0, 0, -20));
+                bool leader = i == 0 && enemyId == Ids.Necromancer;
+                float s = leader ? 1.4f : 1f;
+                t.localScale = Vector3.one * s;
+                Part(t, PrimitiveType.Capsule, leader ? body : i == 0 ? body : new Color(0.93f, 0.92f, 0.86f), new Vector3(0, 0.45f, 0), new Vector3(0.28f, 0.35f, 0.2f));
+                Part(t, PrimitiveType.Sphere, leader ? head : i == 0 ? head : new Color(0.93f, 0.92f, 0.86f), new Vector3(0, 0.95f, 0), Vector3.one * 0.3f);
+                Part(t, PrimitiveType.Cube, enemyId == Ids.Wraith ? new Color(0.6f, 0.9f, 1f) : Color.black, new Vector3(-0.06f, 0.98f, 0.13f), Vector3.one * 0.06f);
+                Part(t, PrimitiveType.Cube, enemyId == Ids.Wraith ? new Color(0.6f, 0.9f, 1f) : Color.black, new Vector3(0.06f, 0.98f, 0.13f), Vector3.one * 0.06f);
+                if (leader)
+                {
+                    Part(t, PrimitiveType.Cube, Wood, new Vector3(0.25f, 0.6f, 0.05f), new Vector3(0.05f, 1.0f, 0.05f));
+                    Part(t, PrimitiveType.Sphere, new Color(0.6f, 0.2f, 0.8f), new Vector3(0.25f, 1.15f, 0.05f), Vector3.one * 0.14f);
+                }
+                else
+                {
+                    Part(t, PrimitiveType.Cube, new Color(0.5f, 0.45f, 0.4f), new Vector3(0.22f, 0.55f, 0.05f), new Vector3(0.05f, 0.45f, 0.05f), new Vector3(0, 0, -20));
+                }
             }
             return root;
         }

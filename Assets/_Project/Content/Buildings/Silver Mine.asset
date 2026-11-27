@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96255aabbdb76e64981e919e79e5b021, type: 3}
+  m_Name: Silver Mine
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.BuildingAsset
+  id: silver_mine
+  displayName: Silver Mine
+  Description: Digs silver from a connected Silver Vein. Slow, heavy, and worth it.
+  Placement: 0
+  Cost:
+  - Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
+    Amount: 6
+  - Item: {fileID: 11400000, guid: 9a4eab74659761c41a15ccb3717185f9, type: 2}
+    Amount: 6
+  MaxCount: 0
+  Buildable: 1
+  AutoRecipe: {fileID: 11400000, guid: 2f0c2b32d525149408ee2c2935548e86, type: 2}
+  RequiredNode: {fileID: 11400000, guid: 7bd844e81b60f1244b9815f580614b1d, type: 2}
+  RestrictTerrain: 0
+  RequiredTerrain: 4
+  UsesTownStock: 0
+  Recipes: []
+  OutputCapacity: 10
+  InputCapacity: 10
+  IsTown: 0
+  BuysLoot: 0
+  WorkerSlots: 1
+  CarterSlots: 1
+  Housing: 0
+  Prefab: {fileID: 0}

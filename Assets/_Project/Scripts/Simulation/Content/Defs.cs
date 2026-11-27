@@ -13,7 +13,7 @@ namespace HeroTown.Simulation
 
     public enum MapKind { Area, Town }
 
-    public enum ItemCategory { Resource, Food, Drink, Equipment }
+    public enum ItemCategory { Resource, Food, Drink, Equipment, Potion, Loot }
 
     public sealed class ItemDef : IDef
     {
@@ -71,6 +71,8 @@ namespace HeroTown.Simulation
         public bool UsesTownStock { get; set; }
         /// <summary>Everything delivered here goes into the shared town.</summary>
         public bool IsTown { get; set; }
+        /// <summary>Heroes sell their battle loot here: the town pays gold and the loot goes into the town's stock.</summary>
+        public bool BuysLoot { get; set; }
         /// <summary>Workers who can live here (worker homes).</summary>
         public int Housing { get; set; }
         /// <summary>How many can exist per town (0 = unlimited).</summary>
@@ -105,6 +107,21 @@ namespace HeroTown.Simulation
         public float ReturnChance { get; set; } = 0.35f;
         /// <summary>Game days a hero stays away before they might come back.</summary>
         public float MinDaysAway { get; set; } = 1f;
+
+        /// <summary>Rings of areas around the town on the world map (3 = 37 areas).</summary>
+        public int WorldRadius { get; set; } = 3;
+        /// <summary>Most enemies that fight at once; bigger groups come in waves.</summary>
+        public int WaveSize { get; set; } = 3;
+        /// <summary>Game hours for a visible enemy group to gain another member.</summary>
+        public float EnemyGrowthHours { get; set; } = 16f;
+        /// <summary>Most extra members a group can gain by being left alone.</summary>
+        public int EnemyGrowthMax { get; set; } = 3;
+        /// <summary>Game hours a scouting trip takes, per ring of distance from town.</summary>
+        public float ScoutHoursPerRing { get; set; } = 2f;
+        /// <summary>Points of interest each scout uncovers per trip.</summary>
+        public int RevealsPerScout { get; set; } = 3;
+        /// <summary>Heroes below this fraction of their HP after a fight want healing.</summary>
+        public float InjuredBelow { get; set; } = 0.6f;
     }
 
     public enum CardEffect { BonusDamage, Block, Heal }
@@ -144,6 +161,8 @@ namespace HeroTown.Simulation
         public string[] CardIds { get; set; } = Array.Empty<string>();
         /// <summary>Review text the hero leaves after a winning fight (null = generic).</summary>
         public string VictoryQuote { get; set; }
+        /// <summary>Chance (0..1) per defeated enemy that this hero pockets some loot.</summary>
+        public float LootChance { get; set; } = 0.15f;
     }
 
     /// <summary>A hero class (Fighter, Wizard...) used to generate random heroes: stats at level 1 plus growth.</summary>
@@ -162,6 +181,8 @@ namespace HeroTown.Simulation
         public string[] CardIds { get; set; } = Array.Empty<string>();
         /// <summary>Base patience drain per game hour while waiting; higher levels lose patience faster.</summary>
         public float PatienceDrainPerHour { get; set; } = 0.4f;
+        /// <summary>Chance (0..1) per defeated enemy that this hero pockets some loot.</summary>
+        public float LootChance { get; set; } = 0.15f;
     }
 
     public sealed class EnemyDef : IDef
@@ -172,6 +193,12 @@ namespace HeroTown.Simulation
         public int MaxHp { get; set; } = 8;
         public int Attack { get; set; } = 2;
         public int AttackInterval { get; set; } = 1;
+        /// <summary>Loot heroes might pocket when they defeat one.</summary>
+        public string[] LootItemIds { get; set; } = Array.Empty<string>();
+        /// <summary>World ring (distance from town) from which this enemy starts appearing in generated areas.</summary>
+        public int FirstRing { get; set; } = 1;
+        /// <summary>Boss enemies are only placed by hand (the Necromancer), never rolled into ordinary groups.</summary>
+        public bool IsBoss { get; set; }
     }
 
     public sealed class Registry<T> where T : class, IDef

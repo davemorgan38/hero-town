@@ -194,7 +194,7 @@ namespace HeroTown.Game
                     break;
                 case Step.Fight:
                     game.Hud.SetObjective("Fight the skeleton", "Leave town and click the skeleton at the edge of the mist. Choose Brannoc and fight!");
-                    game.PointAt(Session.EnemyGroups.FirstOrDefault());
+                    game.PointAt(Session.EnemyGroups.FirstOrDefault(g => g.Map == Session.AreaMap));
                     break;
                 case Step.InBattle:
                     game.Hud.SetObjective("Defeat the skeleton", "Play cards to boost Brannoc, then End Round.");
@@ -233,7 +233,7 @@ namespace HeroTown.Game
                 case Step.Done:
                     game.PointAt(null);
                     game.Hud.SetObjective("Your town runs itself!",
-                        "Lemons and sugar cane flow home, the stand makes lemonade, and berries feed your workers. Heroes now visit on their own: build a Fruit Stall to feed hungry ones, and check Reviews to see what they think.");
+                        "Lemons and sugar cane flow home, the stand makes lemonade, and berries feed your workers. Heroes now visit on their own: feed them, then open the World Map (M) to scout and fight beyond the mist. Claim areas to reach new resources.");
                     break;
                 case Step.Failed:
                     game.Hud.SetObjective("Try again", "Restarting the opening...");

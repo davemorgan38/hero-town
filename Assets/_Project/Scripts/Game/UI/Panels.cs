@@ -63,14 +63,27 @@ namespace HeroTown.Game.UI
     /// <summary>Builders for the smaller panels. Each returns its root and wires its own refresh.</summary>
     public static partial class Panels
     {
-        public static void OpenBuildMenu(ModalHost modal, GameSession session, Action<BuildingDef> build)
+        /// <summary>Remembered between openings: whether the Build menu shows only buildings for where you are.</summary>
+        static bool buildMenuHereOnly = true;
+
+        /// <summary>
+        /// The Build menu. Buildings whose materials you haven't discovered stay hidden, and by default it only
+        /// lists buildings for where you are (town buildings in town, area buildings out in the area).
+        /// </summary>
+        public static void OpenBuildMenu(ModalHost modal, GameSession session, MapKind here, Action<BuildingDef> build)
         {
             var list = new ScrollView();
-            list.style.maxHeight = 720;
+            list.style.maxHeight = 660;
+            var filter = new Toggle(here == MapKind.Town ? "Only town buildings" : "Only buildings for out here") { value = buildMenuHereOnly };
+            var hidden = Text("", "subtle");
+
             void Rebuild()
             {
                 list.Clear();
-                foreach (var def in session.Content.Buildings.All.Where(d => d.Buildable))
+                var unlocked = session.Content.Buildings.All.Where(d => session.IsUnlocked(d)).ToList();
+                var shown = unlocked.Where(d => !buildMenuHereOnly || d.Placement == here)
+                    .OrderBy(d => d.Placement != here).ThenBy(d => d.Name).ToList();
+                foreach (var def in shown)
                 {
                     var cost = El("row");
                     foreach (var c in def.Cost)
@@ -88,11 +101,22 @@ namespace HeroTown.Game.UI
                     button.SetEnabled(session.CanAfford(def) && !session.AtMaxCount(def));
                     list.Add(El("list-item", info, button));
                 }
+                if (shown.Count == 0) list.Add(Text("Nothing to build here yet.", "subtle"));
+
+                int locked = session.Content.Buildings.All.Count(d => d.Buildable && !session.IsUnlocked(d) && (!buildMenuHereOnly || d.Placement == here));
+                hidden.text = locked > 0 ? $"{locked} more building(s) will appear as you discover new materials." : string.Empty;
             }
+
+            filter.RegisterValueChangedCallback(e =>
+            {
+                buildMenuHereOnly = e.newValue;
+                Rebuild();
+            });
             Rebuild();
             int version = session.Version;
             modal.Open(ModalHost.Frame("Build", modal.Close,
-                    Text("Built buildings go into your card tray. Drag the card onto a tile to place it. Costs come from your cards first, then the town.", "subtle"), list),
+                    Text("Built buildings go into your card tray. Drag the card onto a tile to place it. Costs come from your cards first, then the town.", "subtle"),
+                    filter, list, hidden),
                 _ =>
                 {
                     if (session.Version == version) return;

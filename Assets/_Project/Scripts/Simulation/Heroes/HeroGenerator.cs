@@ -22,10 +22,10 @@ namespace HeroTown.Simulation
         /// Things a hero can want: drinks and food that some town building makes (automatically or by hand).
         /// Needs are only drawn from these, so every request can be met in principle.
         /// </summary>
-        public static List<string> NeedPool(ContentDb content)
+        public static List<string> NeedPool(ContentDb content, Func<BuildingDef, bool> available = null)
         {
             var pool = new List<string>();
-            foreach (var building in content.Buildings.All.Where(b => b.Placement == MapKind.Town))
+            foreach (var building in content.Buildings.All.Where(b => b.Placement == MapKind.Town && (available == null || available(b))))
             {
                 var recipeIds = building.RecipeIds.AsEnumerable();
                 if (building.AutoRecipeId != null) recipeIds = recipeIds.Append(building.AutoRecipeId);
@@ -41,7 +41,7 @@ namespace HeroTown.Simulation
             return pool;
         }
 
-        public static HeroDef Generate(ContentDb content, Random rng, float rating, int reviewCount, string id)
+        public static HeroDef Generate(ContentDb content, Random rng, float rating, int reviewCount, string id, Func<BuildingDef, bool> available = null)
         {
             var classes = content.HeroClasses.All;
             if (classes.Count == 0) throw new InvalidOperationException("No hero classes in the content");
@@ -52,7 +52,7 @@ namespace HeroTown.Simulation
             int level = 1;
             while (level < maxLevel && rng.NextDouble() < 0.5) level++;
 
-            var pool = NeedPool(content);
+            var pool = NeedPool(content, available);
             int needCount = Math.Min(pool.Count, level >= 2 ? 2 : 1);
             var needs = pool.OrderBy(_ => rng.Next()).Take(needCount).ToArray();
 
@@ -74,6 +74,7 @@ namespace HeroTown.Simulation
                 Gold = RollGold(level, rng),
                 PatienceDrainPerHour = heroClass.PatienceDrainPerHour * (1f + 0.25f * (level - 1)) * patienceJitter,
                 WalkSpeed = 1.2f + (float)rng.NextDouble() * 0.6f,
+                LootChance = heroClass.LootChance,
             };
         }
 
@@ -81,9 +82,9 @@ namespace HeroTown.Simulation
         public static int RollGold(int level, Random rng) => level * 10 + rng.Next(0, 11);
 
         /// <summary>Fresh needs for a returning hero: the same number they had before, drawn again.</summary>
-        public static string[] RollNeeds(ContentDb content, Random rng, int count)
+        public static string[] RollNeeds(ContentDb content, Random rng, int count, Func<BuildingDef, bool> available = null)
         {
-            var pool = NeedPool(content);
+            var pool = NeedPool(content, available);
             return pool.OrderBy(_ => rng.Next()).Take(Math.Min(count, pool.Count)).ToArray();
         }
 
@@ -108,11 +109,23 @@ namespace HeroTown.Simulation
             "Fine. Just fine. The waiting was a side quest of its own.",
         };
 
-        /// <summary>A review for a hero whose needs were all met; stars depend on the patience they had left.</summary>
-        public static Review HappyReview(Hero hero, Random rng)
+        static readonly string[] TwoStar =
         {
-            int stars = hero.Patience > 0.66f ? 5 : hero.Patience > 0.33f ? 4 : 3;
-            var lines = stars == 5 ? FiveStar : stars == 4 ? FourStar : ThreeStar;
+            "Meh. The fight went sideways and so did my mood.",
+            "Could be better. Could be a lot more undead-free, too.",
+        };
+
+        /// <summary>
+        /// The review a hero leaves on their way out, averaging every part of the visit: how quickly each need
+        /// was met and how the fight went. Null if nothing happened worth reviewing.
+        /// </summary>
+        public static Review VisitReview(Hero hero, Random rng)
+        {
+            if (hero.VisitRatings.Count == 0) return null;
+            int stars = Math.Max(1, Math.Min(5, (int)Math.Round(hero.VisitRatings.Average(), MidpointRounding.AwayFromZero)));
+            if (hero.WonFight && stars >= 4 && !string.IsNullOrEmpty(hero.Def.VictoryQuote))
+                return new Review(hero.Name, stars, hero.Def.VictoryQuote);
+            var lines = stars >= 5 ? FiveStar : stars == 4 ? FourStar : stars == 3 ? ThreeStar : TwoStar;
             return new Review(hero.Name, stars, lines[rng.Next(lines.Length)]);
         }
     }

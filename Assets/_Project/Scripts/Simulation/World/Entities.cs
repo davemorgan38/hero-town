@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace HeroTown.Simulation
 {
@@ -25,6 +26,8 @@ namespace HeroTown.Simulation
         public HexMap Map { get; }
         public HexCoord Coord { get; }
         public Inventory Output { get; }
+        /// <summary>Which way it faces, in 60-degree steps (0-5). Chosen when placing.</summary>
+        public int Rotation { get; internal set; }
 
         /// <summary>Recipe being crafted, or null when idle.</summary>
         public RecipeDef ActiveRecipe { get; internal set; }
@@ -105,12 +108,20 @@ namespace HeroTown.Simulation
         public EnemyDef Def { get; }
         public string DisplayName { get; }
         public bool IsRisenHero { get; }
+        /// <summary>Enemies further from town are stronger versions of the same undead.</summary>
+        public int Level { get; }
+        public int MaxHp { get; }
+        public int Attack { get; }
 
-        public EnemySpec(EnemyDef def, string displayName = null, bool isRisenHero = false)
+        public EnemySpec(EnemyDef def, string displayName = null, bool isRisenHero = false, int level = 0)
         {
             Def = def;
             DisplayName = displayName ?? def.Name;
             IsRisenHero = isRisenHero;
+            Level = level > 0 ? level : def.Level;
+            float scale = 1f + 0.35f * (Level - def.Level);
+            MaxHp = System.Math.Max(1, (int)System.Math.Round(def.MaxHp * scale));
+            Attack = System.Math.Max(0, (int)System.Math.Round(def.Attack * scale));
         }
     }
 
@@ -121,6 +132,13 @@ namespace HeroTown.Simulation
         public HexMap Map { get; }
         public HexCoord Coord { get; }
         public List<EnemySpec> Members { get; } = new List<EnemySpec>();
+        /// <summary>True once scouted (or fought): the player can see exactly what's in it.</summary>
+        public bool Revealed { get; set; }
+        /// <summary>Members gained by being left alone (capped by the rules).</summary>
+        public int Grown { get; internal set; }
+        /// <summary>Game hours towards the next growth.</summary>
+        public float GrowthProgress { get; internal set; }
+        public bool IsBoss => Members.Any(m => m.Def.IsBoss);
 
         public EnemyGroup(string name, HexMap map, HexCoord coord)
         {

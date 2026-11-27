@@ -17,6 +17,8 @@ namespace HeroTown.Tests
             for (float t = 0; t < seconds; t += step) session.Tick(step);
         }
 
+        EnemyGroup HomeGroup() => session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+
         void HarvestTimes(string nodeId, int times)
         {
             var node = session.Nodes.First(n => n.Def.Id == nodeId && !session.AreaMap.Get(n.Coord).Fogged);
@@ -104,7 +106,7 @@ namespace HeroTown.Tests
         public void Battle_TutorialSkeleton_IsWinnableWithoutCards_AndClearsArea()
         {
             var hero = MakeBrannocReady();
-            var skeleton = session.EnemyGroups.Single();
+            var skeleton = HomeGroup();
             var battle = session.StartBattle(skeleton, new[] { hero });
             Assert.That(battle, Is.Not.Null);
             Assert.That(hero.State, Is.EqualTo(HeroState.InBattle));
@@ -115,7 +117,7 @@ namespace HeroTown.Tests
             session.FinishBattle();
             Assert.That(session.AreaCleared, Is.True);
             Assert.That(session.AreaMap.Tiles.Any(t => t.Fogged), Is.False);
-            Assert.That(session.Reviews.Count, Is.EqualTo(2), "one for the lemonade, one for the fight");
+            Assert.That(session.Reviews.Count, Is.EqualTo(1), "one review, on the way out, covering the whole visit");
             Assert.That(session.Reviews.All(r => r.Stars == 5), Is.True);
             Assert.That(hero.State, Is.EqualTo(HeroState.Leaving));
 
@@ -128,7 +130,7 @@ namespace HeroTown.Tests
         public void Cards_SpendEnergyAndBoostOwner()
         {
             var hero = MakeBrannocReady();
-            var battle = session.StartBattle(session.EnemyGroups.Single(), new[] { hero });
+            var battle = session.StartBattle(HomeGroup(), new[] { hero });
             Assert.That(battle.Hand.Count, Is.EqualTo(Battle.HandSize));
 
             var strike = battle.Hand.FirstOrDefault(c => c.Def.Effect == CardEffect.BonusDamage);
@@ -145,7 +147,7 @@ namespace HeroTown.Tests
         public void Defeat_KillsHeroPermanently_AndTheyRiseWithTheEnemy()
         {
             var hero = MakeBrannocReady();
-            var group = session.EnemyGroups.Single();
+            var group = HomeGroup();
             group.Members.Add(new EnemySpec(session.Content.Enemies.Get(Ids.Skeleton)));
             group.Members.Add(new EnemySpec(session.Content.Enemies.Get(Ids.Skeleton)));
             group.Members.Add(new EnemySpec(session.Content.Enemies.Get(Ids.Skeleton)));

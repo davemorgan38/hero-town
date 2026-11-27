@@ -13,7 +13,7 @@ namespace HeroTown.Game
         public static IEnumerable<string> For(GameSession session, Hero hero)
         {
             var content = session.Content;
-            foreach (var need in hero.Needs.Where(n => !n.Met))
+            foreach (var need in hero.Needs.Where(n => !n.Met && n.Kind == NeedKind.Buy))
             {
                 string item = content.ItemName(need.ItemId);
                 var producers = session.Buildings.Where(b => Makes(content, b.Def, need.ItemId)).ToList();
@@ -27,14 +27,14 @@ namespace HeroTown.Game
                 {
                     int mine = session.PlayerInventory.Count(i.ItemId);
                     int inTown = session.TownStock.Count(i.ItemId);
-                    string where = inTown > 0 && mine < i.Amount ? $"; the town has {inTown}, click the 'In town' bar to take some" : string.Empty;
+                    string where = inTown > 0 ? $" + {inTown} in town" : string.Empty;
                     return $"{i.Amount} {content.ItemName(i.ItemId)} (you have {mine}{where})";
                 }));
 
                 if (producers.Count == 0)
                     yield return $"{hero.Name} wants {item}. Build a {def.Name} (Build button), then make one by hand from {inputs}.";
                 else
-                    yield return $"{hero.Name} wants {item}, but nobody is making it right now. Click the {def.Name} and make one by hand from {inputs}. Gather what you're missing yourself.";
+                    yield return $"{hero.Name} wants {item}, but nobody is making it right now. Click the {def.Name} and make one by hand from {inputs}. Ingredients come from your cards, then the town's stock; gather anything missing yourself.";
             }
         }
 

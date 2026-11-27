@@ -32,6 +32,20 @@ namespace HeroTown.Content
         public int MaxHeroesInTown = 4;
         [BoxGroup("Hero Generation"), Range(0f, 1f), Tooltip("Chance an arrival is a returning hero.")]
         public float ReturnChance = 0.35f;
+        [BoxGroup("World"), Range(1, 5), Tooltip("Rings of areas around the town (3 = 37 areas).")]
+        public int WorldRadius = 3;
+        [BoxGroup("World"), MinValue(1), Tooltip("Most enemies fighting at once; bigger groups come in waves.")]
+        public int WaveSize = 3;
+        [BoxGroup("World"), MinValue(1), SuffixLabel("game hours"), Tooltip("Time for a group at the edge of your land to gain a member.")]
+        public float EnemyGrowthHours = 16f;
+        [BoxGroup("World"), MinValue(0)] public int EnemyGrowthMax = 3;
+        [BoxGroup("World"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("Scouting trip length per ring of distance.")]
+        public float ScoutHoursPerRing = 2f;
+        [BoxGroup("World"), MinValue(1), Tooltip("Hidden things each scout uncovers per trip.")]
+        public int RevealsPerScout = 3;
+        [BoxGroup("World"), Range(0f, 1f), Tooltip("Heroes below this share of their HP after a fight want healing.")]
+        public float InjuredBelow = 0.6f;
+
         [BoxGroup("Hero Generation"), MinValue(0), SuffixLabel("game days"), Tooltip("How long a hero stays away before they might return.")]
         public float MinDaysAway = 1f;
 
@@ -83,6 +97,13 @@ namespace HeroTown.Content
                 MaxHeroesInTown = MaxHeroesInTown,
                 ReturnChance = ReturnChance,
                 MinDaysAway = MinDaysAway,
+                WorldRadius = WorldRadius,
+                WaveSize = WaveSize,
+                EnemyGrowthHours = EnemyGrowthHours,
+                EnemyGrowthMax = EnemyGrowthMax,
+                ScoutHoursPerRing = ScoutHoursPerRing,
+                RevealsPerScout = RevealsPerScout,
+                InjuredBelow = InjuredBelow,
             };
             return db;
         }

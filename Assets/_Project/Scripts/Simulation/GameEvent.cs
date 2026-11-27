@@ -19,6 +19,9 @@ namespace HeroTown.Simulation
         AreaCleared,
         ReviewPosted,
         WorkerArrived,
+        ScoutsSent,
+        ScoutsReturned,
+        EnemyGrew,
         Payday,
         /// <summary>A warning for the player (output full, not enough resources...).</summary>
         Notice,

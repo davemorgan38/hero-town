@@ -57,6 +57,7 @@ namespace HeroTown.Simulation
             TownEntrance = new HexCoord(0, townRadius);
             TownGatheringSpot = HexCoord.Zero;
             PlayerInventory.Changed += Touch;
+            HookUnlockTracking();
         }
 
         public IEnumerable<Hero> ReadyHeroes => Heroes.Where(h => h.State == HeroState.Ready);
@@ -140,10 +141,10 @@ namespace HeroTown.Simulation
         }
 
         /// <summary>Places a building that comes with the map (like the town itself), without a card or cost.</summary>
-        public Building AddBuilding(string buildingDefId, HexMap map, HexCoord coord)
+        public Building AddBuilding(string buildingDefId, HexMap map, HexCoord coord, int rotation = 0)
         {
             var def = Content.Buildings.Get(buildingDefId);
-            var building = new Building(def, map, coord) { Id = nextId++ };
+            var building = new Building(def, map, coord) { Id = nextId++, Rotation = ((rotation % 6) + 6) % 6 };
             map.Get(coord).Building = building;
             Buildings.Add(building);
             topologyDirty = true;
@@ -157,7 +158,7 @@ namespace HeroTown.Simulation
         public bool CreateBuildingCard(string buildingDefId)
         {
             var def = Content.Buildings.Get(buildingDefId);
-            if (!def.Buildable) return false;
+            if (!IsUnlocked(def)) return false;
             if (AtMaxCount(def))
             {
                 Notify($"You can only have {def.MaxCount} {def.Name}.");
@@ -193,11 +194,11 @@ namespace HeroTown.Simulation
         bool HeroStandsOn(HexMap map, HexCoord coord) =>
             map == TownMap && Heroes.Any(h => h.Position == coord || h.NextStep == coord);
 
-        public Building PlaceBuildingCard(BuildingDef def, HexMap map, HexCoord coord)
+        public Building PlaceBuildingCard(BuildingDef def, HexMap map, HexCoord coord, int rotation = 0)
         {
             if (!BuildingCards.Contains(def) || !CanPlace(def, map, coord)) return null;
             BuildingCards.Remove(def);
-            var building = new Building(def, map, coord) { Id = nextId++ };
+            var building = new Building(def, map, coord) { Id = nextId++, Rotation = ((rotation % 6) + 6) % 6 };
             map.Get(coord).Building = building;
             Buildings.Add(building);
             topologyDirty = true;
@@ -208,14 +209,14 @@ namespace HeroTown.Simulation
         public bool CanCraft(Building building, RecipeDef recipe) =>
             !building.IsCrafting
             && building.Def.RecipeIds.Contains(recipe.Id)
-            && PlayerInventory.HasAll(recipe.Inputs)
+            && CanPay(recipe.Inputs)
             && building.Output.SpaceFor(recipe.Output.ItemId) >= recipe.Output.Amount;
 
-        /// <summary>Town buildings are worked by the player: inputs come from the personal inventory.</summary>
+        /// <summary>Town buildings can be worked by hand: ingredients come from your cards first, then the town's stock.</summary>
         public bool StartCraft(Building building, RecipeDef recipe)
         {
             if (!CanCraft(building, recipe)) return false;
-            PlayerInventory.RemoveAll(recipe.Inputs);
+            Pay(recipe.Inputs);
             building.ActiveRecipe = recipe;
             building.CraftProgress = 0f;
             building.OutputBlocked = false;
@@ -249,7 +250,7 @@ namespace HeroTown.Simulation
             return hero;
         }
 
-        string NeedsText(Hero hero) => string.Join(", ", hero.Needs.Select(n => Content.ItemName(n.ItemId)));
+        string NeedsText(Hero hero) => string.Join(", ", hero.Needs.Select(n => n.Kind == NeedKind.SellLoot ? $"to sell {LootText(hero)}" : Content.ItemName(n.ItemId)));
 
         /// <summary>Walks to a free-ish spot near the town centre so visitors don't all stand on one tile.</summary>
         void WalkIn(Hero hero)
@@ -272,7 +273,7 @@ namespace HeroTown.Simulation
                 hero.State = HeroState.InBattle;
                 hero.Path.Clear();
             }
-            ActiveBattle = new Battle(group, team, Content, rng);
+            ActiveBattle = new Battle(group, team, Content, rng, Rules.WaveSize);
             Raise(GameEventType.BattleStarted, ActiveBattle, $"Battle against {group.Name}");
             return ActiveBattle;
         }
@@ -285,32 +286,101 @@ namespace HeroTown.Simulation
             ActiveBattle = null;
 
             var group = battle.Group;
+            bool victory = battle.Outcome == BattleOutcome.Victory;
+            group.Revealed = true; // you've seen exactly what's in it now
+            // Undead destroyed in a lost or abandoned fight stay destroyed: partial progress counts.
+            if (!victory) foreach (var spec in battle.DefeatedEnemies) group.Members.Remove(spec);
+
             bool anyDied = false;
             foreach (var unit in battle.Heroes.Where(u => !u.Alive))
             {
                 anyDied = true;
-                KillHero(unit.Hero, group, battle.Outcome == BattleOutcome.Victory);
+                KillHero(unit.Hero, group, victory);
             }
 
-            var survivors = battle.Heroes.Where(u => u.Alive).Select(u => u.Hero).ToList();
+            var survivors = battle.Heroes.Where(u => u.Alive).ToList();
+            foreach (var unit in survivors) unit.Hero.Hp = unit.Hp;
+
             switch (battle.Outcome)
             {
                 case BattleOutcome.Victory:
                     RemoveEnemyGroup(group);
-                    foreach (var hero in survivors)
-                        LeaveTown(hero, anyDied ? 4 : 5, hero.Def.VictoryQuote ?? "Decent town. Undead were adequately dead.");
                     Raise(GameEventType.BattleWon, group, $"{group.Name} defeated!");
-                    if (!EnemyGroups.Any(g => g.Map == AreaMap)) ClearArea();
+                    foreach (var unit in survivors)
+                    {
+                        unit.Hero.WonFight = true;
+                        unit.Hero.VisitRatings.Add(anyDied ? 4 : 5);
+                        RollLoot(unit.Hero, battle.DefeatedEnemies);
+                        BeginAfterFight(unit.Hero);
+                    }
+                    if (!EnemyGroups.Any(g => g.Map == group.Map)) ClearArea(group.Map);
                     break;
                 case BattleOutcome.Retreated:
-                    foreach (var hero in survivors)
-                        LeaveTown(hero, 2, "Ran away. Would not recommend.");
                     Raise(GameEventType.BattleRetreated, group, "Your heroes retreated");
+                    foreach (var unit in survivors)
+                    {
+                        unit.Hero.VisitRatings.Add(2);
+                        RollLoot(unit.Hero, battle.DefeatedEnemies);
+                        BeginAfterFight(unit.Hero);
+                    }
                     break;
                 case BattleOutcome.Defeat:
                     Raise(GameEventType.BattleLost, group, $"{group.Name} was too strong");
                     break;
             }
+        }
+
+        /// <summary>Each defeated enemy gives each surviving hero a chance (by class) to pocket some loot.</summary>
+        void RollLoot(Hero hero, IEnumerable<EnemySpec> defeated)
+        {
+            foreach (var spec in defeated)
+            {
+                var table = spec.Def.LootItemIds;
+                if (table.Length == 0 || rng.NextDouble() >= hero.Def.LootChance) continue;
+                hero.Loot.Add(table[rng.Next(table.Length)], 1);
+            }
+        }
+
+        /// <summary>A town building that sells healing (a potion), or null if there isn't one yet.</summary>
+        string HealingSoldInTown() =>
+            Buildings.Where(b => b.Map == TownMap)
+                .SelectMany(b => b.Def.RecipeIds.Concat(new[] { b.Def.AutoRecipeId }))
+                .Where(id => id != null && Content.Recipes.TryGet(id, out _))
+                .Select(id => Content.Recipes.Get(id).Output.ItemId)
+                .FirstOrDefault(item => Content.Items.TryGet(item, out var def) && def.Category == ItemCategory.Potion);
+
+        string LootText(Hero hero) => string.Join(", ", hero.Loot.Items.Select(s => $"{s.Amount} {Content.ItemName(s.ItemId)}"));
+
+        /// <summary>
+        /// After a fight a hero may want healing (if hurt) or to sell their loot. Needs the town can't serve
+        /// yet are skipped with a tip; with nothing left to do they leave and review the whole visit.
+        /// </summary>
+        void BeginAfterFight(Hero hero)
+        {
+            hero.Phase = VisitPhase.AfterFight;
+            hero.Needs.Clear();
+
+            if (hero.Hp < hero.Def.MaxHp * Rules.InjuredBelow)
+            {
+                var potion = HealingSoldInTown();
+                if (potion != null) hero.Needs.Add(new HeroNeed(potion));
+                else Notify($"{hero.Name} is hurt. An Apothecary in town could have sold them a healing potion.");
+            }
+            if (!hero.Loot.IsEmpty)
+            {
+                if (Buildings.Any(b => b.Map == TownMap && b.Def.BuysLoot)) hero.Needs.Add(new HeroNeed(null, NeedKind.SellLoot));
+                else Notify($"{hero.Name} found {LootText(hero)}, but there's no Trading Post to sell it to.");
+            }
+
+            if (hero.Needs.Count == 0)
+            {
+                LeaveTown(hero);
+                return;
+            }
+            hero.State = HeroState.Waiting;
+            hero.Timer = 0f;
+            hero.Patience = 1f;
+            Raise(GameEventType.HeroArrived, hero, $"{hero.Name} is back from the fight and wants: {NeedsText(hero)}");
         }
 
         // ------------------------------------------------------------------ simulation
@@ -325,6 +395,7 @@ namespace HeroTown.Simulation
             foreach (var building in Buildings) UpdateBuilding(building, realSeconds);
             UpdateFactory(realSeconds, gameHours);
             UpdateArrivals(gameHours);
+            UpdateWorld(gameHours);
 
             foreach (var hero in Heroes.ToList()) UpdateHero(hero, realSeconds, gameHours);
             for (int i = Heroes.Count - 1; i >= 0; i--)
@@ -436,7 +507,7 @@ namespace HeroTown.Simulation
             if (hero.Patience > 0f) return;
 
             if (hero.State == HeroState.Ready)
-                LeaveTown(hero, 0, null); // got bored waiting for a fight: no review penalty
+                LeaveTown(hero); // got bored waiting for a fight: reviews the visit so far, no penalty
             else
                 LeaveTown(hero, 1, "Waited forever and nobody served me. Avoid.");
         }
@@ -445,7 +516,9 @@ namespace HeroTown.Simulation
         {
             foreach (var need in hero.Needs.Where(n => !n.Met))
             {
-                var building = Buildings.FirstOrDefault(b => b.Map == TownMap && b.Output.Has(need.ItemId, 1));
+                var building = need.Kind == NeedKind.SellLoot
+                    ? Buildings.FirstOrDefault(b => b.Map == TownMap && b.Def.BuysLoot)
+                    : Buildings.FirstOrDefault(b => b.Map == TownMap && b.Output.Has(need.ItemId, 1));
                 if (building == null) continue;
 
                 var path = HexPathfinder.FindPath(TownMap, hero.Position, building.Coord, t => t.IsWalkable);
@@ -465,7 +538,18 @@ namespace HeroTown.Simulation
         {
             var building = hero.TargetBuilding;
             hero.TargetBuilding = null;
-            var need = building == null ? null : hero.Needs.FirstOrDefault(n => !n.Met && building.Output.Has(n.ItemId, 1));
+            if (building != null && building.Def.BuysLoot)
+            {
+                var sell = hero.Needs.FirstOrDefault(n => !n.Met && n.Kind == NeedKind.SellLoot);
+                if (sell != null)
+                {
+                    SellLoot(hero, sell);
+                    AfterNeedMet(hero);
+                    return;
+                }
+            }
+
+            var need = building == null ? null : hero.Needs.FirstOrDefault(n => !n.Met && n.Kind == NeedKind.Buy && building.Output.Has(n.ItemId, 1));
             if (need == null)
             {
                 hero.State = HeroState.Waiting; // someone else got there first
@@ -484,21 +568,64 @@ namespace HeroTown.Simulation
             hero.Gold -= price;
             Gold += price;
             need.Met = true;
+            hero.VisitRatings.Add(RatingFor(hero.Patience));
             hero.Patience = Math.Min(1f, hero.Patience + 0.25f);
+            if (Content.Items.Get(need.ItemId).Category == ItemCategory.Potion) hero.Hp = hero.Def.MaxHp;
             Raise(GameEventType.HeroNeedMet, hero, $"{hero.Name} enjoyed the {Content.ItemName(need.ItemId)} (+{price} gold)");
+            AfterNeedMet(hero);
+        }
 
-            if (hero.AllNeedsMet)
+        /// <summary>Served quickly is 5 stars, a long wait is 3.</summary>
+        static int RatingFor(float patience) => patience > 0.66f ? 5 : patience > 0.33f ? 4 : 3;
+
+        /// <summary>The town pays the hero for their loot and the loot goes into the town's stock.</summary>
+        void SellLoot(Hero hero, HeroNeed need)
+        {
+            need.Met = true;
+            int value = hero.Loot.Items.Sum(s => Content.Items.Get(s.ItemId).Price * s.Amount);
+            string loot = LootText(hero);
+            if (Gold < value)
             {
-                PostReview(HeroGenerator.HappyReview(hero, rng));
-                hero.State = HeroState.Ready;
-                hero.Patience = 1f;
-                Raise(GameEventType.HeroReady, hero, $"{hero.Name} is ready to fight!");
+                hero.VisitRatings.Add(2);
+                Notify($"{hero.Name} wanted to sell {loot} for {value} gold, but the town couldn't afford it.");
+                return;
             }
-            else
+            Gold -= value;
+            hero.Gold += value;
+            foreach (var stack in hero.Loot.Items.ToList())
+            {
+                TownStock.Add(stack.ItemId, stack.Amount);
+                hero.Loot.Remove(stack.ItemId, stack.Amount);
+            }
+            hero.VisitRatings.Add(RatingFor(hero.Patience));
+            Raise(GameEventType.HeroNeedMet, hero, $"{hero.Name} sold {loot} to the town for {value} gold");
+        }
+
+        /// <summary>Arrival needs all met: ready to fight. After-fight needs all met: off home, with a review.</summary>
+        void AfterNeedMet(Hero hero)
+        {
+            if (!hero.AllNeedsMet)
             {
                 hero.State = HeroState.Waiting;
                 hero.Timer = 0f;
+                Touch();
+                return;
             }
+            if (hero.Phase == VisitPhase.AfterFight)
+            {
+                LeaveTown(hero);
+                return;
+            }
+            hero.State = HeroState.Ready;
+            hero.Patience = 1f;
+            Raise(GameEventType.HeroReady, hero, $"{hero.Name} is ready to fight!");
+        }
+
+        /// <summary>Leaves and reviews the whole visit (if anything happened worth reviewing).</summary>
+        void LeaveTown(Hero hero)
+        {
+            var review = HeroGenerator.VisitReview(hero, rng);
+            LeaveTown(hero, review?.Stars ?? 0, review?.Text);
         }
 
         void LeaveTown(Hero hero, int stars, string reviewText)
@@ -527,8 +654,9 @@ namespace HeroTown.Simulation
             Heroes.Remove(hero);
             FallenHeroes.Add(hero);
             // The fallen rise again and join the group that killed them (same stats as the group's base enemy).
-            if (!groupDefeated && group.Members.Count > 0)
-                group.Members.Add(new EnemySpec(group.Members[0].Def, $"Risen {hero.Name}", isRisenHero: true));
+            var template = group.Members.FirstOrDefault(m => !m.Def.IsBoss && !m.IsRisenHero) ?? group.Members.FirstOrDefault(m => !m.Def.IsBoss);
+            if (!groupDefeated && template != null)
+                group.Members.Add(new EnemySpec(template.Def, $"Risen {hero.Name}", isRisenHero: true, level: template.Level));
             Raise(GameEventType.HeroDied, hero, groupDefeated
                 ? $"{hero.Name} has fallen."
                 : $"{hero.Name} has fallen... and rises to join {group.Name}.");
@@ -540,11 +668,14 @@ namespace HeroTown.Simulation
             if (group.Map.TryGet(group.Coord, out var tile) && tile.Enemy == group) tile.Enemy = null;
         }
 
-        void ClearArea()
+        /// <summary>Every group in an area is beaten: the mist lifts and the area is yours to build in.</summary>
+        void ClearArea(HexMap map)
         {
-            AreaCleared = true;
-            foreach (var tile in AreaMap.Tiles) tile.Fogged = false;
-            Raise(GameEventType.AreaCleared, AreaMap, "The mists clear. This area is yours!");
+            var area = World?.AreaOf(map);
+            if (area != null) area.Claimed = true;
+            if (map == AreaMap) AreaCleared = true;
+            foreach (var tile in map.Tiles) tile.Fogged = false;
+            Raise(GameEventType.AreaCleared, area, $"The mists clear. {area?.Name ?? "This area"} is yours!");
         }
     }
 }

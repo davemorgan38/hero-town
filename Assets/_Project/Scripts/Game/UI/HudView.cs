@@ -9,7 +9,7 @@ using static HeroTown.Game.UI.UiKit;
 
 namespace HeroTown.Game.UI
 {
-    public enum GameView { Area, Town }
+    public enum GameView { Area, Town, World }
 
     /// <summary>Always-on UI: top bar, objective, toasts, floating text and the card tray.</summary>
     public sealed class HudView
@@ -25,6 +25,11 @@ namespace HeroTown.Game.UI
         readonly Button pauseButton;
         readonly Button pathsButton;
         readonly Button reviewsButton;
+        readonly Button worldButton;
+        readonly Label locationLabel;
+        readonly VisualElement mapControls;
+        bool pathToolOn;
+        const string PathHint = "Path tool: click or drag to lay paths (1 wood each, from your cards or the town). Right-click to remove. Esc or R to finish.";
         readonly Label workers;
         readonly Label store;
         readonly Label toolHint;
@@ -47,6 +52,11 @@ namespace HeroTown.Game.UI
         public event Action BuildClicked;
         public event Action TownStockClicked;
         public event Action ReviewsClicked;
+        public event Action WorldRequested;
+        /// <summary>-1 / +1 rotates the view a step; used by the map controls.</summary>
+        public event Action<int> RotateRequested;
+        /// <summary>Positive zooms out, negative zooms in.</summary>
+        public event Action<float> ZoomRequested;
         public event Action<Hero> HeroCardClicked;
         public event Action<BuildingDef, Vector2> BuildingCardDragged;
         public event Action<BuildingDef, Vector2> BuildingCardDropped;
@@ -62,23 +72,36 @@ namespace HeroTown.Game.UI
             gold = Text("", "top-bar__item top-bar__gold");
             status = Text("", "top-bar__item subtle");
             viewButton = Btn("Leave Town", () => ViewRequested?.Invoke(currentView == GameView.Town ? GameView.Area : GameView.Town));
+            worldButton = Btn("World Map", () => WorldRequested?.Invoke(), "btn btn--secondary");
+            locationLabel = Text("", "top-bar__item subtle");
             pauseButton = Btn("Pause", () => PauseToggled?.Invoke(), "btn btn--secondary");
             pathsButton = Btn("Paths", () => PathToolToggled?.Invoke(), "btn btn--secondary");
             reviewsButton = Btn("Reviews", () => ReviewsClicked?.Invoke(), "btn btn--secondary");
             workers = Text("", "top-bar__item");
             root.Add(El("top-bar", Text("HERO TOWN", "top-bar__item title"), clock, gold, workers, status,
-                El("top-bar__spacer"), reviewsButton, pathsButton, viewButton, pauseButton));
+                El("top-bar__spacer"), locationLabel, reviewsButton, pathsButton, worldButton, viewButton, pauseButton));
 
             store = Text("", "store-strip");
             store.tooltip = "Click to see the town's stock";
             store.RegisterCallback<ClickEvent>(_ => TownStockClicked?.Invoke());
             root.Add(store);
 
+            mapControls = El("panel map-controls",
+                Text("MAP", "objective__label"),
+                El("row",
+                    Btn("<", () => RotateRequested?.Invoke(-1), "btn btn--secondary map-controls__btn"),
+                    Btn(">", () => RotateRequested?.Invoke(1), "btn btn--secondary map-controls__btn"),
+                    Btn("+", () => ZoomRequested?.Invoke(-1.2f), "btn btn--secondary map-controls__btn"),
+                    Btn("-", () => ZoomRequested?.Invoke(1.2f), "btn btn--secondary map-controls__btn")),
+                Text("Rotate: Q / E   Zoom: mouse wheel", "subtle"));
+            root.Add(mapControls);
+            Show(mapControls, false);
+
             harvestBar = Progress(0f, "harvest-bar");
             harvestBar.pickingMode = PickingMode.Ignore;
             root.Add(harvestBar);
             Show(harvestBar, false);
-            toolHint = Text("Path tool: click or drag to lay paths (1 wood each, from your cards or the town). Right-click to remove. Esc or R to finish.", "panel tool-hint");
+            toolHint = Text(PathHint, "panel tool-hint");
             toolHint.pickingMode = PickingMode.Ignore;
             root.Add(toolHint);
             Show(toolHint, false);
@@ -96,6 +119,8 @@ namespace HeroTown.Game.UI
             root.Add(floaters);
 
             tray = El("tray");
+            tray.style.flexDirection = FlexDirection.Column;
+            tray.style.alignItems = Align.Stretch;
             root.Add(tray);
 
             toasts = El("toasts");
@@ -106,10 +131,13 @@ namespace HeroTown.Game.UI
             root.RegisterCallback<PointerUpEvent>(OnPointerUp);
         }
 
-        public void SetView(GameView view)
+        public void SetView(GameView view, string location = null)
         {
             currentView = view;
             viewButton.text = view == GameView.Town ? "Leave Town" : "Enter Town";
+            worldButton.text = view == GameView.World ? "Close Map" : "World Map";
+            locationLabel.text = location ?? string.Empty;
+            Show(mapControls, view == GameView.World);
         }
 
         /// <summary>The small bar over a resource while the player gathers it by hand (null hides it).</summary>
@@ -126,6 +154,7 @@ namespace HeroTown.Game.UI
 
         public void SetPathTool(bool on, bool available)
         {
+            pathToolOn = on;
             pathsButton.EnableInClassList("view-tab--active", on);
             pathsButton.SetEnabled(available);
             Show(toolHint, on);
@@ -172,7 +201,7 @@ namespace HeroTown.Game.UI
         {
             clock.text = session.Clock.Paused ? $"{session.Clock}  (paused)" : session.Clock.ToString();
             gold.text = $"{session.Gold} gold";
-            status.text = session.AreaCleared ? "Area: yours" : $"Undead nearby: {session.EnemyGroups.Count}";
+            status.text = session.AreaCleared ? $"Areas held: {session.World?.Areas.Count(a => a.Claimed) ?? 1}" : $"Undead nearby: {session.EnemyGroups.Count(g => g.Map == session.AreaMap)}";
             pauseButton.text = session.Clock.Paused ? "Resume" : "Pause";
             workers.text = session.WorkerCapacity == 0 ? string.Empty : $"Workers {session.FreeWorkers} free / {session.Workers}";
             reviewsButton.text = session.Reviews.Count == 0 ? "Reviews" : $"Reviews {session.Rating:0.0}/5";
@@ -201,37 +230,84 @@ namespace HeroTown.Game.UI
             if (trayVersion != session.Version && !IsDragging) RebuildTray();
         }
 
+        /// <summary>Tabs along the top of the card tray, like Factory Planner's. The tray also flicks to the
+        /// tab that matters when something happens (a hero becomes ready, a building card is made...).</summary>
+        public enum TrayTab { All, Buildings, Heroes, Resources, Goods }
+
+        TrayTab trayTab = TrayTab.All;
+
+        public void ShowTab(TrayTab tab)
+        {
+            if (trayTab == tab) return;
+            trayTab = tab;
+            trayVersion = -1;
+        }
+
+        bool IsGoods(string itemId) =>
+            session.Content.Items.TryGet(itemId, out var def) &&
+            (def.Category == ItemCategory.Food || def.Category == ItemCategory.Drink || def.Category == ItemCategory.Potion);
+
         void RebuildTray()
         {
             trayVersion = session.Version;
             tray.Clear();
-            tray.Add(Text("YOUR CARDS", "tray__label"));
+
+            var heroes = session.ReadyHeroes.ToList();
+            var buildings = session.BuildingCards.ToList();
+            var resources = session.PlayerInventory.Items.Where(s => !IsGoods(s.ItemId)).ToList();
+            var goods = session.PlayerInventory.Items.Where(s => IsGoods(s.ItemId)).ToList();
+
+            var tabs = El("tray__tabs");
+            void Tab(TrayTab tab, string label, int count)
+            {
+                var button = Btn(count > 0 && tab != TrayTab.All ? $"{label} {count}" : label, () => { ShowTab(tab); RebuildTray(); }, "tray__tab");
+                button.EnableInClassList("tray__tab--active", tab == trayTab);
+                tabs.Add(button);
+            }
+            Tab(TrayTab.All, "ALL CARDS", 0);
+            Tab(TrayTab.Buildings, "BUILDINGS", buildings.Count);
+            Tab(TrayTab.Heroes, "HEROES", heroes.Count);
+            Tab(TrayTab.Resources, "RESOURCES", resources.Sum(s => s.Amount));
+            Tab(TrayTab.Goods, "GOODS", goods.Sum(s => s.Amount));
+            tray.Add(tabs);
+
+            var cards = El("tray__cards");
+            tray.Add(cards);
             var build = Card("Build", "+", "New building", "card--build");
             build.tooltip = "Choose a building to make. It goes into your cards; drag it onto a tile.";
             build.RegisterCallback<ClickEvent>(_ => BuildClicked?.Invoke());
-            tray.Add(build);
+            cards.Add(build);
 
-            foreach (var hero in session.ReadyHeroes)
+            bool Showing(TrayTab tab) => trayTab == TrayTab.All || trayTab == tab;
+            if (Showing(TrayTab.Heroes))
+                foreach (var hero in heroes)
+                {
+                    var card = Card(hero.Name, Initials(hero.Name), $"Lv {hero.Level} {hero.Def.HeroClass}", "card--hero");
+                    card.RegisterCallback<ClickEvent>(_ => HeroCardClicked?.Invoke(hero));
+                    card.tooltip = "Ready to fight or scout";
+                    cards.Add(card);
+                }
+            if (Showing(TrayTab.Buildings))
+                foreach (var def in buildings)
+                {
+                    var card = Card(def.Name, Initials(def.Name), "Drag to place", "card--building");
+                    var captured = def;
+                    card.RegisterCallback<PointerDownEvent>(evt => BeginDrag(captured, card, evt));
+                    cards.Add(card);
+                }
+            void Items(System.Collections.Generic.IEnumerable<ItemAmount> stacks, string kindClass)
             {
-                var card = Card(hero.Name, Initials(hero.Name), $"Lv {hero.Level} {hero.Def.HeroClass}", "card--hero");
-                card.RegisterCallback<ClickEvent>(_ => HeroCardClicked?.Invoke(hero));
-                card.tooltip = "Ready to fight";
-                tray.Add(card);
+                foreach (var stack in stacks)
+                {
+                    string name = session.Content.ItemName(stack.ItemId);
+                    cards.Add(Card(name, Initials(name), $"x{stack.Amount}", kindClass));
+                }
             }
+            if (Showing(TrayTab.Resources)) Items(resources, "card--resource");
+            if (Showing(TrayTab.Goods)) Items(goods, "card--goods");
 
-            foreach (var def in session.BuildingCards)
-            {
-                var card = Card(def.Name, Initials(def.Name), "Drag to place", "card--building");
-                var captured = def;
-                card.RegisterCallback<PointerDownEvent>(evt => BeginDrag(captured, card, evt));
-                tray.Add(card);
-            }
-
-            foreach (var stack in session.PlayerInventory.Items)
-            {
-                string name = session.Content.ItemName(stack.ItemId);
-                tray.Add(Card(name, Initials(name), $"x{stack.Amount}", "card--resource"));
-            }
+            if (cards.childCount == 1 && trayTab != TrayTab.All)
+                cards.Add(Text("Nothing here yet.", "tray__empty"));
         }
 
         static string Initials(string name) =>
@@ -249,6 +325,8 @@ namespace HeroTown.Game.UI
             root.Add(dragGhost);
             card.style.opacity = 0.3f;
             root.CapturePointer(evt.pointerId);
+            toolHint.text = "Drop it on a tile. Right-click or Q / E to turn it.";
+            Show(toolHint, true);
             evt.StopPropagation();
         }
 
@@ -268,6 +346,8 @@ namespace HeroTown.Game.UI
             dragDef = null;
             dragGhost?.RemoveFromHierarchy();
             dragGhost = null;
+            toolHint.text = PathHint;
+            Show(toolHint, pathToolOn);
             trayVersion = -1; // restore the card's look
             BuildingCardDropped?.Invoke(def, ScreenPointer());
         }

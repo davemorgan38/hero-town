@@ -22,6 +22,8 @@ namespace HeroTown.Content
 
         [BoxGroup("Town"), MinValue(0), Tooltip("Patience lost per game hour while waiting, at level 1. Higher levels lose it faster.")]
         public float PatienceDrainPerHour = 0.4f;
+        [BoxGroup("Combat"), Range(0f, 1f), Tooltip("Chance per defeated enemy to pocket some loot (and want to sell it after).")]
+        public float LootChance = 0.15f;
 
         [Tooltip("Tunic colour for the placeholder model.")] public Color Colour = new Color(0.25f, 0.45f, 0.85f);
 
@@ -38,6 +40,7 @@ namespace HeroTown.Content
             PreferredRow = PreferredRow,
             CardIds = Cards.Where(c => c != null).Select(c => c.Id).ToArray(),
             PatienceDrainPerHour = PatienceDrainPerHour,
+            LootChance = LootChance,
         };
 
         public override void Validate(List<string> errors)

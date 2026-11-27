@@ -27,4 +27,5 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e39c0475773be3a4d9db2d6f8fc549bf, type: 2}
   - {fileID: 11400000, guid: 8799e97161772c54e8acdff9f6d75e21, type: 2}
   PatienceDrainPerHour: 0.4
+  LootChance: 0.3
   Colour: {r: 0.3, g: 0.58, b: 0.3, a: 1}

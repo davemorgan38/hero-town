@@ -17,6 +17,7 @@ namespace HeroTown.Game
     {
         static readonly Vector3 AreaOrigin = Vector3.zero;
         static readonly Vector3 TownOrigin = new Vector3(40f, 0f, 0f);
+        static readonly Vector3 WorldOrigin = new Vector3(-80f, 0f, 0f);
 
         [SerializeField, Tooltip("All game content. Lives at Assets/_Project/Content/ContentDatabase.asset.")]
         ContentDatabase content;
@@ -31,6 +32,11 @@ namespace HeroTown.Game
 
         CameraRig cameraRig;
         MapView areaView;
+        WorldView worldView;
+        readonly System.Collections.Generic.Dictionary<Area, MapView> areaViews = new System.Collections.Generic.Dictionary<Area, MapView>();
+
+        /// <summary>The area shown in the Area view (the town's own area unless you've gone elsewhere).</summary>
+        public Area CurrentArea { get; private set; }
         MapView townView;
         VisualElement uiRoot;
         GameObject hoverMarker;
@@ -62,6 +68,10 @@ namespace HeroTown.Game
 
             areaView = CreateMapView("Area Map", Session.AreaMap, AreaOrigin);
             townView = CreateMapView("Town Map", Session.TownMap, TownOrigin);
+            areaViews[Session.World.Home] = areaView;
+            worldView = new GameObject("World Map").AddComponent<WorldView>();
+            worldView.transform.position = WorldOrigin;
+            worldView.Init(Session);
 
             hoverMarker = Placeholders.Marker(transform, Color.green);
             hoverMarker.SetActive(false);
@@ -122,7 +132,18 @@ namespace HeroTown.Game
             uiRoot.pickingMode = PickingMode.Ignore;
 
             Hud = new HudView(uiRoot, Session);
-            Hud.ViewRequested += v => SwitchView(v, instant: false);
+            Hud.ViewRequested += v =>
+            {
+                if (v == GameView.Town) EnterTown();
+                else LeaveTown();
+            };
+            Hud.RotateRequested += dir =>
+            {
+                if (dir < 0) cameraRig.RotateStepLeft();
+                else cameraRig.RotateStepRight();
+            };
+            Hud.ZoomRequested += amount => cameraRig.ZoomBy(amount);
+            Hud.WorldRequested += () => SwitchView(CurrentView == GameView.World ? GameView.Area : GameView.World, instant: false);
             Hud.PauseToggled += TogglePause;
             Hud.PathToolToggled += () => SetPathTool(!pathTool);
             Hud.ReviewsClicked += () =>
@@ -156,6 +177,7 @@ namespace HeroTown.Game
             Modal.Update(dt);
             tutorial?.Update();
             HandleKeyboard();
+            UpdatePlacementRotation();
             HandleWorldPointer();
             UpdatePointer();
         }
@@ -170,7 +192,9 @@ namespace HeroTown.Game
             if (keyboard.rKey.wasPressedThisFrame && !Modal.IsOpen) SetPathTool(!pathTool);
             if (keyboard.pKey.wasPressedThisFrame) TogglePause();
             if (keyboard.tabKey.wasPressedThisFrame && !Modal.IsOpen)
-                SwitchView(CurrentView == GameView.Area ? GameView.Town : GameView.Area, instant: false);
+                if (CurrentView == GameView.Town) LeaveTown(); else EnterTown();
+            if (keyboard.mKey.wasPressedThisFrame && !Modal.IsOpen && !Dialogue.IsOpen)
+                SwitchView(CurrentView == GameView.World ? GameView.Area : GameView.World, instant: false);
             cameraRig.InputEnabled = !Modal.IsOpen;
         }
 
@@ -183,9 +207,10 @@ namespace HeroTown.Game
 
         public void SetPathTool(bool on)
         {
-            pathTool = on && CurrentView == GameView.Area;
+            bool canPave = CurrentView == GameView.Area && CurrentArea != null && (CurrentArea.Claimed || CurrentArea == Session.World.Home);
+            pathTool = on && canPave;
             pathCostWarned = false;
-            Hud.SetPathTool(pathTool, CurrentView == GameView.Area);
+            Hud.SetPathTool(pathTool, canPave);
             if (!pathTool) hoverMarker.SetActive(false);
         }
 
@@ -196,7 +221,7 @@ namespace HeroTown.Game
             TileRef tile = null;
             if (!Modal.IsOpen && !Dialogue.IsOpen && !IsOverUi(screen) && Raycast(screen, out var hit))
                 tile = hit.collider.GetComponent<TileRef>();
-            if (tile == null || tile.Map != Session.AreaMap)
+            if (tile == null || tile.Map != CurrentArea?.Map)
             {
                 hoverMarker.SetActive(false);
                 return;
@@ -243,6 +268,13 @@ namespace HeroTown.Game
             if (IsOverUi(screen)) return;
             if (!Raycast(screen, out var hit)) return;
 
+            var worldTile = hit.collider.GetComponent<WorldTileRef>();
+            if (worldTile != null)
+            {
+                OpenArea(worldTile.Area);
+                return;
+            }
+
             var entity = hit.collider.GetComponentInParent<EntityRef>();
             if (entity != null)
             {
@@ -273,7 +305,11 @@ namespace HeroTown.Game
                     Session.Harvest(node); // takes a moment; a bar shows progress and "+1" floats up when done
                     break;
                 case Building building when building.Def.IsTown:
-                    SwitchView(GameView.Town, instant: false); // clicking the town takes you back into it
+                    EnterTown(); // clicking the town zooms you into it
+                    break;
+                case Building building when building.Def.Id == Ids.TownGate:
+                    LeaveTown(); // through the gate and out into the area
+                    break;
                     break;
                 case Building building:
                     Panels.OpenBuilding(Modal, Session, building);
@@ -282,6 +318,12 @@ namespace HeroTown.Game
                     Panels.OpenHero(Modal, Session, hero);
                     break;
                 case EnemyGroup group:
+                    var groupArea = Session.AreaOf(group.Map);
+                    if (groupArea != null && Session.NextGroup(groupArea) != group)
+                    {
+                        Hud.Toast($"Deal with the {Session.NextGroup(groupArea).Name} first.", warning: true);
+                        return;
+                    }
                     if (!Session.ReadyHeroes.Any())
                     {
                         Hud.Toast("No heroes are ready to fight. Meet a hero's needs to add them to your cards.", warning: true);
@@ -304,7 +346,8 @@ namespace HeroTown.Game
 
         void OpenBuildMenu()
         {
-            Panels.OpenBuildMenu(Modal, Session, def =>
+            var here = CurrentView == GameView.Town ? MapKind.Town : MapKind.Area;
+            Panels.OpenBuildMenu(Modal, Session, here, def =>
             {
                 if (Session.CreateBuildingCard(def.Id))
                 {
@@ -325,26 +368,65 @@ namespace HeroTown.Game
 
         // ------------------------------------------------------------------ building placement
 
+        // Placing a building: a ghost of it follows the cursor; right-click or Q / E turns it a hex side at a time.
+        int placeRotation;
+        GameObject placementGhost;
+        BuildingDef ghostDef;
+        Vector2 lastPlacementScreen;
+
         void ShowPlacementPreview(BuildingDef def, Vector2 screen)
         {
+            lastPlacementScreen = screen;
             TileRef tile = null;
             if (!IsOverUi(screen) && Raycast(screen, out var hit)) tile = hit.collider.GetComponent<TileRef>();
-            if (tile != null)
-            {
-                bool ok = Session.CanPlace(def, tile.Map, tile.Coord);
-                hoverMarker.SetActive(true);
-                hoverMarker.transform.position = HexLayout.ToWorld(tile.Coord, MapOrigin(tile.Map)) + Vector3.up * 0.8f;
-                hoverMarker.GetComponentInChildren<Renderer>().sharedMaterial = Placeholders.Mat(ok ? Color.green : Color.red);
-            }
-            else
+            if (tile == null)
             {
                 hoverMarker.SetActive(false);
+                if (placementGhost != null) placementGhost.SetActive(false);
+                return;
             }
+
+            bool ok = Session.CanPlace(def, tile.Map, tile.Coord);
+            var at = HexLayout.ToWorld(tile.Coord, MapOrigin(tile.Map));
+            hoverMarker.SetActive(true);
+            hoverMarker.transform.position = at + Vector3.up * 1.9f;
+            hoverMarker.GetComponentInChildren<Renderer>().sharedMaterial = Placeholders.Mat(ok ? Color.green : Color.red);
+
+            if (placementGhost == null || ghostDef != def)
+            {
+                if (placementGhost != null) Destroy(placementGhost);
+                var prefab = content.PrefabFor(def.Id);
+                placementGhost = prefab != null ? Instantiate(prefab, transform) : Placeholders.Building(def.Id, transform);
+                foreach (var c in placementGhost.GetComponentsInChildren<Collider>()) Destroy(c);
+                ghostDef = def;
+            }
+            placementGhost.SetActive(true);
+            placementGhost.transform.position = at;
+            placementGhost.transform.rotation = Quaternion.Euler(0f, MapView.BuildingYaw(placeRotation), 0f);
+        }
+
+        /// <summary>Called every frame: turns the building being placed, and keeps the camera from turning meanwhile.</summary>
+        void UpdatePlacementRotation()
+        {
+            cameraRig.RotationLocked = Hud.IsDragging;
+            if (!Hud.IsDragging) return;
+            int turn = 0;
+            var mouse = Mouse.current;
+            var keyboard = Keyboard.current;
+            if (mouse != null && mouse.rightButton.wasPressedThisFrame) turn++;
+            if (keyboard != null && keyboard.eKey.wasPressedThisFrame) turn++;
+            if (keyboard != null && keyboard.qKey.wasPressedThisFrame) turn--;
+            if (turn == 0 || ghostDef == null) return;
+            placeRotation = ((placeRotation + turn) % 6 + 6) % 6;
+            ShowPlacementPreview(ghostDef, lastPlacementScreen);
         }
 
         void DropBuildingCard(BuildingDef def, Vector2 screen)
         {
             hoverMarker.SetActive(false);
+            if (placementGhost != null) Destroy(placementGhost);
+            placementGhost = null;
+            ghostDef = null;
             if (IsOverUi(screen) || !Raycast(screen, out var hit)) return;
             var tile = hit.collider.GetComponent<TileRef>();
             if (tile == null)
@@ -358,19 +440,129 @@ namespace HeroTown.Game
                 Hud.Toast(problem, warning: true);
                 return;
             }
-            Session.PlaceBuildingCard(def, tile.Map, tile.Coord);
+            Session.PlaceBuildingCard(def, tile.Map, tile.Coord, placeRotation);
         }
 
-        Vector3 MapOrigin(HexMap map) => map == Session.TownMap ? TownOrigin : AreaOrigin;
+        Vector3 MapOrigin(HexMap map)
+        {
+            if (map == Session.TownMap) return TownOrigin;
+            var area = Session.AreaOf(map);
+            return area != null && areaViews.TryGetValue(area, out var view) ? view.Origin : AreaOrigin;
+        }
+
+        /// <summary>Each area gets its own spot far from the others; views are built the first time you go there.</summary>
+        MapView AreaView(Area area)
+        {
+            if (areaViews.TryGetValue(area, out var view)) return view;
+            var origin = new Vector3(200f + area.WorldCoord.Q * 25f, 0f, area.WorldCoord.R * -25f);
+            view = CreateMapView($"Area {area.Name}", area.Map, origin);
+            areaViews[area] = view;
+            return view;
+        }
+
+        /// <summary>Goes to an area you hold (or looks at one at the edge of your land).</summary>
+        public void EnterArea(Area area, bool instant = false)
+        {
+            if (!Session.CanView(area))
+            {
+                Hud.Toast("You can't reach that area yet. Claim one next to it first.", warning: true);
+                return;
+            }
+            CurrentArea = area;
+            SwitchView(GameView.Area, instant);
+        }
 
         // ------------------------------------------------------------------ helpers used by the tutorial
 
         public void SwitchView(GameView view, bool instant)
         {
             CurrentView = view;
-            cameraRig.LookAt(view == GameView.Town ? TownOrigin : AreaOrigin, instant);
-            Hud.SetView(view);
+            if (CurrentArea == null) CurrentArea = Session.World.Home;
+            Vector3 focus;
+            string location;
+            switch (view)
+            {
+                case GameView.Town:
+                    focus = TownOrigin;
+                    location = "Hero Town";
+                    break;
+                case GameView.World:
+                    focus = worldView.Origin;
+                    location = "World map";
+                    break;
+                default:
+                    focus = AreaView(CurrentArea).Origin;
+                    location = CurrentArea == Session.World.Home ? "Around town" : $"{CurrentArea.Name} ({CurrentArea.Biome})";
+                    break;
+            }
+            float zoom = view == GameView.World ? 8.5f : 7f;
+            // Cut rather than slide between places, then settle with a short zoom out.
+            cameraRig.LookAt(focus, instant: true);
+            cameraRig.SetZoom(zoom);
+            if (!instant) cameraRig.SnapZoom(zoom * 0.55f);
+            Hud.SetView(view, location);
             SetPathTool(pathTool);
+        }
+
+        Coroutine transition;
+
+        /// <summary>
+        /// Zooms in on the town (if it's on screen), then cuts into town and settles back out,
+        /// so entering feels like diving into it rather than sliding across.
+        /// </summary>
+        public void EnterTown()
+        {
+            if (CurrentView == GameView.Town) return;
+            var town = Session.Buildings.FirstOrDefault(b => b.Def.IsTown);
+            var townGo = CurrentView == GameView.Area && CurrentArea == Session.World.Home && town != null ? ViewOfEntity(town) : null;
+            ZoomThen(townGo != null ? townGo.transform.position : (Vector3?)null, () => SwitchView(GameView.Town, instant: false));
+        }
+
+        /// <summary>Zooms in on the gate, then cuts out to the town's area, zoomed in on the town, and pulls back.</summary>
+        public void LeaveTown()
+        {
+            var gate = Session.Buildings.FirstOrDefault(b => b.Def.Id == Ids.TownGate);
+            var gateView = CurrentView == GameView.Town && gate != null ? ViewOfEntity(gate) : null;
+            ZoomThen(gateView != null ? gateView.transform.position : (Vector3?)null, () =>
+            {
+                CurrentArea = Session.World.Home;
+                SwitchView(GameView.Area, instant: false);
+            });
+        }
+
+        void ZoomThen(Vector3? zoomPoint, System.Action cut)
+        {
+            if (transition != null) return;
+            if (zoomPoint == null)
+            {
+                cut();
+                return;
+            }
+            transition = StartCoroutine(ZoomThenRoutine(zoomPoint.Value, cut));
+        }
+
+        System.Collections.IEnumerator ZoomThenRoutine(Vector3 point, System.Action cut)
+        {
+            cameraRig.LookAt(point, instant: false);
+            cameraRig.ZoomUnclamped(1.4f);
+            yield return new WaitForSecondsRealtime(0.35f);
+            cut();
+            transition = null;
+        }
+
+        void OpenArea(Area area)
+        {
+            Panels.OpenArea(Modal, Session, area,
+                enter: a =>
+                {
+                    Modal.Close();
+                    EnterArea(a);
+                },
+                scout: a => Panels.OpenScoutSelect(Modal, Session, a, party =>
+                {
+                    if (Session.SendScouts(a, party)) Modal.Close();
+                }),
+                fight: group => Panels.OpenHeroSelect(Modal, Session, group, team => StartBattle(group, team)));
         }
 
         public void TogglePause()
@@ -381,12 +573,7 @@ namespace HeroTown.Game
         /// <summary>Shows a bouncing arrow over a world object (null hides it).</summary>
         public void PointAt(object entity)
         {
-            GameObject go = null;
-            if (entity != null)
-            {
-                go = areaView.ViewOf(entity);
-                if (go == null) go = townView.ViewOf(entity);
-            }
+            var go = entity == null ? null : ViewOfEntity(entity);
             pointerTarget = go != null ? go.transform : null;
         }
 
@@ -404,14 +591,35 @@ namespace HeroTown.Game
 
         GameObject ViewOfEntity(object entity)
         {
-            var go = areaView.ViewOf(entity);
-            if (go == null) go = townView.ViewOf(entity);
+            var go = townView.ViewOf(entity);
+            foreach (var view in areaViews.Values)
+            {
+                if (go != null) break;
+                go = view.ViewOf(entity);
+            }
             return go;
         }
 
         public void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
 
         void OnGameEvent(GameEvent e)
+        {
+            AutoSwitchTray(e);
+            HandleGameEvent(e);
+        }
+
+        /// <summary>Flicks the card tray to the tab that matters for what just happened.</summary>
+        void AutoSwitchTray(GameEvent e)
+        {
+            switch (e.Type)
+            {
+                case GameEventType.BuildingCardCreated: Hud.ShowTab(HudView.TrayTab.Buildings); break;
+                case GameEventType.HeroReady: Hud.ShowTab(HudView.TrayTab.Heroes); break;
+                case GameEventType.Harvested: Hud.ShowTab(HudView.TrayTab.Resources); break;
+            }
+        }
+
+        void HandleGameEvent(GameEvent e)
         {
             switch (e.Type)
             {

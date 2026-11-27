@@ -33,6 +33,7 @@ namespace HeroTown.Content
         [BoxGroup("Storage"), MinValue(1), Tooltip("Max of each item held in the output store.")] public int OutputCapacity = 5;
         [BoxGroup("Storage"), MinValue(1), Tooltip("Max of each ingredient held while waiting to be processed.")] public int InputCapacity = 10;
         [BoxGroup("Storage"), FormerlySerializedAs("IsTownStore"), Tooltip("This is the town itself: deliveries here go into the town's shared stock.")] public bool IsTown;
+        [BoxGroup("Storage"), Tooltip("Heroes sell battle loot here: the town pays gold and the loot goes into its stock.")] public bool BuysLoot;
 
         [BoxGroup("Workers"), MinValue(0), Tooltip("Production workers for full speed (0 = runs without workers).")] public int WorkerSlots;
         [BoxGroup("Workers"), MinValue(0), Tooltip("Each carter delivers output to one destination.")] public int CarterSlots;
@@ -60,6 +61,7 @@ namespace HeroTown.Content
             Housing = Housing,
             MaxCount = MaxCount,
             Buildable = Buildable,
+            BuysLoot = BuysLoot,
         };
 
         public override void Validate(List<string> errors)

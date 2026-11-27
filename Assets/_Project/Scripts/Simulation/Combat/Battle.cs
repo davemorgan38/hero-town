@@ -42,8 +42,8 @@ namespace HeroTown.Simulation
         {
             Enemy = enemy;
             Name = enemy.DisplayName;
-            MaxHp = Hp = enemy.Def.MaxHp;
-            Attack = enemy.Def.Attack;
+            MaxHp = Hp = enemy.MaxHp;
+            Attack = enemy.Attack;
             AttackInterval = Math.Max(1, enemy.Def.AttackInterval);
             Timer = AttackInterval;
             Row = CombatRow.Front;
@@ -87,7 +87,14 @@ namespace HeroTown.Simulation
         public int DrawPileCount => drawPile.Count;
         public int DiscardCount => discard.Count;
 
-        public Battle(EnemyGroup group, IEnumerable<Hero> heroes, ContentDb content, Random rng)
+        readonly Queue<List<EnemySpec>> waves = new Queue<List<EnemySpec>>();
+        /// <summary>Which wave is fighting now (1-based), out of <see cref="WaveCount"/>.</summary>
+        public int Wave { get; private set; }
+        public int WaveCount { get; }
+        /// <summary>Every enemy destroyed so far, across all waves (for loot, and partial progress).</summary>
+        public List<EnemySpec> DefeatedEnemies { get; } = new List<EnemySpec>();
+
+        public Battle(EnemyGroup group, IEnumerable<Hero> heroes, ContentDb content, Random rng, int waveSize = 0)
         {
             this.rng = rng;
             Group = group;
@@ -98,9 +105,14 @@ namespace HeroTown.Simulation
                 foreach (var cardId in hero.Def.CardIds)
                     drawPile.Add(new CardInstance(content.Cards.Get(cardId), unit));
             }
-            foreach (var spec in group.Members) Enemies.Add(new CombatUnit(spec));
+            // Big groups come in waves; heroes keep their HP between waves.
+            var members = group.Members.ToList();
+            int size = waveSize > 0 ? waveSize : Math.Max(1, members.Count);
+            for (int i = 0; i < members.Count; i += size) waves.Enqueue(members.Skip(i).Take(size).ToList());
+            WaveCount = waves.Count;
             if (Heroes.Count == 0) throw new ArgumentException("A battle needs at least one hero");
-            if (Enemies.Count == 0) throw new ArgumentException("A battle needs at least one enemy");
+            if (WaveCount == 0) throw new ArgumentException("A battle needs at least one enemy");
+            NextWave();
 
             Shuffle(drawPile);
             Log.Add($"The battle against {group.Name} begins!");
@@ -211,15 +223,32 @@ namespace HeroTown.Simulation
 
             string blockText = blocked > 0 ? $" ({blocked} blocked)" : string.Empty;
             Log.Add($"{unit.Name} hits {target.Name} for {dealt}{blockText}.");
-            if (!target.Alive) Log.Add($"{target.Name} falls!");
+            if (!target.Alive)
+            {
+                Log.Add($"{target.Name} falls!");
+                if (target.Enemy != null) DefeatedEnemies.Add(target.Enemy);
+            }
         }
 
         /// <summary>Front row first; the back row is only exposed once the front row is down.</summary>
         static CombatUnit ChooseTarget(List<CombatUnit> candidates) =>
             candidates.FirstOrDefault(u => u.Alive && u.Row == CombatRow.Front) ?? candidates.FirstOrDefault(u => u.Alive);
 
+        void NextWave()
+        {
+            Enemies.Clear();
+            foreach (var spec in waves.Dequeue()) Enemies.Add(new CombatUnit(spec));
+            Wave++;
+            if (Wave > 1) Log.Add($"Wave {Wave} of {WaveCount}: more undead shamble in!");
+        }
+
         bool CheckOutcome()
         {
+            if (Enemies.All(e => !e.Alive) && waves.Count > 0)
+            {
+                NextWave();
+                return false;
+            }
             if (Enemies.All(e => !e.Alive))
             {
                 Outcome = BattleOutcome.Victory;

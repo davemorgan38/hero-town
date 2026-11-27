@@ -121,11 +121,11 @@ namespace HeroTown.Game.UI
                     var inputs = El("row");
                     foreach (var input in recipe.Inputs)
                     {
-                        bool have = session.PlayerInventory.Has(input.ItemId, input.Amount);
-                        inputs.Add(Text($"{input.Amount} {Name(input.ItemId)} ({session.PlayerInventory.Count(input.ItemId)})  ", have ? "ok" : "missing"));
+                        bool have = session.Spendable(input.ItemId) >= input.Amount;
+                        inputs.Add(Text($"{input.Amount} {Name(input.ItemId)} ({session.Spendable(input.ItemId)})  ", have ? "ok" : "missing"));
                     }
                     var info = El(null, Text($"Make {recipe.Name} by hand", "unit__name"), inputs,
-                        Text($"Takes {recipe.CraftSeconds:0} seconds. Uses ingredients from your cards.", "subtle"));
+                        Text($"Takes {recipe.CraftSeconds:0} seconds. Uses ingredients from your cards first, then the town's stock.", "subtle"));
                     var make = Btn("Make", () => session.StartCraft(building, recipe));
                     make.SetEnabled(session.CanCraft(building, recipe));
                     body.Add(El("list-item", info, make));

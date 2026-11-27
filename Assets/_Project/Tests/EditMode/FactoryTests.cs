@@ -65,6 +65,40 @@ namespace HeroTown.Tests
         }
 
         [Test]
+        public void HandMaking_UsesTheTownsStock_WhenYourCardsAreShort()
+        {
+            session.ClaimArea(session.World.Home); // berries discovered, so the Fruit Stall is unlocked
+            var stall = Build(Ids.FruitStall, session.TownMap, new HexCoord(2, -1));
+            var recipe = session.Content.Recipes.Get("serve_berries");
+            session.PlayerInventory.Add(Ids.Berries, 1);
+            session.TownStock.Add(Ids.Berries, 5);
+            Assert.That(session.CanCraft(stall, recipe), Is.True, "1 in your cards + 5 in town covers the 2 needed");
+            Assert.That(session.StartCraft(stall, recipe), Is.True);
+            Assert.That(session.PlayerInventory.Count(Ids.Berries), Is.EqualTo(0), "your cards are used first");
+            Assert.That(session.TownStock.Count(Ids.Berries), Is.EqualTo(4));
+        }
+
+        [Test]
+        public void TheTownGate_StandsAtTheEndOfTheRoad_AndHeroesComeThroughIt()
+        {
+            var gate = session.Buildings.Single(b => b.Def.Id == Ids.TownGate);
+            Assert.That(gate.Coord, Is.EqualTo(session.TownEntrance));
+            session.HeroArrivalsEnabled = false;
+            var hero = session.SpawnHero(Ids.Brannoc);
+            Assert.That(hero.Position, Is.EqualTo(session.TownEntrance));
+            Run(5f);
+            Assert.That(hero.State, Is.EqualTo(HeroState.Waiting), "walked in from the gate");
+        }
+
+        [Test]
+        public void Buildings_KeepTheDirectionTheyWerePlacedIn()
+        {
+            session.CreateBuildingCard(Ids.LemonadeStand);
+            var stand = session.PlaceBuildingCard(session.BuildingCards.Single(), session.TownMap, new HexCoord(2, -1), rotation: 8);
+            Assert.That(stand.Rotation, Is.EqualTo(2), "wraps around six hex sides");
+        }
+
+        [Test]
         public void TheTownSquare_HasARuinedStatue()
         {
             var statue = session.Buildings.Single(b => b.Def.Id == Ids.TownStatue);

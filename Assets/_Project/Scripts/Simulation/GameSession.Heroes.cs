@@ -50,7 +50,7 @@ namespace HeroTown.Simulation
 
             var returning = PickReturningHero();
             if (returning != null) ReturnHero(returning);
-            else SpawnHero(HeroGenerator.Generate(Content, rng, Rating, Reviews.Count, $"visitor_{nextGeneratedHero++}"));
+            else SpawnHero(HeroGenerator.Generate(Content, rng, Rating, Reviews.Count, $"visitor_{nextGeneratedHero++}", IsUnlocked));
         }
 
         /// <summary>A hero who left alive at least MinDaysAway ago, if the dice say someone returns.</summary>
@@ -67,7 +67,7 @@ namespace HeroTown.Simulation
         {
             if (!DepartedHeroes.Remove(hero)) return null;
             int needCount = Math.Max(1, hero.Needs.Count);
-            hero.ResetForVisit(HeroGenerator.RollNeeds(Content, rng, needCount), HeroGenerator.RollGold(hero.Level, rng), TownEntrance);
+            hero.ResetForVisit(HeroGenerator.RollNeeds(Content, rng, needCount, IsUnlocked), HeroGenerator.RollGold(hero.Level, rng), TownEntrance);
             hero.State = HeroState.Arriving;
             Heroes.Add(hero);
             WalkIn(hero);
