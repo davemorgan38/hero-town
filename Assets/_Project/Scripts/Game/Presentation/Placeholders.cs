@@ -36,6 +36,45 @@ namespace HeroTown.Game
             return mat;
         }
 
+        static Material blueprintOk, blueprintBad;
+
+        /// <summary>See-through blue (or red, where it can't go) for buildings still being placed.</summary>
+        public static Material BlueprintMat(bool ok)
+        {
+            ref Material mat = ref ok ? ref blueprintOk : ref blueprintBad;
+            if (mat != null) return mat;
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var color = ok ? new Color(0.3f, 0.6f, 1f, 0.38f) : new Color(1f, 0.3f, 0.25f, 0.42f);
+            mat = new Material(shader) { name = ok ? "Blueprint" : "Blueprint (blocked)", color = color };
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Surface"))
+            {
+                // URP Lit, switched to transparent.
+                mat.SetFloat("_Surface", 1f);
+                mat.SetFloat("_Blend", 0f);
+                mat.SetOverrideTag("RenderType", "Transparent");
+                mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            }
+            return mat;
+        }
+
+        /// <summary>Gives every part of a model the blueprint look.</summary>
+        public static void MakeBlueprint(GameObject go, bool ok)
+        {
+            var mat = BlueprintMat(ok);
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) mats[i] = mat;
+                r.sharedMaterials = mats;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
         /// <summary>Town tiles are paved grey so it's obvious you're in town; the road is a darker grey.</summary>
         public static Color TownTileColor(Terrain terrain) =>
             terrain == Terrain.Dirt ? new Color(0.5f, 0.49f, 0.47f) : new Color(0.68f, 0.68f, 0.66f);
@@ -406,6 +445,64 @@ namespace HeroTown.Game
             return root;
         }
 
+        /// <summary>
+        /// A chunky flat arrow that bounces along its forward (+Z) direction: shown at the town gate to say
+        /// "this way out". Position and turn the root; the arrow inside does the bouncing.
+        /// </summary>
+        public static GameObject ExitArrow(Transform parent, Color color)
+        {
+            var root = Root("ExitArrow", parent);
+            var arrow = new GameObject("Arrow");
+            arrow.transform.SetParent(root.transform, false);
+            arrow.AddComponent<MeshFilter>().sharedMesh = ArrowMesh();
+            arrow.AddComponent<MeshRenderer>().sharedMaterial = Mat(color);
+            arrow.AddComponent<BounceForward>();
+            return root;
+        }
+
+        static Mesh arrowMesh;
+
+        /// <summary>An arrow outline (shaft and head, pointing +Z) extruded into a slab.</summary>
+        static Mesh ArrowMesh()
+        {
+            if (arrowMesh != null) return arrowMesh;
+            var outline = new[]
+            {
+                new Vector2(-0.13f, -0.55f), new Vector2(0.13f, -0.55f), new Vector2(0.13f, 0.05f), new Vector2(0.32f, 0.05f),
+                new Vector2(0f, 0.55f), new Vector2(-0.32f, 0.05f), new Vector2(-0.13f, 0.05f),
+            };
+            const float half = 0.06f;
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+            // Top and bottom: the shaft is a quad, the head a triangle (outline indices 0-1-2-6 and 3-4-5).
+            foreach (float y in new[] { half, -half })
+            {
+                int b = verts.Count;
+                foreach (var p in outline) verts.Add(new Vector3(p.x, y, p.y));
+                int[] faces = { 0, 6, 2, 0, 2, 1, 3, 5, 4 };
+                if (y < 0) for (int i = 0; i < faces.Length; i += 3) (faces[i + 1], faces[i + 2]) = (faces[i + 2], faces[i + 1]);
+                foreach (int f in faces) tris.Add(b + f);
+            }
+            // Sides, with their own vertices for flat shading.
+            for (int i = 0; i < outline.Length; i++)
+            {
+                var a = outline[i];
+                var c = outline[(i + 1) % outline.Length];
+                int b = verts.Count;
+                verts.Add(new Vector3(a.x, half, a.y));
+                verts.Add(new Vector3(c.x, half, c.y));
+                verts.Add(new Vector3(a.x, -half, a.y));
+                verts.Add(new Vector3(c.x, -half, c.y));
+                tris.AddRange(new[] { b, b + 1, b + 2, b + 1, b + 3, b + 2 });
+            }
+            arrowMesh = new Mesh { name = "ExitArrow" };
+            arrowMesh.SetVertices(verts);
+            arrowMesh.SetTriangles(tris, 0);
+            arrowMesh.RecalculateNormals();
+            arrowMesh.RecalculateBounds();
+            return arrowMesh;
+        }
+
         /// <summary>A floating diamond, used to point at things.</summary>
         public static GameObject Marker(Transform parent, Color color)
         {
@@ -442,6 +539,19 @@ namespace HeroTown.Game
             transform.position += velocity * Time.deltaTime;
             transform.Rotate(180f * Time.deltaTime, 240f * Time.deltaTime, 0f);
             transform.localScale = startScale * (1f - age / Life);
+        }
+    }
+
+    /// <summary>Bounces forward and back along local +Z, snappy on the way out like a ball off the floor.</summary>
+    public sealed class BounceForward : MonoBehaviour
+    {
+        public float Distance = 0.45f;
+        public float Speed = 4.5f;
+
+        void Update()
+        {
+            float t = Mathf.Abs(Mathf.Sin(Time.time * Speed));
+            transform.localPosition = new Vector3(0f, t * 0.12f, t * Distance);
         }
     }
 

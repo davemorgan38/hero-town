@@ -325,8 +325,33 @@ namespace HeroTown.Game
             go.AddComponent<EntityRef>().Entity = entity;
         }
 
+        /// <summary>How far each hero is nudged off the middle of their tile, eased so they slide rather than jump.</summary>
+        readonly Dictionary<Hero, Vector3> heroNudge = new Dictionary<Hero, Vector3>();
+
+        /// <summary>
+        /// Heroes standing on the same tile (waiting at a stall, gathered in the square...) spread out in a little
+        /// circle instead of all standing in one spot. Walking heroes keep to the middle of the road.
+        /// </summary>
+        Dictionary<Hero, Vector3> SpreadOffsets()
+        {
+            var offsets = new Dictionary<Hero, Vector3>();
+            foreach (var group in session.Heroes.Where(h => !h.IsAway && !h.IsWalking).GroupBy(h => h.Position))
+            {
+                var crowd = group.OrderBy(h => h.Id).ToList();
+                if (crowd.Count < 2) continue;
+                float radius = crowd.Count <= 3 ? 0.3f : 0.4f;
+                for (int i = 0; i < crowd.Count; i++)
+                {
+                    float angle = (i / (float)crowd.Count) * Mathf.PI * 2f + 0.4f;
+                    offsets[crowd[i]] = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+                }
+            }
+            return offsets;
+        }
+
         void UpdateHeroes()
         {
+            var spread = SpreadOffsets();
             foreach (var hero in session.Heroes)
             {
                 if (!heroes.TryGetValue(hero, out var go))
@@ -347,6 +372,10 @@ namespace HeroTown.Game
                 var from = WorldOf(hero.Position);
                 var to = hero.NextStep.HasValue ? WorldOf(hero.NextStep.Value) : from;
                 var pos = Vector3.Lerp(from, to, hero.StepProgress);
+                heroNudge.TryGetValue(hero, out var nudge);
+                nudge = Vector3.Lerp(nudge, spread.TryGetValue(hero, out var target) ? target : Vector3.zero, Time.deltaTime * 6f);
+                heroNudge[hero] = nudge;
+                pos += nudge;
                 go.transform.position = pos;
                 if ((to - from).sqrMagnitude > 0.001f)
                     go.transform.rotation = Quaternion.Slerp(go.transform.rotation, Quaternion.LookRotation(to - from), Time.deltaTime * 10f);
@@ -360,6 +389,7 @@ namespace HeroTown.Game
             {
                 Destroy(heroes[gone]);
                 heroes.Remove(gone);
+                heroNudge.Remove(gone);
             }
         }
     }

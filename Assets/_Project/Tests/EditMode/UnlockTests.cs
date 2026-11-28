@@ -35,7 +35,9 @@ namespace HeroTown.Tests
         [Test]
         public void SeeingANode_DiscoversWhatItGives()
         {
-            session.ClaimArea(session.World.Home); // the mist clears: stone outcrops come into view
+            session.ClaimArea(session.World.Home);
+            Assert.That(session.IsDiscovered(Ids.Stone), Is.False, "no stone around the town itself");
+            session.ClaimArea(session.World.StoryArea); // the old quarry in The Shanty Fields comes into view
             Assert.That(session.IsDiscovered(Ids.Stone), Is.True);
             Assert.That(session.IsUnlocked(Def(Ids.WorkerHome)), Is.True);
         }
@@ -47,6 +49,7 @@ namespace HeroTown.Tests
             session.PlayerInventory.Add(Ids.Herbs, 1);
             session.PlayerInventory.Remove(Ids.Herbs, 1);
             session.ClaimArea(session.World.Home);
+            session.ClaimArea(session.World.StoryArea); // its stone comes from the quarry
             Assert.That(session.IsUnlocked(Def(Ids.Apothecary)), Is.True);
         }
 

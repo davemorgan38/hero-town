@@ -11,7 +11,7 @@ namespace HeroTown.Simulation
         Waiting,
         WalkingToBuilding,
         Consuming,
-        /// <summary>Arrival needs met: available as a card in the tray, to fight or scout.</summary>
+        /// <summary>Arrival needs met: shown as Ready in the hero roster, free to fight or scout.</summary>
         Ready,
         InBattle,
         /// <summary>Away scouting an area; back in a few game hours.</summary>

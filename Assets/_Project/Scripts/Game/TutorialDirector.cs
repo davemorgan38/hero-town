@@ -137,7 +137,7 @@ namespace HeroTown.Game
                     {
                         new DialogueLine(Brannoc, "Ha! Rattled its bones good and proper. Right, I'm off. I'll leave your town a nice review."),
                         new DialogueLine(Narrator, review != null ? $"Brannoc left a {review.Stars}-star review: \"{review.Text}\"" : "Brannoc wanders off."),
-                        new DialogueLine(Narrator, "The mists roll back around the town. Stone and berries are revealed beyond the trees.",
+                        new DialogueLine(Narrator, "The mists roll back around the town. Berry bushes and more trees are revealed beyond.",
                             () => game.SwitchView(GameView.Area, instant: false)),
                         new DialogueLine(Narrator, "Word of Brannoc's review gets around. More heroes will come, and you'll have to look after them yourself for now."),
                     }, () => GoTo(Step.ServeTwo));
@@ -188,7 +188,7 @@ namespace HeroTown.Game
                     game.Dialogue.Play(new[]
                     {
                         new DialogueLine(Brannoc, "Ahhh. Now THAT is a lemonade. Right! Where's this skeleton?"),
-                        new DialogueLine(Narrator, "Brannoc's needs are met, so he has joined your cards and is ready to fight."),
+                        new DialogueLine(Narrator, "Brannoc's needs are met. The hero list on the right now shows him as Ready to fight."),
                         new DialogueLine(Narrator, "Ready heroes won't wait around forever, so use them before their patience runs out."),
                     }, () => GoTo(Step.Fight));
                     break;
@@ -373,11 +373,11 @@ namespace HeroTown.Game
                     game.PointAt(Session.Buildings.FirstOrDefault(b => b.Def.IsTown));
                     break;
                 case Step.PlaceStand:
-                    hud.SetObjective("Place the stand", "Drag the Lemonade Stand card from your tray onto an empty tile in town.",
+                    hud.SetObjective("Place the stand", "Drag the Lemonade Stand card from your tray onto an empty tile in town. It shows as a blueprint: turn it if you like, then press Done.",
                         () => new[]
                         {
                             Task("Go into town", game.CurrentView == GameView.Town || Stand() != null),
-                            Task("Drag the Lemonade Stand card onto a tile", Stand() != null),
+                            Task("Drag the Lemonade Stand card onto a tile, then press Done", Stand() != null),
                         });
                     game.PointAt(null);
                     break;
@@ -447,7 +447,7 @@ namespace HeroTown.Game
                 case Step.BuildHome:
                     Session.World.Spotlight = null; // the wider world opens up
                     hud.SetObjective("Give the townsfolk a home",
-                        "Worker Homes are built from stone. Each houses 8 workers, who move in one every half game hour.",
+                        "Worker Homes are built from stone, from the old quarry in The Shanty Fields. Each houses 8 workers, who move in one every half game hour.",
                         () => BuildAndPlace(Ids.WorkerHome, "in town")); // its wood and stone lines come from the building's cost
                     game.PointAt(Session.Nodes.FirstOrDefault(n => n.Def.Id == Ids.StoneOutcrop && !n.Map.Get(n.Coord).Fogged));
                     break;

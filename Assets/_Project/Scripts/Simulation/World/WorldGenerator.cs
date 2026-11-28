@@ -59,6 +59,7 @@ namespace HeroTown.Simulation
                 else PlaceEnemies(session, area, rng);
                 if (coord == story && session.Content.Buildings.TryGet(Ids.ShantyCamp, out _))
                     session.AddBuilding(Ids.ShantyCamp, area.Map, HexCoord.Zero);
+                if (coord == story) PlaceQuarry(session, area, rng);
             }
             return world;
         }
@@ -161,6 +162,18 @@ namespace HeroTown.Simulation
                 foreach (var guard in Enumerable.Range(0, 3).Select(_ => pool[rng.Next(pool.Count)]))
                     lair.Members.Add(new EnemySpec(guard, level: guard.Level + ring));
             }
+        }
+
+        /// <summary>
+        /// The Shanty Fields are an old quarry: the only stone near town, so stone (and Worker Homes) come
+        /// once the area is won back. Rocky ground plus a few outcrops.
+        /// </summary>
+        static void PlaceQuarry(GameSession session, Area area, Random rng)
+        {
+            if (!session.Content.Nodes.TryGet(Ids.StoneOutcrop, out _)) return;
+            var free = FreeTiles(area.Map, rng).Where(t => t.Coord.DistanceTo(HexCoord.Zero) >= 1).ToList();
+            foreach (var tile in free.Where(t => t.Terrain == Terrain.Grass).Take(4)) tile.Terrain = Terrain.Stone;
+            foreach (var tile in free.Where(t => t.IsEmpty).Take(3)) session.AddNode(Ids.StoneOutcrop, area.Map, tile.Coord);
         }
 
         /// <summary>The story area always has two groups: 2 skeletons after the first two heroes, then 4 after three more.</summary>

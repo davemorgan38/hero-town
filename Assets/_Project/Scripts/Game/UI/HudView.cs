@@ -65,6 +65,18 @@ namespace HeroTown.Game.UI
         public event Action<Hero> HeroCardClicked;
         public event Action<BuildingDef, Vector2> BuildingCardDragged;
         public event Action<BuildingDef, Vector2> BuildingCardDropped;
+        /// <summary>Blueprint bar: turn the building (-1 / +1), build it, or put the card back.</summary>
+        public event Action<int> BlueprintTurned;
+        public event Action BlueprintDone;
+        public event Action BlueprintCancelled;
+
+        readonly VisualElement blueprintBar;
+        readonly Label blueprintTitle = Text("", "blueprint__title");
+        readonly Label blueprintProblem = Text("", "blueprint__problem");
+        readonly Button blueprintDoneButton;
+
+        /// <summary>The heroes panel down the right of the screen.</summary>
+        public HeroRoster Roster { get; }
 
         public bool IsDragging => dragDef != null;
 
@@ -96,15 +108,18 @@ namespace HeroTown.Game.UI
             store.RegisterCallback<ClickEvent>(_ => TownStockClicked?.Invoke());
             root.Add(store);
 
+            Button ViewBtn(string label, string tip, Action click)
+            {
+                var b = Btn(label, click, "btn btn--secondary map-controls__btn");
+                b.tooltip = tip;
+                return b;
+            }
             mapControls = El("panel map-controls",
-                Text("VIEW", "objective__label"),
-                El("row",
-                    Btn("<", () => RotateRequested?.Invoke(-1), "btn btn--secondary map-controls__btn"),
-                    Btn(">", () => RotateRequested?.Invoke(1), "btn btn--secondary map-controls__btn"),
-                    Btn("+", () => ZoomRequested?.Invoke(-1.2f), "btn btn--secondary map-controls__btn"),
-                    Btn("-", () => ZoomRequested?.Invoke(1.2f), "btn btn--secondary map-controls__btn")),
-                Text("Rotate: Q / E, or hold right-click and drag", "subtle"),
-                Text("Zoom: mouse wheel or + / -", "subtle"));
+                Text("VIEW", "objective__label map-controls__label"),
+                ViewBtn("<", "Rotate left (Q, or hold right-click and drag)", () => RotateRequested?.Invoke(-1)),
+                ViewBtn(">", "Rotate right (E, or hold right-click and drag)", () => RotateRequested?.Invoke(1)),
+                ViewBtn("+", "Zoom in (mouse wheel or +)", () => ZoomRequested?.Invoke(-1.2f)),
+                ViewBtn("-", "Zoom out (mouse wheel or -)", () => ZoomRequested?.Invoke(1.2f)));
             root.Add(mapControls);
             Show(mapControls, false);
 
@@ -116,6 +131,20 @@ namespace HeroTown.Game.UI
             toolHint.pickingMode = PickingMode.Ignore;
             root.Add(toolHint);
             Show(toolHint, false);
+
+            blueprintDoneButton = Btn("Done", () => BlueprintDone?.Invoke(), "btn blueprint__done");
+            blueprintBar = El("panel blueprint",
+                El("row", Text("BLUEPRINT", "objective__label blueprint__label"), blueprintTitle),
+                El("row blueprint__buttons",
+                    Btn("< Turn", () => BlueprintTurned?.Invoke(-1), "btn btn--secondary"),
+                    Btn("Turn >", () => BlueprintTurned?.Invoke(1), "btn btn--secondary"),
+                    El("top-bar__spacer"),
+                    Btn("Cancel", () => BlueprintCancelled?.Invoke(), "btn btn--secondary"),
+                    blueprintDoneButton),
+                blueprintProblem,
+                Text("Q / E or right-click turns it. Click another tile to move it. Enter builds it, Esc cancels.", "subtle blueprint__hint"));
+            root.Add(blueprintBar);
+            Show(blueprintBar, false);
 
             objectiveTitle = Text("", "title");
             objectiveText = Text("", "body-text");
@@ -134,6 +163,9 @@ namespace HeroTown.Game.UI
             tray.style.flexDirection = FlexDirection.Column;
             tray.style.alignItems = Align.Stretch;
             root.Add(tray);
+
+            Roster = new HeroRoster(root, session);
+            Roster.HeroClicked += hero => HeroCardClicked?.Invoke(hero);
 
             toasts = El("toasts");
             toasts.pickingMode = PickingMode.Ignore;
@@ -171,6 +203,17 @@ namespace HeroTown.Game.UI
             Show(scoutButton, showScout);
             scoutButton.SetEnabled(scoutEnabled);
             scoutButton.text = scoutLabel;
+        }
+
+        /// <summary>Shows the blueprint bar for a building being placed (null hides it). A problem disables Done.</summary>
+        public void ShowBlueprint(string buildingName, string problem)
+        {
+            Show(blueprintBar, buildingName != null);
+            if (buildingName == null) return;
+            blueprintTitle.text = buildingName;
+            blueprintProblem.text = problem ?? string.Empty;
+            Show(blueprintProblem, problem != null);
+            blueprintDoneButton.SetEnabled(problem == null);
         }
 
         public void SetPathTool(bool on, bool available)
@@ -266,6 +309,7 @@ namespace HeroTown.Game.UI
         public void Update(float dt)
         {
             UpdateChecklist();
+            Roster.Update();
             clock.text = session.Clock.Paused ? $"{session.Clock}  (paused)" : session.Clock.ToString();
             gold.text = $"{session.Gold} gold";
             status.text = session.AreaCleared ? $"Areas held: {session.World?.Areas.Count(a => a.Claimed) ?? 1}" : $"Undead nearby: {session.EnemyGroups.Count(g => g.Map == session.AreaMap)}";
@@ -298,8 +342,9 @@ namespace HeroTown.Game.UI
         }
 
         /// <summary>Tabs along the top of the card tray, like Factory Planner's. The tray also flicks to the
-        /// tab that matters when something happens (a hero becomes ready, a building card is made...).</summary>
-        public enum TrayTab { All, Buildings, Heroes, Resources, Goods }
+        /// tab that matters when something happens (a building card is made, something is gathered...).
+        /// Heroes live in the roster on the right, not in the tray.</summary>
+        public enum TrayTab { All, Buildings, Resources, Goods }
 
         TrayTab trayTab = TrayTab.All;
 
@@ -319,7 +364,6 @@ namespace HeroTown.Game.UI
             trayVersion = session.Version;
             tray.Clear();
 
-            var heroes = session.ReadyHeroes.ToList();
             var buildings = session.BuildingCards.ToList();
             var resources = session.PlayerInventory.Items.Where(s => !IsGoods(s.ItemId)).ToList();
             var goods = session.PlayerInventory.Items.Where(s => IsGoods(s.ItemId)).ToList();
@@ -333,7 +377,6 @@ namespace HeroTown.Game.UI
             }
             Tab(TrayTab.All, "ALL CARDS", 0);
             Tab(TrayTab.Buildings, "BUILDINGS", buildings.Count);
-            Tab(TrayTab.Heroes, "HEROES", heroes.Count);
             Tab(TrayTab.Resources, "RESOURCES", resources.Sum(s => s.Amount));
             Tab(TrayTab.Goods, "GOODS", goods.Sum(s => s.Amount));
             tray.Add(tabs);
@@ -346,14 +389,6 @@ namespace HeroTown.Game.UI
             cards.Add(build);
 
             bool Showing(TrayTab tab) => trayTab == TrayTab.All || trayTab == tab;
-            if (Showing(TrayTab.Heroes))
-                foreach (var hero in heroes)
-                {
-                    var card = Card(hero.Name, Initials(hero.Name), $"Lv {hero.Level} {hero.Def.HeroClass}", "card--hero");
-                    card.RegisterCallback<ClickEvent>(_ => HeroCardClicked?.Invoke(hero));
-                    card.tooltip = "Ready to fight or scout";
-                    cards.Add(card);
-                }
             if (Showing(TrayTab.Buildings))
                 foreach (var def in buildings)
                 {
