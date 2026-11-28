@@ -111,7 +111,8 @@ namespace HeroTown.Simulation
         /// <summary>Enemies further from town are stronger versions of the same undead.</summary>
         public int Level { get; }
         public int MaxHp { get; }
-        public int Attack { get; }
+        /// <summary>Multiplier on the enemy's move amounts for its level.</summary>
+        public float Power { get; }
 
         public EnemySpec(EnemyDef def, string displayName = null, bool isRisenHero = false, int level = 0)
         {
@@ -121,8 +122,11 @@ namespace HeroTown.Simulation
             Level = level > 0 ? level : def.Level;
             float scale = 1f + 0.35f * (Level - def.Level);
             MaxHp = System.Math.Max(1, (int)System.Math.Round(def.MaxHp * scale));
-            Attack = System.Math.Max(0, (int)System.Math.Round(def.Attack * scale));
+            Power = scale;
         }
+
+        /// <summary>A move amount (damage or block) at this enemy's level.</summary>
+        public int Scale(int amount) => amount <= 0 ? 0 : System.Math.Max(1, (int)System.Math.Round(amount * Power));
     }
 
     public sealed class EnemyGroup

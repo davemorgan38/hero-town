@@ -21,6 +21,8 @@ namespace HeroTown.Content
         [Searchable] public List<HeroAsset> Heroes = new List<HeroAsset>();
         [Searchable] public List<EnemyAsset> Enemies = new List<EnemyAsset>();
         [Searchable] public List<HeroClassAsset> HeroClasses = new List<HeroClassAsset>();
+        [Tooltip("Your own cards (the level 0 hero), shuffled into every battle deck.")]
+        public List<CardAsset> PlayerDeck = new List<CardAsset>();
 
         [BoxGroup("Hero Generation"), Tooltip("Species random heroes are drawn from.")]
         public List<string> Species = new List<string>();
@@ -88,6 +90,7 @@ namespace HeroTown.Content
             foreach (var a in HeroClasses.Where(a => a != null)) db.HeroClasses.Add(a.ToSim());
             db.Species = Species.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
             db.HeroNames = HeroNames.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+            db.PlayerCardIds = PlayerDeck.Where(c => c != null).Select(c => c.Id).ToArray();
             db.Rules = new GameRules
             {
                 PathCost = PathCost.ToSim(),

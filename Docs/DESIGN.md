@@ -125,3 +125,8 @@ Next steps to consider:
 - World map clicks go straight into the area under its mist. In an area that isn't yours the top bar has Area info and Scout; scouting stays hidden until the tutorial opens the world.
 - Paths: when a new path joins a hut to the town or to its resource, the route glows and sparkles rise from both ends. Path mode closes itself when you run out of wood, or 1.5 seconds after a link is made once you stop laying path. A paving-stone cursor shows while path mode is on.
 - Placing a building right next to what it needs (or onto existing paths) celebrates the links the same way: the route glows and sparkles rise from both ends.
+
+## Combat (current)
+- See COMBAT.md. Cards act straight away; Fight! plays out the round in speed order. Enemies show their next move. Damage types, resistances, weaknesses, statuses (Vulnerable, Weak, Stun, Bleed), crits and damage ranges. Heroes' own attacks are small, so cards decide fights.
+- Energy and hand size grow with the party (3/5 for one hero, up to 5/7).
+- Punch (your own card) is held back for the final battle. The party picker has four slots (click or drag).

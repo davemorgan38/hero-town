@@ -14,17 +14,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.HeroClassAsset
   id: rogue
   displayName: Rogue
-  MaxHp: 8
+  MaxHp: 9
   HpPerLevel: 2
-  Attack: 3
-  AttackPerLevel: 1
+  Attack: 1
+  AttackPerLevel: 0.5
   AttackInterval: 1
+  AttackType: 2
+  Speed: 3
   Ranged: 0
   PreferredRow: 0
   Cards:
   - {fileID: 11400000, guid: 1fea1ae582a036c498225f487878b682, type: 2}
   - {fileID: 11400000, guid: 1fea1ae582a036c498225f487878b682, type: 2}
-  - {fileID: 11400000, guid: 8799e97161772c54e8acdff9f6d75e21, type: 2}
+  - {fileID: 11400000, guid: 8ec667ea65675744ebdb202acad04d5c, type: 2}
+  - {fileID: 11400000, guid: 065b4f4de5398e143bb5f3eb48999685, type: 2}
   - {fileID: 11400000, guid: 8799e97161772c54e8acdff9f6d75e21, type: 2}
   PatienceDrainPerHour: 0.5
   LootChance: 0.6

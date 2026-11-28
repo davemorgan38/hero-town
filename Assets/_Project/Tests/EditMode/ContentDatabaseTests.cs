@@ -17,6 +17,17 @@ namespace HeroTown.Tests
             Assert.That(db, Is.Not.Null, $"Content Database not found at {DatabasePath}");
             return db;
         }
+
+        /// <summary>Plays a fight out: cards played sensibly (or not at all), then Fight!, until it ends.</summary>
+        public static BattleOutcome FightOut(this Battle battle, bool useCards = true, int maxRounds = 60)
+        {
+            for (int i = 0; i < maxRounds && battle.Outcome == BattleOutcome.Ongoing; i++)
+            {
+                if (useCards) battle.AutoPlay();
+                battle.Fight();
+            }
+            return battle.Outcome;
+        }
     }
 
     /// <summary>Catches broken content before it reaches a play session (our free stand-in for Odin Validator).</summary>

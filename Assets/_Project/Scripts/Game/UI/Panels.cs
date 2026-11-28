@@ -133,7 +133,8 @@ namespace HeroTown.Game.UI
             var patience = Progress(1f);
             modal.Open(ModalHost.Frame(hero.Name, modal.Close,
                     Text($"Level {hero.Level} {hero.Def.Species} {hero.Def.HeroClass}" + (hero.Visits > 1 ? $" (visit {hero.Visits})" : string.Empty), "subtle"),
-                    Text($"HP {hero.Def.MaxHp}   Attack {hero.Def.Attack} every {hero.Def.AttackInterval} round(s)   Row: {hero.Def.PreferredRow}", "subtle"),
+                    Text($"HP {hero.Def.MaxHp}   Own attack {hero.Def.Attack}-{hero.Def.Attack + 1} {hero.Def.AttackType}   Speed {hero.Def.Speed}   Row: {hero.Def.PreferredRow}", "subtle"),
+                    Text("Cards: " + DeckText(session, hero), "subtle"),
                     state, gold, Text("Patience", "subtle"), patience, Text("Their visit", "unit__name"), needs),
                 _ =>
                 {
@@ -146,6 +147,10 @@ namespace HeroTown.Game.UI
                         needs.Add(Text($"Had the {session.Content.ItemName(need.ItemId)}" + (need.Disappointed ? " (hoped for better quality)" : string.Empty), need.Disappointed ? "missing" : "subtle"));
                 });
         }
+
+        static string DeckText(GameSession session, Hero hero) =>
+            string.Join(", ", hero.Def.CardIds.GroupBy(id => id).Select(g =>
+                (session.Content.Cards.TryGet(g.Key, out var c) ? c.Name : g.Key) + (g.Count() > 1 ? $" x{g.Count()}" : string.Empty)));
 
         static string Describe(HeroState state)
         {
@@ -165,30 +170,7 @@ namespace HeroTown.Game.UI
         /// <summary>Choose which ready heroes fight an enemy group.</summary>
         public static void OpenHeroSelect(ModalHost modal, GameSession session, EnemyGroup group, Action<Hero[]> fight)
         {
-            var chosen = session.ReadyHeroes.ToDictionary(h => h, _ => true);
-            var heroList = El();
-            foreach (var hero in chosen.Keys.ToList())
-            {
-                var toggle = new Toggle($"{hero.Name}  (Lv {hero.Level} {hero.Def.HeroClass}, HP {hero.Def.MaxHp}, {hero.Def.PreferredRow} row)") { value = true };
-                toggle.RegisterValueChangedCallback(e => chosen[hero] = e.newValue);
-                heroList.Add(toggle);
-            }
-
-            var enemies = El();
-            foreach (var spec in group.Members)
-                enemies.Add(Text($"{spec.DisplayName}  (Lv {spec.Def.Level}, HP {spec.Def.MaxHp}, hits for {spec.Def.Attack} every {spec.Def.AttackInterval} rounds)", spec.IsRisenHero ? "missing" : "body-text"));
-
-            var fightButton = Btn("Fight!", () =>
-            {
-                var team = chosen.Where(kv => kv.Value).Select(kv => kv.Key).ToArray();
-                if (team.Length > 0) fight(team);
-            });
-
-            modal.Open(ModalHost.Frame($"Fight: {group.Name}", modal.Close,
-                Text("Enemies", "unit__name"), enemies,
-                Text("Send heroes", "unit__name"),
-                Text("Heroes who fall in battle are gone for good, and rise again to join the enemy.", "subtle"),
-                heroList, fightButton));
+            PartyPicker.Open(modal, session, group, fight);
         }
     }
 }

@@ -15,9 +15,44 @@ MonoBehaviour:
   id: necromancer
   displayName: The Necromancer
   Level: 5
-  MaxHp: 60
-  Attack: 8
-  AttackInterval: 2
+  MaxHp: 140
+  AttackType: 3
+  Speed: 1
+  Moves:
+  - Name: Shadow Bolt
+    Kind: 0
+    Amount: 6
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Raise Dead
+    Kind: 2
+    Amount: 0
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 11400000, guid: 148d0b111e7afe947bb238442f8ff015, type: 2}
+  - Name: Bone Shield
+    Kind: 1
+    Amount: 8
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Death Wave
+    Kind: 0
+    Amount: 4
+    Target: 2
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  DamageTaken:
+  - Type: 4
+    Multiplier: 1.5
+  DodgeChance: 0
+  Regen: 0
+  RegenStoppedBy: 
   FirstRing: 3
   IsBoss: 1
   Loot:

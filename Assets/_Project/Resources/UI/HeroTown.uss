@@ -338,69 +338,419 @@
 /* ---------- battle ---------- */
 
 .battle {
-    width: 1300px;
-    height: 820px;
+    width: 96%;
+    height: 94%;
+    max-width: none;
+    padding: 10px 16px;
+    background-color: rgb(40, 30, 24);
+}
+
+.battle__header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.battle__round {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgb(230, 215, 185);
+}
+
+.battle__order {
+    font-size: 14px;
+    color: rgb(185, 170, 145);
 }
 
 .battle__field {
     flex-direction: row;
     flex-grow: 1;
-    margin: 8px 0;
+    margin: 6px 0;
 }
 
 .battle__side {
-    width: 360px;
+    width: 38%;
+}
+
+.battle__side-title {
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: rgb(185, 170, 145);
+    margin-bottom: 4px;
 }
 
 .battle__log {
     flex-grow: 1;
-    margin: 0 16px;
-    padding: 10px;
-    background-color: rgba(0, 0, 0, 0.25);
+    margin: 0 12px;
+    padding: 8px 10px;
+    background-color: rgba(0, 0, 0, 0.28);
     border-radius: 8px;
+    justify-content: flex-end;
+    overflow: hidden;
 }
 
 .battle__log-line {
-    font-size: 16px;
+    font-size: 13px;
     white-space: normal;
-    color: rgb(225, 215, 195);
+    color: rgb(215, 205, 185);
 }
 
+.battle__log-line--round {
+    color: rgb(150, 140, 120);
+    margin-top: 4px;
+}
+
+.battle__log-line--big {
+    font-size: 17px;
+    -unity-font-style: bold;
+    color: rgb(255, 214, 120);
+}
+
+.battle__hint {
+    font-size: 15px;
+    color: rgb(255, 214, 120);
+    -unity-text-align: middle-center;
+    height: 22px;
+}
+
+.battle__bottom {
+    flex-direction: row;
+    align-items: flex-end;
+    height: 214px;
+}
+
+.battle__energy-box {
+    width: 150px;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+}
+
+.battle__pips {
+    flex-direction: row;
+    margin-bottom: 8px;
+}
+
+.pip {
+    width: 30px;
+    height: 30px;
+    margin: 0 4px;
+    border-radius: 15px;
+    border-width: 3px;
+    border-color: rgb(90, 75, 50);
+    background-color: rgb(45, 38, 30);
+}
+
+.pip--full {
+    border-color: rgb(255, 245, 190);
+    background-color: rgb(255, 200, 60);
+}
+
+.battle__piles {
+    font-size: 12px;
+    color: rgb(170, 155, 130);
+}
+
+.battle__hand {
+    flex-direction: row;
+    flex-grow: 1;
+    justify-content: center;
+    align-items: flex-end;
+    height: 100%;
+}
+
+.battle__actions {
+    width: 170px;
+    align-items: stretch;
+    justify-content: flex-end;
+    height: 100%;
+}
+
+.btn--fight {
+    font-size: 26px;
+    padding: 14px 10px;
+    margin-bottom: 8px;
+    background-color: rgb(200, 70, 50);
+    border-color: rgb(110, 30, 20);
+    color: rgb(255, 245, 230);
+}
+
+.btn--fight:hover {
+    background-color: rgb(230, 95, 70);
+}
+
+.battle__result {
+    font-size: 30px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    margin-bottom: 8px;
+}
+
+.battle__result--win { color: rgb(255, 214, 90); }
+.battle__result--loss { color: rgb(240, 120, 100); }
+
+/* unit plates */
+
 .unit {
-    padding: 10px;
+    padding: 8px 10px;
     margin-bottom: 8px;
     background-color: rgba(255, 255, 255, 0.07);
     border-radius: 8px;
     border-width: 2px;
     border-color: rgba(0, 0, 0, 0);
+    transition-property: translate, background-color, border-color;
+    transition-duration: 0.12s;
+}
+
+.unit--enemy {
+    background-color: rgba(120, 140, 160, 0.12);
 }
 
 .unit--dead {
-    opacity: 0.35;
+    opacity: 0.3;
+}
+
+.unit--hit {
+    background-color: rgba(220, 60, 40, 0.45);
+    border-color: rgb(255, 120, 90);
+}
+
+.unit--arrive {
+    background-color: rgba(160, 120, 255, 0.4);
+}
+
+.unit--lunge-right { translate: 28px 0; }
+.unit--lunge-left { translate: -28px 0; }
+
+.unit--targetable {
+    border-color: rgb(255, 214, 120);
+    background-color: rgba(255, 214, 120, 0.18);
+}
+
+.unit--targetable:hover {
+    background-color: rgba(255, 214, 120, 0.35);
+}
+
+.unit__top {
+    justify-content: space-between;
 }
 
 .unit__name {
-    font-size: 20px;
+    font-size: 19px;
     -unity-font-style: bold;
 }
 
-.unit__intent {
-    color: rgb(255, 150, 120);
-    -unity-font-style: bold;
+.unit__sub {
+    font-size: 13px;
+    color: rgb(185, 170, 145);
 }
 
-.battle__hand {
+.unit__hp {
+    flex-grow: 1;
+    height: 20px;
+    border-radius: 10px;
+    justify-content: center;
+}
+
+.unit__hp .progress__fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    height: auto;
+}
+
+.unit__hp-text {
+    -unity-text-align: middle-center;
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(255, 250, 240);
+}
+
+.unit__block {
+    margin-left: 8px;
+    min-width: 34px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background-color: rgb(70, 120, 200);
+    border-width: 2px;
+    border-color: rgb(170, 205, 255);
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+    font-size: 15px;
+    color: rgb(255, 255, 255);
+}
+
+.unit__info {
+    font-size: 12px;
+    color: rgb(185, 170, 145);
+    margin-top: 2px;
+}
+
+.unit__chips {
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+.chip {
+    font-size: 11px;
+    padding: 1px 6px;
+    margin: 2px 4px 0 0;
+    border-radius: 4px;
+    background-color: rgba(0, 0, 0, 0.35);
+    color: rgb(225, 215, 195);
+}
+
+.chip--weak { background-color: rgb(60, 120, 60); color: rgb(235, 255, 225); }
+.chip--status { background-color: rgb(120, 60, 130); color: rgb(255, 235, 255); }
+
+/* enemy intents */
+
+.intent {
+    margin: 4px 0 2px 0;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background-color: rgb(90, 80, 70);
+}
+
+.intent__text {
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: rgb(255, 245, 230);
+}
+
+.intent__target {
+    font-size: 12px;
+    color: rgb(255, 225, 210);
+}
+
+.intent--attack { background-color: rgb(150, 50, 40); }
+.intent--guard { background-color: rgb(50, 90, 150); }
+.intent--summon { background-color: rgb(100, 60, 150); }
+.intent--rest { background-color: rgb(80, 80, 80); }
+.intent--waiting { background-color: rgb(60, 55, 50); }
+
+/* floating numbers */
+
+.float {
+    position: absolute;
+    top: 6px;
+    font-size: 30px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(30, 15, 5);
+    opacity: 1;
+    transition-property: translate, opacity;
+    transition-duration: 1s;
+    transition-timing-function: ease-out;
+}
+
+.float--gone {
+    translate: 0 -55px;
+    opacity: 0;
+}
+
+.float--damage { color: rgb(255, 255, 255); }
+.float--crit { color: rgb(255, 205, 60); font-size: 40px; }
+.float--effective { color: rgb(150, 255, 120); font-size: 36px; }
+.float--blocked { color: rgb(170, 200, 240); font-size: 22px; }
+.float--heal { color: rgb(120, 240, 120); }
+.float--block { color: rgb(150, 195, 255); font-size: 22px; }
+.float--status { color: rgb(230, 170, 255); font-size: 22px; }
+.float--bleed { color: rgb(230, 70, 60); }
+
+/* battle cards */
+
+.bcard {
+    width: 124px;
+    height: 172px;
+    margin: 0 3px;
+    background-color: rgb(245, 233, 205);
+    border-color: rgb(90, 65, 40);
+    border-width: 3px;
+    border-radius: 10px;
+    color: rgb(45, 30, 15);
+    overflow: hidden;
+    transition-property: translate, border-color;
+    transition-duration: 0.1s;
+}
+
+.bcard:hover {
+    border-color: rgb(255, 214, 120);
+    translate: 0 -10px;
+}
+
+.bcard--selected {
+    border-color: rgb(255, 214, 120);
+    translate: 0 -18px;
+    background-color: rgb(255, 245, 215);
+}
+
+.bcard__head {
     flex-direction: row;
-    align-items: flex-end;
-    height: 175px;
+    align-items: center;
+    height: 40px;
+    padding: 0 6px 0 4px;
+    background-color: rgb(150, 60, 60);
 }
 
-.battle__energy {
-    font-size: 26px;
+.bcard__cost {
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background-color: rgb(255, 200, 60);
+    border-width: 2px;
+    border-color: rgb(255, 245, 190);
+    -unity-text-align: middle-center;
     -unity-font-style: bold;
-    color: rgb(255, 214, 90);
-    margin-right: 20px;
+    font-size: 15px;
+    color: rgb(60, 35, 10);
+    margin-right: 6px;
 }
+
+.bcard__name {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(255, 250, 240);
+    white-space: normal;
+    flex-shrink: 1;
+}
+
+.bcard__summary {
+    font-size: 15px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    margin: 8px 4px 2px 4px;
+    white-space: normal;
+}
+
+.bcard__text {
+    font-size: 11px;
+    color: rgb(90, 70, 45);
+    -unity-text-align: upper-center;
+    white-space: normal;
+    flex-grow: 1;
+    margin: 0 6px;
+}
+
+.bcard__owner {
+    font-size: 12px;
+    color: rgb(255, 250, 240);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    height: 22px;
+    background-color: rgba(0, 0, 0, 0.1);
+}
+
+.bcard--blunt .bcard__head { background-color: rgb(120, 95, 70); }
+.bcard--slash .bcard__head { background-color: rgb(150, 60, 60); }
+.bcard--pierce .bcard__head { background-color: rgb(70, 125, 70); }
+.bcard--magic .bcard__head { background-color: rgb(110, 70, 160); }
+.bcard--holy .bcard__head { background-color: rgb(185, 145, 40); }
+.bcard--fire .bcard__head { background-color: rgb(205, 95, 30); }
+.bcard--support .bcard__head { background-color: rgb(60, 100, 160); }
 
 /* Text inside cream cards must be dark to be readable. */
 .card .subtle {
@@ -622,4 +972,183 @@
 .check-count {
     font-size: 13px;
     color: rgb(200, 185, 160);
+}
+
+.battle__tip {
+    font-size: 15px;
+    white-space: normal;
+    color: rgb(255, 235, 180);
+    background-color: rgba(255, 200, 80, 0.15);
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin-bottom: 4px;
+}
+
+/* hand groups: one per hero */
+
+.hgroup {
+    margin: 0 6px;
+    align-items: stretch;
+}
+
+.hgroup__banner {
+    height: 22px;
+    margin: 0 3px 4px 3px;
+    border-radius: 6px;
+    font-size: 13px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: rgb(255, 250, 240);
+}
+
+.hgroup__cards {
+    flex-direction: row;
+    align-items: flex-end;
+}
+
+.hgroup__empty {
+    width: 96px;
+    height: 172px;
+    margin: 0 3px;
+    border-radius: 10px;
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.25);
+    font-size: 13px;
+    -unity-text-align: middle-center;
+    color: rgb(185, 170, 145);
+    white-space: normal;
+}
+
+/* party picker */
+
+.party {
+    width: 900px;
+    max-width: none;
+}
+
+.party__heading {
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: rgb(185, 170, 145);
+    margin: 10px 0 4px 0;
+}
+
+.party__enemies,
+.party__slots,
+.party__roster {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.party__enemy {
+    width: 205px;
+    margin: 0 8px 8px 0;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background-color: rgba(120, 140, 160, 0.18);
+}
+
+.party__enemy--risen {
+    background-color: rgba(160, 80, 80, 0.3);
+}
+
+.party__slot {
+    width: 205px;
+    height: 168px;
+    margin: 0 8px 4px 0;
+    border-radius: 10px;
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.25);
+    background-color: rgba(0, 0, 0, 0.2);
+    justify-content: center;
+    align-items: center;
+}
+
+.party__slot--filled {
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.party__slot--hover {
+    border-color: rgb(255, 214, 120);
+    background-color: rgba(255, 214, 120, 0.2);
+}
+
+.party__slot-empty {
+    color: rgb(150, 140, 120);
+    font-size: 14px;
+}
+
+.party__hero {
+    width: 205px;
+    height: 168px;
+    margin: 0 8px 8px 0;
+    padding: 6px 8px;
+    border-radius: 10px;
+    border-width: 2px;
+    border-color: rgb(90, 75, 55);
+    background-color: rgb(78, 60, 44);
+}
+
+.party__slot .party__hero {
+    margin: 0;
+}
+
+.party__hero:hover {
+    border-color: rgb(255, 214, 120);
+}
+
+.party__ghost {
+    position: absolute;
+    opacity: 0.85;
+    rotate: 3deg;
+}
+
+.party__hero-name {
+    font-size: 17px;
+    -unity-font-style: bold;
+}
+
+.party__hero-sub {
+    font-size: 12px;
+    color: rgb(255, 214, 120);
+}
+
+.party__hero-stat {
+    font-size: 12px;
+    color: rgb(215, 205, 185);
+}
+
+.party__hero-deck {
+    font-size: 11px;
+    color: rgb(185, 170, 145);
+    white-space: normal;
+    flex-grow: 1;
+    margin-top: 2px;
+}
+
+.party__patience {
+    height: 8px;
+    margin: 2px 0 0 0;
+}
+
+.party__footer {
+    justify-content: space-between;
+    margin-top: 8px;
+}
+
+.party__warning {
+    flex-shrink: 1;
+    margin-right: 12px;
+}
+
+.party__fight {
+    width: 220px;
+    margin-bottom: 0;
+}
+
+.party__hero > Label,
+.party__enemy > Label {
+    margin: 0;
+    padding: 0 0 1px 0;
 }

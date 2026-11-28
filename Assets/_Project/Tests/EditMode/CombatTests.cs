@@ -1,0 +1,337 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HeroTown.Simulation;
+using NUnit.Framework;
+
+namespace HeroTown.Tests
+{
+    /// <summary>
+    /// The battle rules (damage types, traits, statuses, intents, speed) checked with made-up cards and enemies,
+    /// plus balance checks on the real content: cards should decide fights.
+    /// </summary>
+    public class CombatTests
+    {
+        ContentDb content;
+
+        [SetUp]
+        public void SetUp()
+        {
+            content = TestContent.Load().Build();
+            content.PlayerCardIds = Array.Empty<string>(); // no Punch: keeps the hands predictable
+        }
+
+        // ---------- helpers ----------
+
+        CardDef Card(string id, int min = 0, int max = 0, DamageType type = DamageType.Slash, int cost = 1,
+            StatusType status = StatusType.None, int statusAmount = 0, int block = 0, CardTarget target = CardTarget.Enemy)
+        {
+            var card = new CardDef
+            {
+                Id = "test_" + id, Name = id, Cost = cost, Text = id, DamageMin = min, DamageMax = max, DamageType = type,
+                Status = status, StatusAmount = statusAmount, Block = block, Target = target,
+            };
+            content.Cards.Add(card);
+            return card;
+        }
+
+        EnemyDef Enemy(string id, int hp = 30, int speed = 2, params EnemyMove[] moves)
+        {
+            var def = new EnemyDef { Id = "test_" + id, Name = id, MaxHp = hp, Speed = speed, Moves = moves.Length > 0 ? moves : new[] { Rest() } };
+            content.Enemies.Add(def);
+            return def;
+        }
+
+        static EnemyMove Attack(int amount, MoveTarget target = MoveTarget.Front) => new EnemyMove { Name = "Attack", Kind = EnemyMoveKind.Attack, Amount = amount, Target = target };
+        static EnemyMove Rest() => new EnemyMove { Name = "Rest", Kind = EnemyMoveKind.Rest };
+
+        Hero MakeHero(string name = "Tester", int hp = 30, int attack = 0, int speed = 2, params string[] cards)
+        {
+            var def = new HeroDef { Id = name, Name = name, HeroClass = "Fighter", MaxHp = hp, Attack = attack, Speed = speed, CardIds = cards };
+            return new Hero(def, HexCoord.Zero);
+        }
+
+        Battle Fight(IEnumerable<Hero> heroes, params EnemyDef[] enemies)
+        {
+            var group = new EnemyGroup("Test Group", new HexMap("Test", MapKind.Area, 1), HexCoord.Zero);
+            foreach (var e in enemies) group.Members.Add(new EnemySpec(e));
+            return new Battle(group, heroes, content, new Random(1)) { CritChance = 0f };
+        }
+
+        static CardInstance InHand(Battle battle, CardDef def) => battle.Hand.First(c => c.Def == def);
+
+        // ---------- damage types and traits ----------
+
+        [Test]
+        public void Resistances_HalveDamage_AndWeaknesses_AddHalfAgain()
+        {
+            var slash = Card("slash", 4, 4, DamageType.Slash);
+            var blunt = Card("blunt", 4, 4, DamageType.Blunt);
+            var bones = Enemy("bones");
+            bones.DamageTaken[DamageType.Slash] = 0.5f;
+            bones.DamageTaken[DamageType.Blunt] = 1.5f;
+            var battle = Fight(new[] { MakeHero(cards: new[] { slash.Id, blunt.Id }) }, bones);
+            var enemy = battle.Enemies.Single();
+
+            battle.Play(InHand(battle, slash), enemy);
+            Assert.That(enemy.Hp, Is.EqualTo(30 - 2));
+            battle.Play(InHand(battle, blunt), enemy);
+            Assert.That(enemy.Hp, Is.EqualTo(30 - 2 - 6));
+            var hits = battle.Events.Where(e => e.Type == BattleEventType.Hit).ToList();
+            Assert.That(hits.Select(h => h.Effectiveness), Is.EqualTo(new[] { Effectiveness.Resisted, Effectiveness.Effective }));
+        }
+
+        [Test]
+        public void GhostlyEnemies_DodgePhysicalHits_ButNotMagic()
+        {
+            var sword = Card("sword", 5, 5, DamageType.Slash);
+            var bolt = Card("bolt", 5, 5, DamageType.Magic);
+            var ghost = Enemy("ghost");
+            ghost.DodgeChance = 1f;
+            var battle = Fight(new[] { MakeHero(cards: new[] { sword.Id, bolt.Id }) }, ghost);
+            var enemy = battle.Enemies.Single();
+
+            battle.Play(InHand(battle, sword), enemy);
+            Assert.That(enemy.Hp, Is.EqualTo(30));
+            Assert.That(battle.Events.Last().Type, Is.EqualTo(BattleEventType.Dodged));
+            battle.Play(InHand(battle, bolt), enemy);
+            Assert.That(enemy.Hp, Is.EqualTo(25));
+        }
+
+        [Test]
+        public void Regeneration_IsStoppedByHolyDamage()
+        {
+            var sword = Card("sword", 5, 5, DamageType.Slash, cost: 0);
+            var smite = Card("smite", 5, 5, DamageType.Holy, cost: 0);
+            var zombie = Enemy("zombie");
+            zombie.Regen = 3;
+            zombie.RegenStoppedBy = new[] { DamageType.Holy };
+            var battle = Fight(new[] { MakeHero(cards: new[] { sword.Id, smite.Id }) }, zombie);
+            var enemy = battle.Enemies.Single();
+
+            battle.Play(InHand(battle, sword), enemy);
+            battle.Fight();
+            Assert.That(enemy.Hp, Is.EqualTo(30 - 5 + 3), "regenerated after a sword cut");
+
+            battle.Play(InHand(battle, smite), enemy);
+            battle.Fight();
+            Assert.That(enemy.Hp, Is.EqualTo(30 - 5 + 3 - 5), "holy wounds don't close");
+        }
+
+        [Test]
+        public void Immunity_DoesNothing_ButStillCountsAsAHit()
+        {
+            var bolt = Card("bolt", 5, 5, DamageType.Magic);
+            var golem = Enemy("golem");
+            golem.DamageTaken[DamageType.Magic] = 0f;
+            var battle = Fight(new[] { MakeHero(cards: new[] { bolt.Id }) }, golem);
+            battle.Play(InHand(battle, bolt));
+            Assert.That(battle.Enemies.Single().Hp, Is.EqualTo(30));
+            Assert.That(battle.Events.Last().Effectiveness, Is.EqualTo(Effectiveness.Immune));
+        }
+
+        // ---------- statuses ----------
+
+        [Test]
+        public void Stun_SkipsTheEnemysNextTurn()
+        {
+            var bash = Card("bash", status: StatusType.Stun, statusAmount: 1);
+            var brute = Enemy("brute", moves: Attack(10));
+            var hero = MakeHero(hp: 30, cards: new[] { bash.Id });
+            var battle = Fight(new[] { hero }, brute);
+
+            battle.Play(InHand(battle, bash));
+            Assert.That(battle.IncomingDamage(battle.Heroes[0]), Is.EqualTo(0), "a stunned enemy threatens nothing");
+            battle.Fight();
+            Assert.That(battle.Heroes[0].Hp, Is.EqualTo(30));
+            Assert.That(battle.Events.Any(e => e.Type == BattleEventType.Stunned), Is.True);
+            Assert.That(battle.Enemies.Single().StatusOf(StatusType.Stun), Is.EqualTo(0));
+
+            battle.Fight();
+            Assert.That(battle.Heroes[0].Hp, Is.LessThan(30), "back to hitting next round");
+        }
+
+        [Test]
+        public void Vulnerable_TakesHalfAgain_AndWearsOff()
+        {
+            var expose = Card("expose", status: StatusType.Vulnerable, statusAmount: 1, cost: 0);
+            var hit = Card("hit", 4, 4, cost: 0);
+            var dummy = Enemy("dummy");
+            var battle = Fight(new[] { MakeHero(cards: new[] { expose.Id, hit.Id }) }, dummy);
+            var enemy = battle.Enemies.Single();
+
+            battle.Play(InHand(battle, expose));
+            battle.Play(InHand(battle, hit));
+            Assert.That(enemy.Hp, Is.EqualTo(30 - 6));
+            battle.Fight();
+            Assert.That(enemy.StatusOf(StatusType.Vulnerable), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Bleed_HurtsAtTheEndOfEachRound_OneLessEachTime()
+        {
+            var cut = Card("cut", status: StatusType.Bleed, statusAmount: 3);
+            var dummy = Enemy("dummy");
+            var battle = Fight(new[] { MakeHero(cards: new[] { cut.Id }) }, dummy);
+            var enemy = battle.Enemies.Single();
+
+            battle.Play(InHand(battle, cut));
+            battle.Fight();
+            Assert.That(enemy.Hp, Is.EqualTo(27));
+            battle.Fight();
+            Assert.That(enemy.Hp, Is.EqualTo(25));
+            battle.Fight();
+            Assert.That(enemy.Hp, Is.EqualTo(24));
+            battle.Fight();
+            Assert.That(enemy.Hp, Is.EqualTo(24), "all bled out");
+        }
+
+        // ---------- intents, block, speed ----------
+
+        [Test]
+        public void Enemies_ShowTheirNextMove_AndFollowTheirRoutine()
+        {
+            var brute = Enemy("brute", moves: new[] { Attack(5), new EnemyMove { Name = "Guard", Kind = EnemyMoveKind.Guard, Amount = 6 } });
+            var hero = MakeHero("Brannoc", cards: Array.Empty<string>());
+            var battle = Fight(new[] { hero }, brute);
+            var enemy = battle.Enemies.Single();
+
+            // It starts at a random point in its routine; line it up on the attack.
+            if (battle.IntentOf(enemy).Kind != EnemyMoveKind.Attack) battle.Fight();
+            var intent = battle.IntentOf(enemy);
+            Assert.That(intent.Kind, Is.EqualTo(EnemyMoveKind.Attack));
+            Assert.That(intent.Target, Is.SameAs(battle.Heroes[0]));
+            Assert.That(intent.Min, Is.EqualTo(4));
+            Assert.That(intent.Max, Is.EqualTo(6));
+
+            int before = battle.Heroes[0].Hp;
+            battle.Fight();
+            Assert.That(before - battle.Heroes[0].Hp, Is.InRange(4, 6), "did what it said");
+            Assert.That(battle.IntentOf(enemy).Kind, Is.EqualTo(EnemyMoveKind.Guard));
+            battle.Fight();
+            Assert.That(enemy.Block, Is.EqualTo(6), "guard holds until its next turn");
+        }
+
+        [Test]
+        public void Block_SoaksUpDamage_AndClearsAtTheEndOfTheRound()
+        {
+            var shield = Card("shield", block: 5);
+            var brute = Enemy("brute", moves: Attack(5));
+            var battle = Fight(new[] { MakeHero(hp: 30, cards: new[] { shield.Id }) }, brute);
+            int incoming = battle.IntentOf(battle.Enemies.Single()).Max;
+
+            battle.Play(InHand(battle, shield));
+            Assert.That(battle.Heroes[0].Block, Is.EqualTo(5));
+            battle.Fight();
+            Assert.That(battle.Heroes[0].Hp, Is.GreaterThanOrEqualTo(30 - Math.Max(0, incoming - 5)), "the first 5 were blocked");
+            Assert.That(battle.Heroes[0].Block, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ProtectedHeroes_AreKnockedDown_ButNeverFall()
+        {
+            var brute = Enemy("brute", moves: Attack(50));
+            var battle = Fight(new[] { MakeHero(hp: 10, cards: Array.Empty<string>()) }, brute);
+            battle.HeroesCannotFall = true;
+            for (int i = 0; i < 5; i++) battle.Fight();
+            Assert.That(battle.Heroes[0].Hp, Is.EqualTo(1));
+            Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Ongoing));
+        }
+
+        [Test]
+        public void FasterUnits_ActFirst()
+        {
+            var quick = Enemy("quick", hp: 30, speed: 5, moves: Attack(3));
+            var hero = MakeHero(attack: 2, speed: 1, cards: Array.Empty<string>());
+            var battle = Fight(new[] { hero }, quick);
+            battle.Fight();
+            var firstHit = battle.Events.First(e => e.Type == BattleEventType.Hit);
+            Assert.That(firstHit.Source.IsHero, Is.False, "the quick enemy struck first");
+        }
+
+        [Test]
+        public void Summoners_RaiseMoreUndead_WhoDontCountAsTheGroupsLoot()
+        {
+            var minion = Enemy("minion", hp: 3);
+            var caller = Enemy("caller", moves: new EnemyMove { Name = "Raise", Kind = EnemyMoveKind.Summon, SummonId = minion.Id });
+            var nuke = Card("nuke", 50, 50, DamageType.Magic, cost: 0, target: CardTarget.AllEnemies);
+            var battle = Fight(new[] { MakeHero(cards: new[] { nuke.Id }) }, caller);
+            battle.Fight();
+            Assert.That(battle.Enemies.Count, Is.EqualTo(2));
+            Assert.That(battle.Events.Any(e => e.Type == BattleEventType.Summoned), Is.True);
+
+            battle.Play(InHand(battle, nuke));
+            Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Victory));
+            Assert.That(battle.DefeatedEnemies.Count, Is.EqualTo(1), "only the group's own member");
+        }
+
+        [Test]
+        public void SameSeed_SameFight()
+        {
+            string Run()
+            {
+                var group = new EnemyGroup("Pair", new HexMap("Test", MapKind.Area, 1), HexCoord.Zero);
+                group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton)));
+                group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton)));
+                var hero = new Hero(content.Heroes.Get(Ids.Brannoc), HexCoord.Zero);
+                var battle = new Battle(group, new[] { hero }, content, new Random(7));
+                battle.FightOut();
+                return string.Join("\n", battle.Log);
+            }
+            Assert.That(Run(), Is.EqualTo(Run()));
+        }
+
+        // ---------- balance on the real content ----------
+
+        /// <summary>Win rate over many seeds for a party (made by <paramref name="party"/>) against <paramref name="enemyIds"/>.</summary>
+        float WinRate(Func<Random, Hero[]> party, string[] enemyIds, bool useCards, int fights = 60, int waveSize = 3)
+        {
+            int wins = 0;
+            for (int seed = 0; seed < fights; seed++)
+            {
+                var rng = new Random(seed);
+                var group = new EnemyGroup("Test", new HexMap("Test", MapKind.Area, 1), HexCoord.Zero);
+                foreach (var id in enemyIds) group.Members.Add(new EnemySpec(content.Enemies.Get(id)));
+                var battle = new Battle(group, party(rng), content, rng, waveSize);
+                if (battle.FightOut(useCards) == BattleOutcome.Victory) wins++;
+            }
+            return (float)wins / fights;
+        }
+
+        Hero[] Brannoc(Random _) => new[] { new Hero(content.Heroes.Get(Ids.Brannoc), HexCoord.Zero) };
+
+        Func<Random, Hero[]> RandomHeroes(int count) => rng =>
+            Enumerable.Range(0, count).Select(i => new Hero(HeroGenerator.Generate(content, rng, 3f, 0, $"h{i}"), HexCoord.Zero)).ToArray();
+
+        [Test]
+        public void Balance_TheFirstSkeleton_IsBeatenWithCards_ButNotWithout()
+        {
+            float withCards = WinRate(Brannoc, new[] { Ids.Skeleton }, useCards: true);
+            float without = WinRate(Brannoc, new[] { Ids.Skeleton }, useCards: false);
+            TestContext.WriteLine($"Brannoc vs a skeleton: {withCards:P0} with cards, {without:P0} without");
+            Assert.That(withCards, Is.GreaterThanOrEqualTo(0.9f));
+            Assert.That(without, Is.LessThanOrEqualTo(0.25f));
+        }
+
+        [Test]
+        public void Balance_TheSkeletonPair_NeedsTwoHeroesPlayingWell()
+        {
+            float withCards = WinRate(RandomHeroes(2), new[] { Ids.Skeleton, Ids.Skeleton }, useCards: true);
+            float without = WinRate(RandomHeroes(2), new[] { Ids.Skeleton, Ids.Skeleton }, useCards: false);
+            TestContext.WriteLine($"Two heroes vs two skeletons: {withCards:P0} with cards, {without:P0} without");
+            Assert.That(withCards, Is.GreaterThanOrEqualTo(0.75f));
+            Assert.That(without, Is.LessThanOrEqualTo(0.3f));
+        }
+
+        [Test]
+        public void Balance_TheSkeletonPatrol_IsAChallengeForThree()
+        {
+            var four = Enumerable.Repeat(Ids.Skeleton, 4).ToArray();
+            float withCards = WinRate(RandomHeroes(3), four, useCards: true);
+            float without = WinRate(RandomHeroes(3), four, useCards: false);
+            TestContext.WriteLine($"Three heroes vs four skeletons in waves: {withCards:P0} with cards, {without:P0} without");
+            Assert.That(withCards, Is.GreaterThanOrEqualTo(0.6f));
+            Assert.That(without, Is.LessThanOrEqualTo(0.2f));
+        }
+    }
+}

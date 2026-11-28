@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38b558ea1998cda42b786cac2e24f60a, type: 3}
+  m_Name: Mark Target
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.CardAsset
+  id: mark_target
+  displayName: Mark Target
+  Cost: 0
+  Text: 'Free! Point out the weak spot: it takes 50% more damage for 2 rounds.'
+  DamageMin: 0
+  DamageMax: 0
+  DamageType: 1
+  Target: 0
+  Block: 0
+  Heal: 0
+  WholeParty: 0
+  Status: 1
+  StatusAmount: 2

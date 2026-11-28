@@ -12,9 +12,11 @@ namespace HeroTown.Content
     {
         [BoxGroup("Combat"), MinValue(1)] public int MaxHp = 10;
         [BoxGroup("Combat"), MinValue(0), Tooltip("Extra HP for each level after the first.")] public int HpPerLevel = 2;
-        [BoxGroup("Combat"), MinValue(0)] public int Attack = 2;
+        [BoxGroup("Combat"), MinValue(0)] public int Attack = 1;
         [BoxGroup("Combat"), MinValue(0), Tooltip("Extra attack per level after the first (rounded down).")] public float AttackPerLevel = 0.5f;
         [BoxGroup("Combat"), MinValue(1), SuffixLabel("rounds")] public int AttackInterval = 1;
+        [BoxGroup("Combat"), Tooltip("The kind of damage their own attack does.")] public DamageType AttackType = DamageType.Slash;
+        [BoxGroup("Combat"), Range(0, 5), Tooltip("Faster units act earlier in the round.")] public int Speed = 2;
         [BoxGroup("Combat")] public bool Ranged;
         [BoxGroup("Combat")] public CombatRow PreferredRow;
         [BoxGroup("Combat"), Tooltip("Cards this class adds to the battle deck. Duplicates allowed.")]
@@ -36,6 +38,8 @@ namespace HeroTown.Content
             Attack = Attack,
             AttackPerLevel = AttackPerLevel,
             AttackInterval = AttackInterval,
+            AttackType = AttackType,
+            Speed = Speed,
             Ranged = Ranged,
             PreferredRow = PreferredRow,
             CardIds = Cards.Where(c => c != null).Select(c => c.Id).ToArray(),

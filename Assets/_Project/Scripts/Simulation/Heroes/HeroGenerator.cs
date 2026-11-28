@@ -67,6 +67,8 @@ namespace HeroTown.Simulation
                 MaxHp = heroClass.MaxHp + heroClass.HpPerLevel * (level - 1),
                 Attack = heroClass.Attack + (int)Math.Floor(heroClass.AttackPerLevel * (level - 1)),
                 AttackInterval = heroClass.AttackInterval,
+                AttackType = heroClass.AttackType,
+                Speed = heroClass.Speed,
                 Ranged = heroClass.Ranged,
                 PreferredRow = heroClass.PreferredRow,
                 CardIds = heroClass.CardIds,

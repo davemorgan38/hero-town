@@ -103,7 +103,7 @@ namespace HeroTown.Tests
         }
 
         [Test]
-        public void Battle_TutorialSkeleton_IsWinnableWithoutCards_AndClearsArea()
+        public void Battle_TutorialSkeleton_IsWonWithCards_AndClearsArea()
         {
             var hero = MakeBrannocReady();
             var skeleton = HomeGroup();
@@ -111,7 +111,7 @@ namespace HeroTown.Tests
             Assert.That(battle, Is.Not.Null);
             Assert.That(hero.State, Is.EqualTo(HeroState.InBattle));
 
-            for (int i = 0; i < 20 && battle.Outcome == BattleOutcome.Ongoing; i++) battle.EndRound();
+            battle.FightOut();
             Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Victory));
 
             session.FinishBattle();
@@ -127,20 +127,19 @@ namespace HeroTown.Tests
         }
 
         [Test]
-        public void Cards_SpendEnergyAndBoostOwner()
+        public void Cards_SpendEnergy_AndActStraightAway()
         {
             var hero = MakeBrannocReady();
             var battle = session.StartBattle(HomeGroup(), new[] { hero });
-            Assert.That(battle.Hand.Count, Is.EqualTo(Battle.HandSize));
+            Assert.That(battle.Hand.Count, Is.EqualTo(battle.HandSize));
 
-            var strike = battle.Hand.FirstOrDefault(c => c.Def.Effect == CardEffect.BonusDamage);
-            Assume.That(strike, Is.Not.Null, "seed 42 should deal a Power Strike");
-            Assert.That(battle.Play(strike), Is.True);
-            Assert.That(battle.Energy, Is.EqualTo(Battle.StartingEnergy - 1));
-
+            var strike = battle.Hand.FirstOrDefault(c => c.Def.DealsDamage && c.Def.Cost > 0);
+            Assume.That(strike, Is.Not.Null, "Brannoc's deck is mostly attacks");
             var skeleton = battle.Enemies.Single();
-            battle.EndRound();
-            Assert.That(skeleton.Hp, Is.EqualTo(skeleton.MaxHp - (2 + 3)));
+            Assert.That(battle.Play(strike, skeleton), Is.True);
+            Assert.That(battle.Energy, Is.EqualTo(battle.MaxEnergy - strike.Def.Cost));
+            Assert.That(skeleton.Hp, Is.LessThan(skeleton.MaxHp), "cards act straight away");
+            Assert.That(battle.Hand, Has.No.Member(strike));
         }
 
         [Test]
@@ -153,7 +152,7 @@ namespace HeroTown.Tests
             group.Members.Add(new EnemySpec(session.Content.Enemies.Get(Ids.Skeleton)));
 
             var battle = session.StartBattle(group, new[] { hero });
-            for (int i = 0; i < 50 && battle.Outcome == BattleOutcome.Ongoing; i++) battle.EndRound();
+            battle.FightOut(useCards: false);
             Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Defeat));
 
             session.FinishBattle();

@@ -14,46 +14,85 @@ namespace HeroTown.Simulation
         public EnemySpec Enemy { get; }
         public int MaxHp { get; }
         public int Hp { get; internal set; }
+        /// <summary>A hero's own small attack.</summary>
         public int Attack { get; }
         public int AttackInterval { get; }
-        /// <summary>Rounds until this unit next attacks (1 = attacks at the end of this round).</summary>
+        public DamageType AttackType { get; }
+        public int Speed { get; }
+        /// <summary>Rounds until this hero next attacks on their own (1 = this round).</summary>
         public int Timer { get; internal set; }
         public CombatRow Row { get; internal set; }
         public bool Ranged { get; }
         public int Block { get; internal set; }
-        public int BonusDamage { get; internal set; }
+        /// <summary>Added to the damage, block and healing of this hero's cards (grows with level).</summary>
+        public int CardPower { get; }
+
+        readonly Dictionary<StatusType, int> statuses = new Dictionary<StatusType, int>();
+        public IReadOnlyDictionary<StatusType, int> Statuses => statuses;
+        public int StatusOf(StatusType type) => statuses.TryGetValue(type, out var n) ? n : 0;
+
+        // Enemy routine
+        internal int MoveIndex;
+        internal CombatUnit IntentTarget;
+        internal bool RegenStopped;
+        /// <summary>Rounds left shrugging off stuns: nobody can be stunned two turns running.</summary>
+        internal int StunImmune;
+        public bool ShrugsOffStun => StunImmune > 0;
 
         public bool Alive => Hp > 0;
         public bool CanReach => Ranged || Row == CombatRow.Front;
+        public EnemyMove NextMove =>
+            Enemy == null ? null : Enemy.Def.Moves.Length == 0 ? DefaultMove : Enemy.Def.Moves[MoveIndex % Enemy.Def.Moves.Length];
+
+        static readonly EnemyMove DefaultMove = new EnemyMove { Name = "Attack", Kind = EnemyMoveKind.Attack, Amount = 2 };
 
         internal CombatUnit(Hero hero)
         {
             Hero = hero;
             Name = hero.Name;
-            MaxHp = Hp = hero.Def.MaxHp;
+            MaxHp = hero.Def.MaxHp;
+            Hp = MaxHp;
             Attack = hero.Def.Attack;
             AttackInterval = Math.Max(1, hero.Def.AttackInterval);
-            Timer = AttackInterval;
+            AttackType = hero.Def.AttackType;
+            Speed = hero.Def.Speed;
+            Timer = 1;
             Row = hero.Def.PreferredRow;
             Ranged = hero.Def.Ranged;
+            CardPower = Math.Max(0, (hero.Def.Level - 1) / 2);
         }
 
-        internal CombatUnit(EnemySpec enemy)
+        internal CombatUnit(EnemySpec enemy, int startMove)
         {
             Enemy = enemy;
             Name = enemy.DisplayName;
             MaxHp = Hp = enemy.MaxHp;
-            Attack = enemy.Attack;
-            AttackInterval = Math.Max(1, enemy.Def.AttackInterval);
-            Timer = AttackInterval;
+            AttackType = enemy.Def.AttackType;
+            Speed = enemy.Def.Speed;
             Row = CombatRow.Front;
+            MoveIndex = startMove;
+        }
+
+        internal void AddStatus(StatusType type, int amount)
+        {
+            if (type == StatusType.None || amount <= 0) return;
+            statuses[type] = StatusOf(type) + amount;
+        }
+
+        internal void ReduceStatus(StatusType type, int by = 1)
+        {
+            int left = StatusOf(type) - by;
+            if (left > 0) statuses[type] = left;
+            else statuses.Remove(type);
         }
     }
 
     public sealed class CardInstance
     {
         public CardDef Def { get; }
+        /// <summary>The hero who plays it, or null for your own cards (the level 0 hero).</summary>
         public CombatUnit Owner { get; }
+        public string OwnerName => Owner?.Name ?? "You";
 
         internal CardInstance(CardDef def, CombatUnit owner)
         {
@@ -62,16 +101,80 @@ namespace HeroTown.Simulation
         }
     }
 
+    /// <summary>What an enemy is about to do, shown before you commit.</summary>
+    public readonly struct EnemyIntent
+    {
+        public readonly EnemyMove Move;
+        public readonly int Min;
+        public readonly int Max;
+        /// <summary>The hero it's going for (null when it hits everyone, or isn't attacking).</summary>
+        public readonly CombatUnit Target;
+
+        public EnemyIntent(EnemyMove move, int min, int max, CombatUnit target)
+        {
+            Move = move;
+            Min = min;
+            Max = max;
+            Target = target;
+        }
+
+        public EnemyMoveKind Kind => Move.Kind;
+        public string Range => Min == Max ? Min.ToString() : $"{Min}-{Max}";
+    }
+
+    public enum BattleEventType
+    {
+        RoundStarted, CardPlayed, Hit, Dodged, Healed, BlockGained, StatusApplied, StatusDamage,
+        Regenerated, Stunned, Rested, Died, Summoned, WaveStarted, Victory, Defeat, Retreated,
+    }
+
+    /// <summary>How well a hit landed against the target's resistances.</summary>
+    public enum Effectiveness { Normal, Effective, Resisted, Immune }
+
     /// <summary>
-    /// Round-based fight. Each round the player gets energy and a hand of cards; every card belongs to a hero
-    /// and enhances that hero. Ending the round makes every unit whose timer runs out attack.
+    /// One thing that happened in the fight. The battle screen plays these back one by one; the snapshot fields
+    /// (HP and block afterwards) let it show each step without peeking at the final state.
+    /// </summary>
+    public sealed class BattleEvent
+    {
+        public BattleEventType Type;
+        public CombatUnit Source;
+        public CombatUnit Target;
+        public CardDef Card;
+        public int Amount;
+        public int Blocked;
+        public bool Crit;
+        public DamageType DamageType;
+        public StatusType Status;
+        public Effectiveness Effectiveness;
+        public int HpAfter;
+        public int BlockAfter;
+        public string Text;
+    }
+
+    /// <summary>
+    /// Round-based fight. Each round you get energy and a hand of cards; cards act straight away through the hero
+    /// who owns them. Enemies show what they'll do next. Fight! then plays out the round: everyone acts in speed
+    /// order (heroes with their small attack, enemies with their next move), then bleeding, regeneration and
+    /// status timers tick.
     /// </summary>
     public sealed class Battle
     {
-        public const int StartingEnergy = 3;
-        public const int HandSize = 4;
+        /// <summary>Energy each round: 3 for a lone hero, one more for each extra hero (up to 5).</summary>
+        public int MaxEnergy { get; }
+        /// <summary>Cards drawn each round: 5 for a lone hero, one more for each extra hero (up to 7).</summary>
+        public int HandSize { get; }
+        /// <summary>Chance of a double-damage critical hit. Tests turn it off to check exact numbers.</summary>
+        public float CritChance { get; set; } = 0.1f;
+
+        /// <summary>Heroes can't drop below 1 HP (the tutorial's first fight can't be lost).</summary>
+        public bool HeroesCannotFall { get; set; }
+
+        int Floor(CombatUnit unit) => unit.IsHero && HeroesCannotFall ? 1 : 0;
+        public const int MaxEnemiesOnField = 5;
 
         readonly Random rng;
+        readonly ContentDb content;
         readonly List<CardInstance> drawPile = new List<CardInstance>();
         readonly List<CardInstance> discard = new List<CardInstance>();
 
@@ -79,6 +182,7 @@ namespace HeroTown.Simulation
         public List<CombatUnit> Heroes { get; } = new List<CombatUnit>();
         public List<CombatUnit> Enemies { get; } = new List<CombatUnit>();
         public List<CardInstance> Hand { get; } = new List<CardInstance>();
+        public List<BattleEvent> Events { get; } = new List<BattleEvent>();
         public List<string> Log { get; } = new List<string>();
         public int Energy { get; private set; }
         public int Round { get; private set; }
@@ -91,80 +195,211 @@ namespace HeroTown.Simulation
         /// <summary>Which wave is fighting now (1-based), out of <see cref="WaveCount"/>.</summary>
         public int Wave { get; private set; }
         public int WaveCount { get; }
-        /// <summary>Every enemy destroyed so far, across all waves (for loot, and partial progress).</summary>
+        /// <summary>Every enemy from the group destroyed so far, across all waves (for loot, and partial progress).</summary>
         public List<EnemySpec> DefeatedEnemies { get; } = new List<EnemySpec>();
 
         public Battle(EnemyGroup group, IEnumerable<Hero> heroes, ContentDb content, Random rng, int waveSize = 0)
         {
             this.rng = rng;
+            this.content = content;
             Group = group;
             foreach (var hero in heroes)
             {
                 var unit = new CombatUnit(hero);
                 Heroes.Add(unit);
                 foreach (var cardId in hero.Def.CardIds)
-                    drawPile.Add(new CardInstance(content.Cards.Get(cardId), unit));
+                    if (content.Cards.TryGet(cardId, out var card)) drawPile.Add(new CardInstance(card, unit));
             }
+            foreach (var cardId in content.PlayerCardIds)
+                if (content.Cards.TryGet(cardId, out var card)) drawPile.Add(new CardInstance(card, null));
+
             // Big groups come in waves; heroes keep their HP between waves.
             var members = group.Members.ToList();
             int size = waveSize > 0 ? waveSize : Math.Max(1, members.Count);
             for (int i = 0; i < members.Count; i += size) waves.Enqueue(members.Skip(i).Take(size).ToList());
             WaveCount = waves.Count;
             if (Heroes.Count == 0) throw new ArgumentException("A battle needs at least one hero");
+            MaxEnergy = Math.Min(5, 2 + Heroes.Count);
+            HandSize = Math.Min(7, 4 + Heroes.Count);
             if (WaveCount == 0) throw new ArgumentException("A battle needs at least one enemy");
-            NextWave();
 
             Shuffle(drawPile);
-            Log.Add($"The battle against {group.Name} begins!");
+            Add(new BattleEvent { Type = BattleEventType.RoundStarted, Text = $"The battle against {group.Name} begins!" });
+            NextWave();
             StartRound();
         }
 
-        public bool CanPlay(CardInstance card) =>
-            Outcome == BattleOutcome.Ongoing && Hand.Contains(card) && Energy >= card.Def.Cost && card.Owner.Alive;
+        // ---------- cards ----------
 
-        public bool Play(CardInstance card)
+        public bool CanPlay(CardInstance card) =>
+            Outcome == BattleOutcome.Ongoing && Hand.Contains(card) && Energy >= card.Def.Cost && (card.Owner == null || card.Owner.Alive);
+
+        /// <summary>Plays a card. Enemy-targeting cards hit <paramref name="target"/>, or the first enemy standing.</summary>
+        public bool Play(CardInstance card, CombatUnit target = null)
         {
             if (!CanPlay(card)) return false;
-            Energy -= card.Def.Cost;
+            var def = card.Def;
+            var owner = card.Owner;
+            Energy -= def.Cost;
             Hand.Remove(card);
             discard.Add(card);
+            Add(new BattleEvent { Type = BattleEventType.CardPlayed, Source = owner, Card = def, Text = $"{card.OwnerName}: {def.Name}." });
 
-            var owner = card.Owner;
-            switch (card.Def.Effect)
+            int power = owner?.CardPower ?? 0;
+            if (def.AffectsEnemies)
             {
-                case CardEffect.BonusDamage:
-                    owner.BonusDamage += card.Def.Amount;
-                    Log.Add($"{owner.Name} readies {card.Def.Name}: +{card.Def.Amount} damage on next attack.");
-                    break;
-                case CardEffect.Block:
-                    owner.Block += card.Def.Amount;
-                    Log.Add($"{owner.Name} uses {card.Def.Name}: blocks {card.Def.Amount}.");
-                    break;
-                case CardEffect.Heal:
-                    int healed = Math.Min(card.Def.Amount, owner.MaxHp - owner.Hp);
-                    owner.Hp += healed;
-                    Log.Add($"{owner.Name} uses {card.Def.Name}: heals {healed}.");
-                    break;
+                var targets = def.Target == CardTarget.AllEnemies
+                    ? Enemies.Where(e => e.Alive).ToList()
+                    : new List<CombatUnit> { target != null && target.Alive && Enemies.Contains(target) ? target : Enemies.FirstOrDefault(e => e.Alive) };
+                foreach (var t in targets.Where(t => t != null))
+                {
+                    if (def.DealsDamage) DealDamage(owner, t, def.DamageMin + power, def.DamageMax + power, def.DamageType);
+                    if (def.Status != StatusType.None && t.Alive) ApplyStatus(owner, t, def.Status, def.StatusAmount);
+                }
             }
+
+            var party = def.WholeParty || owner == null ? Heroes.Where(h => h.Alive).ToList() : new List<CombatUnit> { owner };
+            if (def.Block > 0)
+                foreach (var hero in party) GainBlock(hero, def.Block + power);
+            if (def.Heal > 0)
+                foreach (var hero in party) Heal(hero, def.Heal + power);
+
+            CheckOutcome();
             return true;
         }
 
-        /// <summary>What the enemy will do, shown to the player before they commit.</summary>
-        public string IntentOf(CombatUnit enemy)
+        /// <summary>
+        /// Plays the hand the way a sensible player might: block what's coming, then hit where it hurts most.
+        /// Used by tests and balance checks (and an Auto button, later).
+        /// </summary>
+        public void AutoPlay()
         {
-            if (!enemy.Alive) return "Defeated";
-            if (enemy.Timer > 1) return $"Attacks in {enemy.Timer} rounds";
-            var target = ChooseTarget(Heroes);
-            return target == null ? "Idle" : $"Attacks {target.Name} for {enemy.Attack}";
+            while (Outcome == BattleOutcome.Ongoing)
+            {
+                CardInstance best = null;
+                CombatUnit bestTarget = null;
+                float bestScore = 0f;
+                foreach (var card in Hand.Where(CanPlay))
+                {
+                    var (score, target) = Score(card);
+                    score /= Math.Max(0.5f, card.Def.Cost);
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        best = card;
+                        bestTarget = target;
+                    }
+                }
+                if (best == null) return;
+                Play(best, bestTarget);
+            }
         }
 
-        public void EndRound()
+        (float score, CombatUnit target) Score(CardInstance card)
+        {
+            var def = card.Def;
+            int power = card.Owner?.CardPower ?? 0;
+            float score = 0f;
+            CombatUnit target = null;
+            if (def.AffectsEnemies)
+            {
+                var alive = Enemies.Where(e => e.Alive).ToList();
+                float Value(CombatUnit e)
+                {
+                    float dmg = def.DealsDamage ? (def.DamageMin + def.DamageMax) / 2f + power : 0f;
+                    dmg *= e.Enemy.Def.DamageMultiplier(def.DamageType);
+                    if (def.DamageType.IsPhysical()) dmg *= 1f - e.Enemy.Def.DodgeChance;
+                    float value = Math.Min(dmg, e.Hp + e.Block);
+                    if (dmg >= e.Hp + e.Block) value += 4f; // finishing one off stops its attack
+                    if (def.Status == StatusType.Stun && !e.ShrugsOffStun && IntentOf(e).Kind == EnemyMoveKind.Attack) value += IntentOf(e).Max;
+                    if (def.Status == StatusType.Vulnerable || def.Status == StatusType.Bleed) value += def.StatusAmount;
+                    if (def.DamageType == DamageType.Holy || def.DamageType == DamageType.Fire)
+                        if (e.Enemy.Def.RegenStoppedBy.Contains(def.DamageType)) value += e.Enemy.Def.Regen;
+                    return value;
+                }
+                if (def.Target == CardTarget.AllEnemies) score += alive.Sum(Value);
+                else if (alive.Count > 0)
+                {
+                    target = alive.OrderByDescending(Value).First();
+                    score += Value(target);
+                }
+            }
+
+            var party = def.WholeParty || card.Owner == null ? Heroes.Where(h => h.Alive).ToList() : new List<CombatUnit> { card.Owner };
+            if (def.Block > 0)
+                foreach (var hero in party) score += Math.Min(def.Block + power, Math.Max(0, IncomingDamage(hero) - hero.Block)) * 1.1f;
+            if (def.Heal > 0)
+                foreach (var hero in party) score += Math.Min(def.Heal + power, hero.MaxHp - hero.Hp) * 0.8f;
+            return (score, target);
+        }
+
+        /// <summary>Most damage the enemies say they'll deal to this hero this round.</summary>
+        public int IncomingDamage(CombatUnit hero) =>
+            Enemies.Where(e => e.Alive && e.StatusOf(StatusType.Stun) == 0).Select(IntentOf)
+                .Where(i => i.Kind == EnemyMoveKind.Attack && (i.Target == hero || i.Target == null))
+                .Sum(i => i.Max);
+
+        // ---------- intents ----------
+
+        public EnemyIntent IntentOf(CombatUnit enemy)
+        {
+            var move = enemy.NextMove;
+            if (move == null) return default;
+            int min = 0, max = 0;
+            if (move.Kind == EnemyMoveKind.Attack) (min, max) = EnemyDamageRange(enemy, move);
+            else if (move.Kind == EnemyMoveKind.Guard) min = max = enemy.Enemy.Scale(move.Amount);
+            var target = move.Kind == EnemyMoveKind.Attack && move.Target != MoveTarget.AllHeroes ? enemy.IntentTarget : null;
+            return new EnemyIntent(move, min, max, target);
+        }
+
+        (int min, int max) EnemyDamageRange(CombatUnit enemy, EnemyMove move)
+        {
+            int baseDamage = enemy.Enemy.Scale(move.Amount);
+            float weak = enemy.StatusOf(StatusType.Weak) > 0 ? 0.75f : 1f;
+            int min = Math.Max(1, (int)Math.Round(baseDamage * 0.8f * weak));
+            int max = Math.Max(min, (int)Math.Round(baseDamage * 1.2f * weak));
+            return (min, max);
+        }
+
+        void PickIntentTarget(CombatUnit enemy)
+        {
+            var move = enemy.NextMove;
+            enemy.IntentTarget = move.Kind != EnemyMoveKind.Attack || move.Target == MoveTarget.AllHeroes ? null
+                : move.Target == MoveTarget.Back ? Heroes.FirstOrDefault(h => h.Alive && h.Row == CombatRow.Back) ?? FrontTarget(Heroes)
+                : FrontTarget(Heroes);
+        }
+
+        // ---------- the round ----------
+
+        /// <summary>Plays out the round: everyone acts in speed order, then end-of-round effects, then a new hand.</summary>
+        public void Fight()
         {
             if (Outcome != BattleOutcome.Ongoing) return;
 
-            foreach (var hero in Heroes.Where(h => h.Alive)) Act(hero, Enemies);
-            if (CheckOutcome()) return;
-            foreach (var enemy in Enemies.Where(e => e.Alive)) Act(enemy, Heroes);
+            var order = Heroes.Concat(Enemies).Where(u => u.Alive)
+                .Select((u, i) => (u, i))
+                .OrderByDescending(x => x.u.Speed).ThenBy(x => x.u.IsHero ? 0 : 1).ThenBy(x => x.i)
+                .Select(x => x.u).ToList();
+
+            foreach (var unit in order)
+            {
+                if (Outcome != BattleOutcome.Ongoing) return;
+                if (!unit.Alive || (!unit.IsHero && !Enemies.Contains(unit))) continue;
+                if (unit.StatusOf(StatusType.Stun) > 0)
+                {
+                    unit.ReduceStatus(StatusType.Stun);
+                    unit.StunImmune = 2;
+                    if (!unit.IsHero) unit.MoveIndex++;
+                    Add(new BattleEvent { Type = BattleEventType.Stunned, Target = unit, Text = $"{unit.Name} is stunned and does nothing." });
+                    continue;
+                }
+                if (unit.IsHero) HeroAct(unit);
+                else EnemyAct(unit);
+                CheckOutcome();
+            }
+            if (Outcome != BattleOutcome.Ongoing) return;
+
+            EndOfRound();
             if (CheckOutcome()) return;
 
             foreach (var hero in Heroes) hero.Block = 0;
@@ -177,13 +412,13 @@ namespace HeroTown.Simulation
         {
             if (Outcome != BattleOutcome.Ongoing) return;
             Outcome = BattleOutcome.Retreated;
-            Log.Add("Your heroes retreat!");
+            Add(new BattleEvent { Type = BattleEventType.Retreated, Text = "Your heroes retreat!" });
         }
 
         void StartRound()
         {
             Round++;
-            Energy = StartingEnergy;
+            Energy = MaxEnergy;
             for (int i = 0; i < HandSize; i++)
             {
                 if (drawPile.Count == 0)
@@ -197,53 +432,198 @@ namespace HeroTown.Simulation
                 Hand.Add(drawPile[drawPile.Count - 1]);
                 drawPile.RemoveAt(drawPile.Count - 1);
             }
+            foreach (var enemy in Enemies.Where(e => e.Alive)) PickIntentTarget(enemy);
+            if (Round > 1) Add(new BattleEvent { Type = BattleEventType.RoundStarted, Text = $"Round {Round}." });
         }
 
-        void Act(CombatUnit unit, List<CombatUnit> opponents)
+        void HeroAct(CombatUnit hero)
         {
-            unit.Timer--;
-            if (unit.Timer > 0) return;
-            unit.Timer = unit.AttackInterval;
+            hero.Timer--;
+            if (hero.Timer > 0) return;
+            hero.Timer = hero.AttackInterval;
+            if (!hero.CanReach || hero.Attack <= 0) return;
+            var target = FrontTarget(Enemies);
+            if (target != null) DealDamage(hero, target, hero.Attack, hero.Attack + 1, hero.AttackType);
+        }
 
-            if (!unit.CanReach)
+        void EnemyAct(CombatUnit enemy)
+        {
+            var move = enemy.NextMove;
+            enemy.MoveIndex++;
+            enemy.Block = 0; // guard lasts until its next turn
+            switch (move.Kind)
             {
-                Log.Add($"{unit.Name} can't reach anyone from the back row.");
+                case EnemyMoveKind.Attack:
+                {
+                    var (min, max) = EnemyDamageRange(enemy, move);
+                    var targets = move.Target == MoveTarget.AllHeroes
+                        ? Heroes.Where(h => h.Alive).ToList()
+                        : new List<CombatUnit> { enemy.IntentTarget != null && enemy.IntentTarget.Alive ? enemy.IntentTarget : FrontTarget(Heroes) };
+                    foreach (var target in targets.Where(t => t != null))
+                    {
+                        DealDamage(enemy, target, min, max, enemy.AttackType, applyWeak: false);
+                        if (move.Status != StatusType.None && target.Alive) ApplyStatus(enemy, target, move.Status, move.StatusAmount);
+                    }
+                    break;
+                }
+                case EnemyMoveKind.Guard:
+                    GainBlock(enemy, enemy.Enemy.Scale(move.Amount));
+                    break;
+                case EnemyMoveKind.Summon:
+                    Summon(enemy, move);
+                    break;
+                default:
+                    Add(new BattleEvent { Type = BattleEventType.Rested, Source = enemy, Target = enemy, Text = $"{enemy.Name}: {move.Name ?? "rests"}." });
+                    break;
+            }
+        }
+
+        void Summon(CombatUnit summoner, EnemyMove move)
+        {
+            if (!content.Enemies.TryGet(move.SummonId ?? string.Empty, out var def) || Enemies.Count(e => e.Alive) >= MaxEnemiesOnField)
+            {
+                Add(new BattleEvent { Type = BattleEventType.Rested, Source = summoner, Target = summoner, Text = $"{summoner.Name}'s spell fizzles." });
+                return;
+            }
+            var spec = new EnemySpec(def, level: Math.Max(def.Level, summoner.Enemy.Level - 2));
+            var unit = new CombatUnit(spec, rng.Next(Math.Max(1, def.Moves.Length)));
+            Enemies.Add(unit);
+            PickIntentTarget(unit);
+            Add(new BattleEvent { Type = BattleEventType.Summoned, Source = summoner, Target = unit, HpAfter = unit.Hp, Text = $"{summoner.Name} raises a {unit.Name}!" });
+        }
+
+        void EndOfRound()
+        {
+            foreach (var unit in Heroes.Concat(Enemies).Where(u => u.Alive).ToList())
+            {
+                int bleed = unit.StatusOf(StatusType.Bleed);
+                if (bleed > 0)
+                {
+                    unit.Hp = Math.Max(Floor(unit), unit.Hp - bleed);
+                    unit.ReduceStatus(StatusType.Bleed);
+                    Add(new BattleEvent
+                    {
+                        Type = BattleEventType.StatusDamage, Target = unit, Status = StatusType.Bleed, Amount = bleed, HpAfter = unit.Hp, BlockAfter = unit.Block,
+                        Text = $"{unit.Name} bleeds for {bleed}.",
+                    });
+                    if (!unit.Alive) Died(unit);
+                }
+                if (!unit.Alive) continue;
+
+                if (!unit.IsHero && unit.Enemy.Def.Regen > 0 && unit.Hp < unit.MaxHp)
+                {
+                    if (unit.RegenStopped)
+                        Log.Add($"{unit.Name}'s wounds are seared shut: no regeneration.");
+                    else
+                    {
+                        int healed = Math.Min(unit.Enemy.Scale(unit.Enemy.Def.Regen), unit.MaxHp - unit.Hp);
+                        unit.Hp += healed;
+                        Add(new BattleEvent { Type = BattleEventType.Regenerated, Target = unit, Amount = healed, HpAfter = unit.Hp, BlockAfter = unit.Block, Text = $"{unit.Name} regenerates {healed}." });
+                    }
+                }
+                unit.RegenStopped = false;
+                unit.ReduceStatus(StatusType.Vulnerable);
+                unit.ReduceStatus(StatusType.Weak);
+                if (unit.StunImmune > 0) unit.StunImmune--;
+            }
+        }
+
+        // ---------- effects ----------
+
+        void DealDamage(CombatUnit source, CombatUnit target, int min, int max, DamageType type, bool applyWeak = true)
+        {
+            if (target == null || !target.Alive) return;
+            var enemyDef = target.Enemy?.Def;
+            string from = source?.Name ?? "You";
+
+            if (enemyDef != null && type.IsPhysical() && enemyDef.DodgeChance > 0f && rng.NextDouble() < enemyDef.DodgeChance)
+            {
+                Add(new BattleEvent { Type = BattleEventType.Dodged, Source = source, Target = target, DamageType = type, HpAfter = target.Hp, BlockAfter = target.Block, Text = $"{target.Name} drifts through {(source == null ? "your" : from + "'s")} blow!" });
                 return;
             }
 
-            var target = ChooseTarget(opponents);
-            if (target == null) return;
+            float amount = rng.Next(Math.Min(min, max), Math.Max(min, max) + 1);
+            bool crit = rng.NextDouble() < CritChance;
+            if (crit) amount *= 2f;
+            if (applyWeak && source != null && source.StatusOf(StatusType.Weak) > 0) amount *= 0.75f;
 
-            int damage = unit.Attack + unit.BonusDamage;
-            unit.BonusDamage = 0;
+            float multiplier = enemyDef?.DamageMultiplier(type) ?? 1f;
+            var effectiveness = multiplier <= 0f ? Effectiveness.Immune : multiplier < 1f ? Effectiveness.Resisted : multiplier > 1f ? Effectiveness.Effective : Effectiveness.Normal;
+            amount *= multiplier;
+            if (target.StatusOf(StatusType.Vulnerable) > 0) amount *= 1.5f;
+            int damage = multiplier <= 0f ? 0 : Math.Max(1, (int)Math.Round(amount, MidpointRounding.AwayFromZero));
+
             int blocked = Math.Min(target.Block, damage);
             target.Block -= blocked;
             int dealt = damage - blocked;
-            target.Hp = Math.Max(0, target.Hp - dealt);
+            target.Hp = Math.Max(Floor(target), target.Hp - dealt);
+            if (enemyDef != null && enemyDef.RegenStoppedBy.Contains(type) && dealt > 0) target.RegenStopped = true;
 
-            string blockText = blocked > 0 ? $" ({blocked} blocked)" : string.Empty;
-            Log.Add($"{unit.Name} hits {target.Name} for {dealt}{blockText}.");
-            if (!target.Alive)
+            string note = crit ? " Critical hit!" : string.Empty;
+            if (effectiveness == Effectiveness.Effective) note += " It's very effective!";
+            if (effectiveness == Effectiveness.Resisted) note += " It shrugs some of it off.";
+            if (effectiveness == Effectiveness.Immune) note += " It has no effect!";
+            if (blocked > 0) note += $" ({blocked} blocked)";
+            Add(new BattleEvent
             {
-                Log.Add($"{target.Name} falls!");
-                if (target.Enemy != null) DefeatedEnemies.Add(target.Enemy);
+                Type = BattleEventType.Hit, Source = source, Target = target, Amount = dealt, Blocked = blocked, Crit = crit,
+                DamageType = type, Effectiveness = effectiveness, HpAfter = target.Hp, BlockAfter = target.Block,
+                Text = $"{from} {(source == null ? "hit" : "hits")} {target.Name} for {dealt} {type}.{note}",
+            });
+            if (!target.Alive) Died(target);
+        }
+
+        void Died(CombatUnit unit)
+        {
+            Add(new BattleEvent { Type = BattleEventType.Died, Target = unit, Text = $"{unit.Name} falls!" });
+            if (unit.Enemy != null && Group.Members.Contains(unit.Enemy)) DefeatedEnemies.Add(unit.Enemy);
+        }
+
+        void ApplyStatus(CombatUnit source, CombatUnit target, StatusType status, int amount)
+        {
+            if (status == StatusType.None || amount <= 0 || !target.Alive) return;
+            if (status == StatusType.Stun && target.ShrugsOffStun)
+            {
+                Add(new BattleEvent { Type = BattleEventType.StatusApplied, Source = source, Target = target, HpAfter = target.Hp, BlockAfter = target.Block, Text = $"{target.Name} shrugs off the stun." });
+                return;
             }
+            target.AddStatus(status, amount);
+            string what = status == StatusType.Bleed ? $"bleeding ({amount})" : status == StatusType.Stun ? "stunned" : $"{status.ToString().ToLowerInvariant()} for {amount} round(s)";
+            Add(new BattleEvent { Type = BattleEventType.StatusApplied, Source = source, Target = target, Status = status, Amount = amount, HpAfter = target.Hp, BlockAfter = target.Block, Text = $"{target.Name} is {what}." });
+        }
+
+        void GainBlock(CombatUnit unit, int amount)
+        {
+            if (amount <= 0 || !unit.Alive) return;
+            unit.Block += amount;
+            Add(new BattleEvent { Type = BattleEventType.BlockGained, Source = unit, Target = unit, Amount = amount, HpAfter = unit.Hp, BlockAfter = unit.Block, Text = $"{unit.Name} gains {amount} block." });
+        }
+
+        void Heal(CombatUnit unit, int amount)
+        {
+            int healed = Math.Min(amount, unit.MaxHp - unit.Hp);
+            if (healed <= 0 || !unit.Alive) return;
+            unit.Hp += healed;
+            Add(new BattleEvent { Type = BattleEventType.Healed, Target = unit, Amount = healed, HpAfter = unit.Hp, BlockAfter = unit.Block, Text = $"{unit.Name} heals {healed}." });
         }
 
         /// <summary>Front row first; the back row is only exposed once the front row is down.</summary>
-        static CombatUnit ChooseTarget(List<CombatUnit> candidates) =>
+        static CombatUnit FrontTarget(List<CombatUnit> candidates) =>
             candidates.FirstOrDefault(u => u.Alive && u.Row == CombatRow.Front) ?? candidates.FirstOrDefault(u => u.Alive);
 
         void NextWave()
         {
             Enemies.Clear();
-            foreach (var spec in waves.Dequeue()) Enemies.Add(new CombatUnit(spec));
+            foreach (var spec in waves.Dequeue())
+                Enemies.Add(new CombatUnit(spec, rng.Next(Math.Max(1, spec.Def.Moves.Length))));
             Wave++;
-            if (Wave > 1) Log.Add($"Wave {Wave} of {WaveCount}: more undead shamble in!");
+            foreach (var enemy in Enemies) PickIntentTarget(enemy);
+            if (Wave > 1) Add(new BattleEvent { Type = BattleEventType.WaveStarted, Text = $"Wave {Wave} of {WaveCount}: more undead shamble in!" });
         }
 
         bool CheckOutcome()
         {
+            if (Outcome != BattleOutcome.Ongoing) return true;
             if (Enemies.All(e => !e.Alive) && waves.Count > 0)
             {
                 NextWave();
@@ -252,16 +632,22 @@ namespace HeroTown.Simulation
             if (Enemies.All(e => !e.Alive))
             {
                 Outcome = BattleOutcome.Victory;
-                Log.Add("Victory!");
+                Add(new BattleEvent { Type = BattleEventType.Victory, Text = "Victory!" });
                 return true;
             }
             if (Heroes.All(h => !h.Alive))
             {
                 Outcome = BattleOutcome.Defeat;
-                Log.Add("Defeat...");
+                Add(new BattleEvent { Type = BattleEventType.Defeat, Text = "Defeat..." });
                 return true;
             }
             return false;
+        }
+
+        void Add(BattleEvent e)
+        {
+            Events.Add(e);
+            if (!string.IsNullOrEmpty(e.Text)) Log.Add(e.Text);
         }
 
         void Shuffle<T>(List<T> list)

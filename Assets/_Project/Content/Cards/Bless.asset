@@ -15,6 +15,13 @@ MonoBehaviour:
   id: bless
   displayName: Bless
   Cost: 1
-  Effect: 2
-  Amount: 4
-  Text: Heal this hero for 4.
+  Text: Heals every hero a little.
+  DamageMin: 0
+  DamageMax: 0
+  DamageType: 1
+  Target: 0
+  Block: 0
+  Heal: 3
+  WholeParty: 1
+  Status: 0
+  StatusAmount: 1

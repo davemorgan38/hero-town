@@ -15,6 +15,13 @@ MonoBehaviour:
   id: fireball
   displayName: Fireball
   Cost: 2
-  Effect: 0
-  Amount: 5
-  Text: +5 damage on this hero's next attack. Smells of toast.
+  Text: Hits every enemy. Smells of toast.
+  DamageMin: 4
+  DamageMax: 6
+  DamageType: 5
+  Target: 1
+  Block: 0
+  Heal: 0
+  WholeParty: 0
+  Status: 0
+  StatusAmount: 1

@@ -16,16 +16,18 @@ MonoBehaviour:
   displayName: Ranger
   MaxHp: 9
   HpPerLevel: 2
-  Attack: 3
-  AttackPerLevel: 1
+  Attack: 1
+  AttackPerLevel: 0.5
   AttackInterval: 1
+  AttackType: 2
+  Speed: 3
   Ranged: 1
   PreferredRow: 1
   Cards:
   - {fileID: 11400000, guid: e39c0475773be3a4d9db2d6f8fc549bf, type: 2}
-  - {fileID: 11400000, guid: e39c0475773be3a4d9db2d6f8fc549bf, type: 2}
-  - {fileID: 11400000, guid: e39c0475773be3a4d9db2d6f8fc549bf, type: 2}
-  - {fileID: 11400000, guid: 8799e97161772c54e8acdff9f6d75e21, type: 2}
+  - {fileID: 11400000, guid: cbcad258afa44ad42a2bee6a93c0a668, type: 2}
+  - {fileID: 11400000, guid: 893a4787b9dd06e4cb9d4ed22ac9abbb, type: 2}
+  - {fileID: 11400000, guid: 089e3a63dd031c24c8806abafcae3c68, type: 2}
   PatienceDrainPerHour: 0.4
   LootChance: 0.3
   Colour: {r: 0.3, g: 0.58, b: 0.3, a: 1}
