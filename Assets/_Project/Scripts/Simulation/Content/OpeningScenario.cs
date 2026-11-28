@@ -87,9 +87,7 @@ namespace HeroTown.Simulation
             if (session.Content.Nodes.TryGet(Ids.SugarCanePatch, out _))
                 session.AddNode(Ids.SugarCanePatch, session.AreaMap, new HexCoord(-2, 2));
 
-            // Hidden in the mist: rewards for clearing the area.
-            session.AddNode(Ids.StoneOutcrop, session.AreaMap, new HexCoord(-3, 3));
-            session.AddNode(Ids.StoneOutcrop, session.AreaMap, new HexCoord(-4, 2));
+            // Hidden in the mist: rewards for clearing the area. (No stone here: that comes from the quarry in The Shanty Fields.)
             session.AddNode(Ids.BerryBush, session.AreaMap, new HexCoord(1, 3));
             session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, -3));
 

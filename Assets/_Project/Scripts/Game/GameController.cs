@@ -165,6 +165,9 @@ namespace HeroTown.Game
             Hud.HeroCardClicked += hero => Panels.OpenHero(Modal, Session, hero);
             Hud.BuildingCardDragged += (def, screen) => ShowPlacementPreview(def, screen);
             Hud.BuildingCardDropped += DropBuildingCard;
+            Hud.BlueprintTurned += TurnPlacement;
+            Hud.BlueprintDone += ConfirmBlueprint;
+            Hud.BlueprintCancelled += CancelBlueprint;
 
             Modal = new ModalHost(uiRoot);
             Dialogue = new DialogueView(uiRoot);
@@ -181,6 +184,7 @@ namespace HeroTown.Game
             tutorial?.Update();
             HandleKeyboard();
             UpdatePlacementRotation();
+            UpdateGateArrow();
             UpdateAreaActions();
             HandleWorldPointer();
             UpdatePointer();
@@ -191,7 +195,8 @@ namespace HeroTown.Game
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
             if (keyboard.spaceKey.wasPressedThisFrame && Dialogue.IsOpen) Dialogue.Advance();
-            if (keyboard.escapeKey.wasPressedThisFrame && Modal.IsOpen && Session.ActiveBattle == null) Modal.Close();
+            if (keyboard.escapeKey.wasPressedThisFrame && blueprint != null && !Modal.IsOpen) CancelBlueprint();
+            else if (keyboard.escapeKey.wasPressedThisFrame && Modal.IsOpen && Session.ActiveBattle == null) Modal.Close();
             else if (keyboard.escapeKey.wasPressedThisFrame && pathTool) SetPathTool(false);
             if (keyboard.rKey.wasPressedThisFrame && !Modal.IsOpen) SetPathTool(!pathTool);
             if (keyboard.pKey.wasPressedThisFrame) TogglePause();
@@ -335,7 +340,7 @@ namespace HeroTown.Game
         void HandleWorldPointer()
         {
             var mouse = Mouse.current;
-            if (mouse == null || Hud.IsDragging) return;
+            if (mouse == null || IsPlacing) return; // clicks move the blueprint while placing
             if (pathTool)
             {
                 HandlePathTool(mouse);
@@ -451,83 +456,186 @@ namespace HeroTown.Game
 
         // ------------------------------------------------------------------ building placement
 
-        // Placing a building: a ghost of it follows the cursor; right-click or Q / E turns it a hex side at a time.
+        // Placing a building: while you drag its card a see-through ghost follows the cursor. Dropping it leaves a
+        // blueprint on the tile: turn it (Q / E, right-click or the buttons), click another tile to move it, then
+        // press Done to build it there (or Cancel to keep the card).
         int placeRotation;
         GameObject placementGhost;
         BuildingDef ghostDef;
         Vector2 lastPlacementScreen;
 
+        sealed class Blueprint
+        {
+            public BuildingDef Def;
+            public HexMap Map;
+            public HexCoord Coord;
+        }
+
+        Blueprint blueprint;
+
+        /// <summary>True while a building is being dragged or sits as a blueprint waiting for Done.</summary>
+        public bool IsPlacing => Hud.IsDragging || blueprint != null;
+
+        void EnsureGhost(BuildingDef def)
+        {
+            if (placementGhost != null && ghostDef == def) return;
+            if (placementGhost != null) Destroy(placementGhost);
+            var prefab = content.PrefabFor(def.Id);
+            placementGhost = prefab != null ? Instantiate(prefab, transform) : Placeholders.Building(def.Id, transform);
+            foreach (var c in placementGhost.GetComponentsInChildren<Collider>()) Destroy(c);
+            ghostDef = def;
+        }
+
+        void PositionGhost(BuildingDef def, HexMap map, HexCoord coord)
+        {
+            bool ok = Session.CanPlace(def, map, coord);
+            var at = HexLayout.ToWorld(coord, MapOrigin(map));
+            hoverMarker.SetActive(true);
+            hoverMarker.transform.position = at + Vector3.up * 1.9f;
+            hoverMarker.GetComponentInChildren<Renderer>().sharedMaterial = Placeholders.Mat(ok ? Color.green : Color.red);
+            EnsureGhost(def);
+            Placeholders.MakeBlueprint(placementGhost, ok);
+            placementGhost.SetActive(true);
+            placementGhost.transform.position = at;
+            placementGhost.transform.rotation = Quaternion.Euler(0f, MapView.BuildingYaw(placeRotation), 0f);
+        }
+
+        void HideGhost()
+        {
+            hoverMarker.SetActive(false);
+            if (placementGhost != null) Destroy(placementGhost);
+            placementGhost = null;
+            ghostDef = null;
+        }
+
+        TileRef TileUnder(Vector2 screen) =>
+            !IsOverUi(screen) && Raycast(screen, out var hit) ? hit.collider.GetComponent<TileRef>() : null;
+
         void ShowPlacementPreview(BuildingDef def, Vector2 screen)
         {
+            if (blueprint != null) CancelBlueprint(); // picking up another card replaces the blueprint
             lastPlacementScreen = screen;
-            TileRef tile = null;
-            if (!IsOverUi(screen) && Raycast(screen, out var hit)) tile = hit.collider.GetComponent<TileRef>();
+            var tile = TileUnder(screen);
             if (tile == null)
             {
                 hoverMarker.SetActive(false);
                 if (placementGhost != null) placementGhost.SetActive(false);
                 return;
             }
-
-            bool ok = Session.CanPlace(def, tile.Map, tile.Coord);
-            var at = HexLayout.ToWorld(tile.Coord, MapOrigin(tile.Map));
-            hoverMarker.SetActive(true);
-            hoverMarker.transform.position = at + Vector3.up * 1.9f;
-            hoverMarker.GetComponentInChildren<Renderer>().sharedMaterial = Placeholders.Mat(ok ? Color.green : Color.red);
-
-            if (placementGhost == null || ghostDef != def)
-            {
-                if (placementGhost != null) Destroy(placementGhost);
-                var prefab = content.PrefabFor(def.Id);
-                placementGhost = prefab != null ? Instantiate(prefab, transform) : Placeholders.Building(def.Id, transform);
-                foreach (var c in placementGhost.GetComponentsInChildren<Collider>()) Destroy(c);
-                ghostDef = def;
-            }
-            placementGhost.SetActive(true);
-            placementGhost.transform.position = at;
-            placementGhost.transform.rotation = Quaternion.Euler(0f, MapView.BuildingYaw(placeRotation), 0f);
+            PositionGhost(def, tile.Map, tile.Coord);
         }
 
-        /// <summary>Called every frame: turns the building being placed, and keeps the camera from turning meanwhile.</summary>
+        /// <summary>Called every frame: turns (and moves) the building being placed; the camera can't turn meanwhile.</summary>
         void UpdatePlacementRotation()
         {
-            cameraRig.RotationLocked = Hud.IsDragging;
-            cameraRig.RightDragEnabled = !pathTool;
-            if (!Hud.IsDragging) return;
+            cameraRig.RotationLocked = IsPlacing;
+            cameraRig.RightDragEnabled = !pathTool && !IsPlacing;
+            if (!IsPlacing) return;
             int turn = 0;
             var mouse = Mouse.current;
             var keyboard = Keyboard.current;
-            if (mouse != null && mouse.rightButton.wasPressedThisFrame) turn++;
+            bool overUi = mouse != null && IsOverUi(mouse.position.ReadValue());
+            if (mouse != null && mouse.rightButton.wasPressedThisFrame && !overUi) turn++;
             if (keyboard != null && keyboard.eKey.wasPressedThisFrame) turn++;
             if (keyboard != null && keyboard.qKey.wasPressedThisFrame) turn--;
-            if (turn == 0 || ghostDef == null) return;
+            if (turn != 0) TurnPlacement(turn);
+
+            if (blueprint == null) return;
+            if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)) ConfirmBlueprint();
+            else if (mouse != null && mouse.leftButton.wasPressedThisFrame && !overUi && !Modal.IsOpen && !Dialogue.IsOpen)
+            {
+                var tile = TileUnder(mouse.position.ReadValue());
+                if (tile != null && tile.Map == blueprint.Map)
+                {
+                    blueprint.Coord = tile.Coord;
+                    RefreshBlueprint();
+                }
+            }
+        }
+
+        void TurnPlacement(int turn)
+        {
             placeRotation = ((placeRotation + turn) % 6 + 6) % 6;
-            ShowPlacementPreview(ghostDef, lastPlacementScreen);
+            if (blueprint != null) RefreshBlueprint();
+            else if (ghostDef != null) ShowPlacementPreview(ghostDef, lastPlacementScreen);
         }
 
         void DropBuildingCard(BuildingDef def, Vector2 screen)
         {
-            hoverMarker.SetActive(false);
-            if (placementGhost != null) Destroy(placementGhost);
-            placementGhost = null;
-            ghostDef = null;
-            if (IsOverUi(screen) || !Raycast(screen, out var hit)) return;
-            var tile = hit.collider.GetComponent<TileRef>();
+            var tile = TileUnder(screen);
             if (tile == null)
             {
-                Hud.Toast("That tile is already taken.", warning: true);
+                HideGhost();
+                if (!IsOverUi(screen) && Raycast(screen, out _)) Hud.Toast("That tile is already taken.", warning: true);
                 return;
             }
-            var problem = Session.PlacementProblem(def, tile.Map, tile.Coord);
+            blueprint = new Blueprint { Def = def, Map = tile.Map, Coord = tile.Coord };
+            RefreshBlueprint();
+        }
+
+        void RefreshBlueprint()
+        {
+            if (blueprint == null) return;
+            PositionGhost(blueprint.Def, blueprint.Map, blueprint.Coord);
+            Hud.ShowBlueprint(blueprint.Def.Name, Session.PlacementProblem(blueprint.Def, blueprint.Map, blueprint.Coord));
+        }
+
+        void ConfirmBlueprint()
+        {
+            if (blueprint == null) return;
+            var bp = blueprint;
+            var problem = Session.PlacementProblem(bp.Def, bp.Map, bp.Coord);
             if (problem != null)
             {
                 Hud.Toast(problem, warning: true);
                 return;
             }
-            var placed = Session.PlaceBuildingCard(def, tile.Map, tile.Coord, placeRotation);
+            var placed = Session.PlaceBuildingCard(bp.Def, bp.Map, bp.Coord, placeRotation);
+            EndBlueprint();
             // Placed right next to what it needs (or already joined by paths): celebrate the link straight away.
             if (placed != null)
-                foreach (var link in PathLinks(tile.Map, placed, includeNeighbours: true).Values) CelebrateLink(tile.Map, link);
+                foreach (var link in PathLinks(bp.Map, placed, includeNeighbours: true).Values) CelebrateLink(bp.Map, link);
+        }
+
+        void CancelBlueprint() => EndBlueprint();
+
+        // ------------------------------------------------------------------ the way out
+
+        GameObject gateArrow;
+
+        /// <summary>In town, with the mouse near the gate: a bouncy arrow points out through it (click to leave town).</summary>
+        void UpdateGateArrow()
+        {
+            bool show = false;
+            var mouse = Mouse.current;
+            var gate = CurrentView == GameView.Town && !Modal.IsOpen && !Dialogue.IsOpen && !IsPlacing && !pathTool && mouse != null
+                ? Session.Buildings.FirstOrDefault(b => b.Def.Id == Ids.TownGate) : null;
+            if (gate != null)
+            {
+                var screen = mouse.position.ReadValue();
+                var gatePos = HexLayout.ToWorld(gate.Coord, TownOrigin);
+                var ray = cameraRig.Camera.ScreenPointToRay(screen);
+                if (!IsOverUi(screen) && new Plane(Vector3.up, gatePos).Raycast(ray, out float distance))
+                    show = Vector3.Distance(ray.GetPoint(distance), gatePos) < 1.6f;
+                if (show)
+                {
+                    if (gateArrow == null) gateArrow = Placeholders.ExitArrow(transform, new Color(1f, 0.82f, 0.25f));
+                    var outward = gatePos - HexLayout.ToWorld(HexCoord.Zero, TownOrigin);
+                    outward.y = 0f;
+                    outward.Normalize();
+                    gateArrow.transform.position = gatePos - outward * 0.5f + Vector3.up * 0.8f;
+                    gateArrow.transform.localScale = Vector3.one * 1.4f;
+                    gateArrow.transform.rotation = Quaternion.LookRotation(outward);
+                }
+            }
+            if (gateArrow != null && gateArrow.activeSelf != show) gateArrow.SetActive(show);
+        }
+
+        void EndBlueprint()
+        {
+            blueprint = null;
+            HideGhost();
+            Hud.ShowBlueprint(null, null);
         }
 
         Vector3 MapOrigin(HexMap map)
@@ -745,7 +853,7 @@ namespace HeroTown.Game
             switch (e.Type)
             {
                 case GameEventType.BuildingCardCreated: Hud.ShowTab(HudView.TrayTab.Buildings); break;
-                case GameEventType.HeroReady: Hud.ShowTab(HudView.TrayTab.Heroes); break;
+                case GameEventType.HeroReady: Hud.Roster.Flash(e.Subject as Hero); break;
                 case GameEventType.Harvested: Hud.ShowTab(HudView.TrayTab.Resources); break;
             }
         }

@@ -38,6 +38,8 @@ namespace HeroTown.Game.UI
             return square;
         }
 
+        public static string ShortNeed(NeedType type) => Short(type);
+
         static string Short(NeedType type)
         {
             switch (type)

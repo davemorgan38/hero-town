@@ -130,3 +130,17 @@ Next steps to consider:
 - See COMBAT.md. Cards act straight away; Fight! plays out the round in speed order. Enemies show their next move. Damage types, resistances, weaknesses, statuses (Vulnerable, Weak, Stun, Bleed), crits and damage ranges. Heroes' own attacks are small, so cards decide fights.
 - Energy and hand size grow with the party (3/5 for one hero, up to 5/7).
 - Punch (your own card) is held back for the final battle. The party picker has four slots (click or drag).
+
+## Hero roster (current)
+- Heroes are no longer cards in the tray. A roster down the right of the screen lists every hero in town or away: their state (Arriving, Waiting, Off to a building, Ready to fight, Scouting, In battle, Leaving), their visit as small chips (needs, the fight, after-fight needs), and a patience bar coloured green to red.
+- A need nobody in town is meeting, while the hero stands waiting, shows as a red "!" chip with a red outline; the header counts heroes ready and heroes stuck waiting.
+- Scouts show the area and the time until they're back, with a progress bar.
+- Click a hero for the full panel. When a hero becomes ready their row flashes. The roster can be hidden with its Hide button.
+- The VIEW controls are now a slim strip above the tray (tooltips give the keys); toasts sit to the left of the roster.
+- Later: a flag for permanent Town Heroes.
+
+## Placement, gate and quarry (current)
+- Placing a building: dragging its card shows a see-through blueprint (blue where it can go, red where it can't). Dropping it leaves the blueprint on the tile with a bar: turn it (buttons, Q / E or right-click), click another tile to move it, then Done (or Enter) builds it; Cancel (or Esc) puts the card back.
+- In town, moving the mouse near the gate shows a bouncy yellow arrow pointing out through it (clicking the gate leaves town).
+- Heroes standing on the same tile spread out in a small circle instead of sharing one spot.
+- No stone around the starting town any more. The Shanty Fields are an old quarry (rocky ground and three outcrops), so stone, and with it Worker Homes, the Apothecary and the Trading Post, come once that area is won back. Stone has to be carried by hand for now: carting between areas isn't built yet.

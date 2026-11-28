@@ -101,6 +101,13 @@ namespace HeroTown.Tests
         }
 
         [Test]
+        public void Stone_ComesFromTheShantyFieldsQuarry_NotTheStartingArea()
+        {
+            Assert.That(session.Nodes.Any(n => n.Def.Id == Ids.StoneOutcrop && n.Map == session.AreaMap), Is.False);
+            Assert.That(session.Nodes.Count(n => n.Def.Id == Ids.StoneOutcrop && n.Map == session.World.StoryArea.Map), Is.GreaterThanOrEqualTo(2));
+        }
+
+        [Test]
         public void TheCamp_CanOnlyBeVisitedOnceItsAreaIsClear_AndUnlocksWorkers()
         {
             session.WorkersUnlocked = false;
