@@ -15,9 +15,41 @@ MonoBehaviour:
   id: skeleton
   displayName: Skeleton
   Level: 1
-  MaxHp: 10
-  Attack: 4
-  AttackInterval: 2
+  MaxHp: 26
+  AttackType: 1
+  Speed: 2
+  Moves:
+  - Name: Rusty Blade
+    Kind: 0
+    Amount: 5
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Rusty Blade
+    Kind: 0
+    Amount: 5
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Raise Shield
+    Kind: 1
+    Amount: 5
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  DamageTaken:
+  - Type: 0
+    Multiplier: 1.5
+  - Type: 1
+    Multiplier: 0.5
+  - Type: 2
+    Multiplier: 0.5
+  DodgeChance: 0
+  Regen: 0
+  RegenStoppedBy: 
   FirstRing: 1
   IsBoss: 0
   Loot:

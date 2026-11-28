@@ -15,6 +15,13 @@ MonoBehaviour:
   id: backstab
   displayName: Backstab
   Cost: 1
-  Effect: 0
-  Amount: 4
-  Text: +4 damage on this hero's next attack.
+  Text: Straight between the ribs. If it has ribs.
+  DamageMin: 5
+  DamageMax: 7
+  DamageType: 2
+  Target: 0
+  Block: 0
+  Heal: 0
+  WholeParty: 0
+  Status: 0
+  StatusAmount: 1

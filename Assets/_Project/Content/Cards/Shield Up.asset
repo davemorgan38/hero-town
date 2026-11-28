@@ -15,6 +15,13 @@ MonoBehaviour:
   id: shield_up
   displayName: Shield Up
   Cost: 1
-  Effect: 1
-  Amount: 4
-  Text: Block the next 4 damage this round.
+  Text: Brace for the next blow.
+  DamageMin: 0
+  DamageMax: 0
+  DamageType: 1
+  Target: 0
+  Block: 5
+  Heal: 0
+  WholeParty: 0
+  Status: 0
+  StatusAmount: 1

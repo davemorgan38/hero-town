@@ -15,6 +15,13 @@ MonoBehaviour:
   id: aimed_shot
   displayName: Aimed Shot
   Cost: 1
-  Effect: 0
-  Amount: 3
-  Text: +3 damage on this hero's next attack.
+  Text: Take a breath, then loose.
+  DamageMin: 4
+  DamageMax: 6
+  DamageType: 2
+  Target: 0
+  Block: 0
+  Heal: 0
+  WholeParty: 0
+  Status: 0
+  StatusAmount: 1

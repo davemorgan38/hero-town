@@ -15,9 +15,37 @@ MonoBehaviour:
   id: zombie
   displayName: Zombie
   Level: 1
-  MaxHp: 14
-  Attack: 3
-  AttackInterval: 2
+  MaxHp: 38
+  AttackType: 0
+  Speed: 0
+  Moves:
+  - Name: Slam
+    Kind: 0
+    Amount: 6
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Lurch
+    Kind: 3
+    Amount: 0
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Bite
+    Kind: 0
+    Amount: 4
+    Target: 0
+    Status: 4
+    StatusAmount: 2
+    Summon: {fileID: 0}
+  DamageTaken:
+  - Type: 5
+    Multiplier: 1.5
+  DodgeChance: 0
+  Regen: 2
+  RegenStoppedBy: 0400000005000000i
   FirstRing: 2
   IsBoss: 0
   Loot:

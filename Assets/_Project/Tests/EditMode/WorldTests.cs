@@ -128,8 +128,15 @@ namespace HeroTown.Tests
             var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
             group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton)));
             var battle = session.StartBattle(group, new[] { ReadyHero(hp: 100) });
-            for (int i = 0; i < 50 && !battle.DefeatedEnemies.Any(); i++) battle.EndRound();
-            Assume.That(battle.Outcome, Is.EqualTo(BattleOutcome.Ongoing));
+            for (int i = 0; i < 50 && !battle.DefeatedEnemies.Any() && battle.Outcome == BattleOutcome.Ongoing; i++)
+            {
+                // Hit only the first skeleton, so one falls well before the other.
+                foreach (var card in battle.Hand.Where(c => c.Def.DealsDamage && c.Def.Target == CardTarget.Enemy).ToList())
+                    battle.Play(card, battle.Enemies.FirstOrDefault(e => e.Alive));
+                if (!battle.DefeatedEnemies.Any()) battle.Fight();
+            }
+            Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Ongoing));
+            Assert.That(battle.DefeatedEnemies.Count, Is.EqualTo(1));
             battle.Retreat();
             session.FinishBattle();
             Assert.That(group.Members.Count, Is.EqualTo(1), "one of the two skeletons is gone for good");
@@ -155,7 +162,7 @@ namespace HeroTown.Tests
                 group.Members.Clear();
                 group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton)));
                 var battle = session.StartBattle(group, new[] { ReadyHero(hp: 100) });
-                for (int i = 0; i < 30 && battle.Outcome == BattleOutcome.Ongoing; i++) battle.EndRound();
+                battle.FightOut();
                 session.FinishBattle();
             }
             Assert.That(area.Claimed, Is.True);
@@ -167,12 +174,21 @@ namespace HeroTown.Tests
         {
             var apothecary = PlaceTownBuilding(Ids.Apothecary, new HexCoord(-2, 1));
             apothecary.Output.Add(Ids.HealingPotion, 1);
-            var hero = ReadyHero(hp: 12);
+            var hero = ReadyHero(hp: 20);
+            // A one-hit wonder: it strikes first for 10-14, then falls to the hero's own attack.
+            var brute = content.Enemies.Add(new EnemyDef
+            {
+                Id = "test_brute", Name = "Brute", MaxHp = 1, Speed = 5,
+                Moves = new[] { new EnemyMove { Name = "Smash", Kind = EnemyMoveKind.Attack, Amount = 12 } },
+            });
             var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            group.Members.Clear();
+            group.Members.Add(new EnemySpec(brute));
             var battle = session.StartBattle(group, new[] { hero });
-            for (int i = 0; i < 30 && battle.Outcome == BattleOutcome.Ongoing; i++) battle.EndRound();
-            Assume.That(battle.Outcome, Is.EqualTo(BattleOutcome.Victory));
-            Assume.That(battle.Heroes[0].Hp, Is.LessThan(12 * 0.6f), "the skeleton hits for 4 every other round");
+            battle.CritChance = 0f;
+            battle.Fight();
+            Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Victory));
+            Assert.That(battle.Heroes[0].Hp, Is.InRange(6, 10), "hurt, well below 60%");
             session.FinishBattle();
 
             Assert.That(hero.Phase, Is.EqualTo(VisitPhase.AfterFight));
@@ -193,7 +209,7 @@ namespace HeroTown.Tests
             var hero = ReadyHero("Rogue", lootChance: 1f, hp: 100);
             var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
             var battle = session.StartBattle(group, new[] { hero });
-            for (int i = 0; i < 30 && battle.Outcome == BattleOutcome.Ongoing; i++) battle.EndRound();
+            battle.FightOut();
             session.FinishBattle();
 
             Assert.That(hero.Loot.Count(Ids.ScrapIron), Is.EqualTo(1));
@@ -211,7 +227,7 @@ namespace HeroTown.Tests
             var hero = ReadyHero(lootChance: 1f, hp: 12);
             var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
             var battle = session.StartBattle(group, new[] { hero });
-            for (int i = 0; i < 30 && battle.Outcome == BattleOutcome.Ongoing; i++) battle.EndRound();
+            battle.FightOut();
             session.FinishBattle();
             Assert.That(hero.State, Is.EqualTo(HeroState.Leaving), "no apothecary or trading post: off home");
             Assert.That(session.Reviews.Single().Stars, Is.GreaterThanOrEqualTo(4));
@@ -223,7 +239,7 @@ namespace HeroTown.Tests
             var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
             for (int i = 0; i < 5; i++) group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton), level: 5));
             var battle = session.StartBattle(group, new[] { ReadyHero(hp: 5) });
-            for (int i = 0; i < 30 && battle.Outcome == BattleOutcome.Ongoing; i++) battle.EndRound();
+            battle.FightOut();
             session.FinishBattle();
             Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Defeat));
             Assert.That(session.Reviews, Is.Empty);

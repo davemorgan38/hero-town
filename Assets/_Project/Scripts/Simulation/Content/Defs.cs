@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace HeroTown.Simulation
 {
@@ -152,16 +153,75 @@ namespace HeroTown.Simulation
         public float InjuredBelow { get; set; } = 0.6f;
     }
 
-    public enum CardEffect { BonusDamage, Block, Heal }
+    /// <summary>What kind of hurt something does. Enemies resist or fear some kinds.</summary>
+    public enum DamageType { Blunt, Slash, Pierce, Magic, Holy, Fire }
 
+    public static class DamageTypes
+    {
+        /// <summary>Weapons and fists: the kinds a ghostly enemy can slip past.</summary>
+        public static bool IsPhysical(this DamageType type) => type == DamageType.Blunt || type == DamageType.Slash || type == DamageType.Pierce;
+    }
+
+    /// <summary>Lasting effects on a combatant. The number is rounds left (or bleed damage for Bleed).</summary>
+    public enum StatusType
+    {
+        None,
+        /// <summary>Takes 50% more damage.</summary>
+        Vulnerable,
+        /// <summary>Deals 25% less damage.</summary>
+        Weak,
+        /// <summary>Skips its next action.</summary>
+        Stun,
+        /// <summary>Loses that much HP at the end of each round, one less each time.</summary>
+        Bleed,
+    }
+
+    public enum CardTarget { Enemy, AllEnemies }
+
+    /// <summary>
+    /// A battle card. Each card belongs to a hero (or to you) and is made of simple parts: damage of a type,
+    /// block, healing and a status. Any part left at zero is skipped.
+    /// </summary>
     public sealed class CardDef : IDef
     {
         public string Id { get; set; }
         public string Name { get; set; }
         public int Cost { get; set; } = 1;
-        public CardEffect Effect { get; set; }
-        public int Amount { get; set; }
         public string Text { get; set; }
+
+        public int DamageMin { get; set; }
+        public int DamageMax { get; set; }
+        public DamageType DamageType { get; set; }
+        public CardTarget Target { get; set; }
+        public int Block { get; set; }
+        public int Heal { get; set; }
+        /// <summary>Block and healing go to every hero instead of just the card's owner.</summary>
+        public bool WholeParty { get; set; }
+        /// <summary>Applied to the enemies the card targets.</summary>
+        public StatusType Status { get; set; }
+        public int StatusAmount { get; set; }
+
+        public bool DealsDamage => DamageMax > 0;
+        public bool AffectsEnemies => DealsDamage || Status != StatusType.None;
+        /// <summary>The player picks which enemy (when there's more than one).</summary>
+        public bool NeedsTarget => AffectsEnemies && Target == CardTarget.Enemy;
+    }
+
+    public enum EnemyMoveKind { Attack, Guard, Summon, Rest }
+    public enum MoveTarget { Front, Back, AllHeroes }
+
+    /// <summary>One step of an enemy's routine. Enemies cycle through their moves, so you can read them coming.</summary>
+    public sealed class EnemyMove
+    {
+        public string Name { get; set; }
+        public EnemyMoveKind Kind { get; set; }
+        /// <summary>Damage (Attack) or block (Guard), before level scaling.</summary>
+        public int Amount { get; set; }
+        public MoveTarget Target { get; set; }
+        public StatusType Status { get; set; }
+        public int StatusAmount { get; set; }
+        /// <summary>Enemy raised by a Summon move.</summary>
+        public string SummonId { get; set; }
     }
 
     public enum CombatRow { Front, Back }
@@ -174,9 +234,13 @@ namespace HeroTown.Simulation
         public string HeroClass { get; set; }
         public int Level { get; set; } = 1;
         public int MaxHp { get; set; } = 10;
-        public int Attack { get; set; } = 2;
+        /// <summary>The hero's own small attack each round; cards do the heavy lifting.</summary>
+        public int Attack { get; set; } = 1;
         /// <summary>Attacks every N rounds.</summary>
         public int AttackInterval { get; set; } = 1;
+        public DamageType AttackType { get; set; } = DamageType.Slash;
+        /// <summary>Faster units act earlier in the round.</summary>
+        public int Speed { get; set; } = 2;
         public bool Ranged { get; set; }
         public CombatRow PreferredRow { get; set; }
         /// <summary>What the hero must have met before they'll fight (any item meeting the need will do).</summary>
@@ -206,6 +270,8 @@ namespace HeroTown.Simulation
         /// <summary>Extra attack gained every level after the first.</summary>
         public float AttackPerLevel { get; set; } = 0.5f;
         public int AttackInterval { get; set; } = 1;
+        public DamageType AttackType { get; set; } = DamageType.Slash;
+        public int Speed { get; set; } = 2;
         public bool Ranged { get; set; }
         public CombatRow PreferredRow { get; set; }
         public string[] CardIds { get; set; } = Array.Empty<string>();
@@ -221,8 +287,38 @@ namespace HeroTown.Simulation
         public string Name { get; set; }
         public int Level { get; set; } = 1;
         public int MaxHp { get; set; } = 8;
-        public int Attack { get; set; } = 2;
-        public int AttackInterval { get; set; } = 1;
+        public DamageType AttackType { get; set; } = DamageType.Slash;
+        public int Speed { get; set; } = 2;
+        /// <summary>The routine it cycles through. Empty means a plain 2-damage attack every round.</summary>
+        public EnemyMove[] Moves { get; set; } = Array.Empty<EnemyMove>();
+        /// <summary>Damage multipliers by type: 0.5 resists, 1.5 is a weakness, 0 is immune.</summary>
+        public Dictionary<DamageType, float> DamageTaken { get; set; } = new Dictionary<DamageType, float>();
+        /// <summary>Chance (0..1) to dodge physical hits. Magic, Holy and Fire always land.</summary>
+        public float DodgeChance { get; set; }
+        /// <summary>HP regained at the end of each round, unless it was hit by one of <see cref="RegenStoppedBy"/>.</summary>
+        public int Regen { get; set; }
+        public DamageType[] RegenStoppedBy { get; set; } = Array.Empty<DamageType>();
+
+        public float DamageMultiplier(DamageType type) => DamageTaken.TryGetValue(type, out var m) ? m : 1f;
+
+        /// <summary>Short labels and explanations for the trait icons shown on the enemy.</summary>
+        public IEnumerable<(string label, string text)> Traits()
+        {
+            var resists = DamageTaken.Where(kv => kv.Value > 0f && kv.Value < 1f).Select(kv => kv.Key.ToString()).ToList();
+            var weak = DamageTaken.Where(kv => kv.Value > 1f).Select(kv => kv.Key.ToString()).ToList();
+            var immune = DamageTaken.Where(kv => kv.Value <= 0f).Select(kv => kv.Key.ToString()).ToList();
+            if (weak.Count > 0) yield return ($"Weak to {string.Join(", ", weak)}", $"Takes 50% more damage from {string.Join(" and ", weak)}.");
+            if (resists.Count > 0) yield return ($"Resists {string.Join(", ", resists)}", $"Takes half damage from {string.Join(" and ", resists)}.");
+            if (immune.Count > 0) yield return ($"Immune to {string.Join(", ", immune)}", $"Takes no damage from {string.Join(" and ", immune)}.");
+            if (DodgeChance > 0f) yield return ("Ghostly", $"Dodges {DodgeChance:P0} of physical hits. Magic, Holy and Fire always land.");
+            if (Regen > 0)
+            {
+                string stop = RegenStoppedBy.Length > 0 ? $" unless hit by {string.Join(" or ", RegenStoppedBy)} that round" : string.Empty;
+                yield return ("Regenerates", $"Heals {Regen} at the end of each round{stop}.");
+            }
+            if (Speed <= 0) yield return ("Slow", "Always acts last.");
+            if (Speed >= 4) yield return ("Quick", "Acts before most heroes.");
+        }
         /// <summary>Loot heroes might pocket when they defeat one.</summary>
         public string[] LootItemIds { get; set; } = Array.Empty<string>();
         /// <summary>World ring (distance from town) from which this enemy starts appearing in generated areas.</summary>
@@ -266,6 +362,8 @@ namespace HeroTown.Simulation
         public readonly Registry<EnemyDef> Enemies = new Registry<EnemyDef>();
         public GameRules Rules = new GameRules();
         public readonly Registry<HeroClassDef> HeroClasses = new Registry<HeroClassDef>();
+        /// <summary>Your own cards (the level 0 hero), shuffled into every battle deck.</summary>
+        public string[] PlayerCardIds = Array.Empty<string>();
         /// <summary>Species and first names random heroes are drawn from.</summary>
         public List<string> Species = new List<string> { "Human" };
         public List<string> HeroNames = new List<string> { "Hero" };

@@ -15,6 +15,13 @@ MonoBehaviour:
   id: dodge
   displayName: Dodge
   Cost: 0
-  Effect: 1
-  Amount: 2
-  Text: Free! Block the next 2 damage this round.
+  Text: Free! Duck and weave.
+  DamageMin: 0
+  DamageMax: 0
+  DamageType: 1
+  Target: 0
+  Block: 3
+  Heal: 0
+  WholeParty: 0
+  Status: 0
+  StatusAmount: 1

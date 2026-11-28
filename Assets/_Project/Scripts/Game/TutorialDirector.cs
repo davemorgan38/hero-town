@@ -86,6 +86,36 @@ namespace HeroTown.Game
         /// <summary>True while the objective lists what each waiting hero wants (so the game skips its own tips).</summary>
         public bool ListsHeroTasks => step == Step.ServeTwo || step == Step.ServeThree;
 
+        /// <summary>
+        /// Advice for Brannoc's first fight, worked out from what the skeleton is about to do and what's left in
+        /// his hand: defend against an attack, go all out while it guards, heal when he's hurt.
+        /// </summary>
+        static string CoachFirstFight(Battle b)
+        {
+            var hero = b.Heroes.FirstOrDefault(h => h.Alive);
+            var skeleton = b.Enemies.FirstOrDefault(e => e.Alive);
+            if (hero == null || skeleton == null) return null;
+            bool Has(string id) => b.Hand.Any(c => c.Def.Id == id && b.CanPlay(c));
+            var intent = b.IntentOf(skeleton);
+            bool attacking = intent.Kind == EnemyMoveKind.Attack && skeleton.StatusOf(StatusType.Stun) == 0;
+
+            if (b.Energy == 0 || !b.Hand.Any(b.CanPlay))
+                return attacking && hero.Block > 0
+                    ? $"Brannoc will block {hero.Block} of the skeleton's hit. Press Fight! to play out the round."
+                    : "Out of energy. Press Fight! to play out the round.";
+            if (attacking && hero.Block == 0 && Has("shield_up"))
+                return $"The red label says the skeleton will hit Brannoc for {intent.Range}. Defend first: play Shield Up to block 5 of it.";
+            if (attacking && hero.Hp <= hero.MaxHp / 2 && Has("second_wind"))
+                return "Brannoc is hurt. Second Wind heals him for 4.";
+            if (Has("shield_bash"))
+                return attacking
+                    ? "Now hit back. Shield Bash is a Blunt hit, and skeletons crumble to Blunt (50% more damage). It blocks a little too."
+                    : "The skeleton is raising its shield instead of attacking, so there's nothing to block this round. All-out attack! Start with Shield Bash: skeletons crumble to Blunt.";
+            if (Has("power_strike"))
+                return "Spend what's left on Power Strike. Blades only do half to skeletons, but it all adds up. Then press Fight!";
+            return "You still have energy left: play another card, or press Fight! to play out the round.";
+        }
+
         public void OnAreaOpened(Area area)
         {
             if (area == StoryArea) openedStoryArea = true;
@@ -97,6 +127,10 @@ namespace HeroTown.Game
 
             switch (step)
             {
+                case Step.Fight when e.Type == GameEventType.BattleStarted && e.Subject is Battle firstFight:
+                    // Brannoc's fight is a lesson, not a gamble: he can be knocked down to 1 HP but never falls.
+                    firstFight.HeroesCannotFall = true;
+                    break;
                 case Step.InBattle when e.Type == GameEventType.AreaCleared:
                     var review = Session.Reviews.LastOrDefault();
                     game.Dialogue.Play(new[]
@@ -159,11 +193,13 @@ namespace HeroTown.Game
                     }, () => GoTo(Step.Fight));
                     break;
                 case Step.Fight:
+                    UI.BattleView.Coach = CoachFirstFight;
                     if (Session.ActiveBattle != null) GoTo(Step.InBattle);
                     else if (Session.AreaCleared) GoTo(Step.ServeTwo);
                     break;
 
                 case Step.ServeTwo:
+                    UI.BattleView.Coach = null;
                     if (servedThisStep.Count >= 2) GoTo(Step.ClearFirst);
                     break;
                 case Step.ClearFirst:
@@ -369,7 +405,7 @@ namespace HeroTown.Game
                     game.PointAt(Session.EnemyGroups.FirstOrDefault(g => g.Map == Session.AreaMap));
                     break;
                 case Step.InBattle:
-                    hud.SetObjective("Defeat the skeleton", "Play cards to boost Brannoc, then End Round.",
+                    hud.SetObjective("Defeat the skeleton", "Play cards, then press Fight! to play out the round.",
                         () => new[] { Task("Win the fight", Session.AreaCleared) });
                     game.PointAt(null);
                     break;

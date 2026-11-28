@@ -15,9 +15,30 @@ MonoBehaviour:
   id: wraith
   displayName: Wraith
   Level: 1
-  MaxHp: 9
-  Attack: 5
-  AttackInterval: 2
+  MaxHp: 20
+  AttackType: 3
+  Speed: 4
+  Moves:
+  - Name: Chilling Touch
+    Kind: 0
+    Amount: 4
+    Target: 1
+    Status: 2
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Wail
+    Kind: 0
+    Amount: 3
+    Target: 2
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  DamageTaken:
+  - Type: 4
+    Multiplier: 1.5
+  DodgeChance: 0.3
+  Regen: 0
+  RegenStoppedBy: 
   FirstRing: 3
   IsBoss: 0
   Loot:

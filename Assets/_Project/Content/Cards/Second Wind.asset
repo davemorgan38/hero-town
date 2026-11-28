@@ -14,7 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.CardAsset
   id: second_wind
   displayName: Second Wind
-  Cost: 2
-  Effect: 2
-  Amount: 5
-  Text: Heal this hero for 5.
+  Cost: 1
+  Text: Catch your breath.
+  DamageMin: 0
+  DamageMax: 0
+  DamageType: 1
+  Target: 0
+  Block: 0
+  Heal: 4
+  WholeParty: 0
+  Status: 0
+  StatusAmount: 1
