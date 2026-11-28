@@ -26,8 +26,12 @@ namespace HeroTown.Content
         public List<string> Species = new List<string>();
         [BoxGroup("Hero Generation"), Tooltip("First names random heroes are drawn from.")]
         public List<string> HeroNames = new List<string>();
-        [BoxGroup("Hero Generation"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("Time between arrivals at a 3-star reputation (faster when rated higher).")]
+        [BoxGroup("Hero Generation"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("Tutorial pace: time between arrivals at a 3-star rating (faster when rated higher).")]
         public float HeroArrivalHours = 2f;
+        [BoxGroup("Hero Generation"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("After the tutorial: the longest wait for a hero (no reviews yet). There is always at least one hero this often.")]
+        public float SlowestArrivalHours = 6f;
+        [BoxGroup("Hero Generation"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("After the tutorial: the shortest wait, reached with many good reviews.")]
+        public float FastestArrivalHours = 1f;
         [BoxGroup("Hero Generation"), MinValue(1), Tooltip("No new arrivals while this many heroes are in town.")]
         public int MaxHeroesInTown = 4;
         [BoxGroup("Hero Generation"), Range(0f, 1f), Tooltip("Chance an arrival is a returning hero.")]
@@ -94,6 +98,8 @@ namespace HeroTown.Content
                 WorkerGoldPerPayday = WorkerGoldPerPayday,
                 WorkerArrivalHours = WorkerArrivalHours,
                 HeroArrivalHours = HeroArrivalHours,
+                SlowestArrivalHours = SlowestArrivalHours,
+                FastestArrivalHours = FastestArrivalHours,
                 MaxHeroesInTown = MaxHeroesInTown,
                 ReturnChance = ReturnChance,
                 MinDaysAway = MinDaysAway,
@@ -186,7 +192,6 @@ namespace HeroTown.Content
             foreach (var h in Heroes.Where(a => a != null))
             {
                 foreach (var c in h.Cards) MustBeRegistered(h, c);
-                foreach (var n in h.Needs) MustBeRegistered(h, n);
             }
 
             return errors;

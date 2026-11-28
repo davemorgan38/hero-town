@@ -31,6 +31,8 @@ namespace HeroTown.Game
         public bool InputEnabled { get; set; } = true;
         /// <summary>While placing a building, Q/E turn the building instead of the camera.</summary>
         public bool RotationLocked { get; set; }
+        /// <summary>Right-drag turns the view; off while the path tool uses right-click to remove paths.</summary>
+        public bool RightDragEnabled { get; set; } = true;
 
         public void Init(Camera camera)
         {
@@ -101,6 +103,17 @@ namespace HeroTown.Game
             {
                 float scroll = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(scroll) > 0.01f) ZoomBy(-Mathf.Sign(scroll) * 0.6f);
+
+                // Hold the right mouse button and drag sideways to turn the view freely.
+                if (RightDragEnabled && !RotationLocked && mouse.rightButton.isPressed)
+                {
+                    float dx = mouse.delta.ReadValue().x;
+                    if (Mathf.Abs(dx) > 0.01f)
+                    {
+                        targetYaw += dx * 0.35f;
+                        yaw = targetYaw;
+                    }
+                }
             }
 
             float t = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);

@@ -30,8 +30,26 @@ namespace HeroTown.Simulation
             }
         }
 
-        /// <summary>Game hours between arrivals: from 1.5x the base at 1 star down to 0.5x at 5 stars.</summary>
-        public float ArrivalIntervalHours => Rules.HeroArrivalHours * (1.5f - (Rating - 1f) * 0.25f);
+        /// <summary>The tutorial's quicker pace (rating only). Switched off once the tutorial is done.</summary>
+        public bool EarlyArrivals { get; set; }
+
+        /// <summary>
+        /// Game hours between arrivals. After the tutorial there's always at least one hero every
+        /// Slowest Arrival Hours; more reviews, and better ones, shorten the wait down to Fastest Arrival Hours.
+        /// Reviews count as much as stars: a few glowing reviews won't bring a crowd, but a long run of good ones will.
+        /// </summary>
+        public float ArrivalIntervalHours
+        {
+            get
+            {
+                if (EarlyArrivals) return Rules.HeroArrivalHours * (1.5f - (Rating - 1f) * 0.25f);
+                if (Reviews.Count == 0) return Rules.SlowestArrivalHours;
+                float starBoost = Math.Max(0f, (Rating - 1f) / 2f);        // 0 at 1 star, 2 at 5 stars
+                float reviewBoost = (float)Math.Sqrt(Reviews.Count);       // 1 review = 1, 4 = 2, 25 = 5
+                float speed = 1f + 0.25f * reviewBoost * starBoost;
+                return Math.Max(Rules.FastestArrivalHours, Rules.SlowestArrivalHours / speed);
+            }
+        }
 
         public void PostReview(Review review)
         {

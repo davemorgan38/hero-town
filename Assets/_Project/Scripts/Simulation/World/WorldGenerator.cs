@@ -36,23 +36,29 @@ namespace HeroTown.Simulation
 
             var outerRing = HexCoord.Range(HexCoord.Zero, radius).Where(c => c.DistanceTo(HexCoord.Zero) == radius).ToList();
             var lair = outerRing[rng.Next(outerRing.Count)];
+            // The story area: grassland next to town, like the start, with the shanty camp where workers come from.
+            var firstRing = HexCoord.Range(HexCoord.Zero, 1).Where(c => c != HexCoord.Zero).ToList();
+            var story = firstRing[rng.Next(firstRing.Count)];
             var usedNames = new HashSet<string>();
 
             foreach (var coord in HexCoord.Range(HexCoord.Zero, radius).Where(c => c != HexCoord.Zero).OrderBy(c => c.DistanceTo(HexCoord.Zero)))
             {
                 int ring = coord.DistanceTo(HexCoord.Zero);
-                var biome = coord == lair ? Biome.Necropolis : PickBiome(ring, rng);
-                int size = coord == lair ? 3 : ring == 1 ? 2 + rng.Next(2) : 2 + rng.Next(3);
-                string name = coord == lair ? "The Necromancer's Lair" : UniqueName(biome, rng, usedNames);
+                var biome = coord == lair ? Biome.Necropolis : coord == story ? Biome.Grassland : PickBiome(ring, rng);
+                int size = coord == lair || coord == story ? 3 : ring == 1 ? 2 + rng.Next(2) : 2 + rng.Next(3);
+                string name = coord == lair ? "The Necromancer's Lair" : coord == story ? "The Shanty Fields" : UniqueName(biome, rng, usedNames);
 
                 var map = new HexMap(name, MapKind.Area, size);
                 foreach (var tile in map.Tiles) tile.Fogged = true;
-                var area = new Area(coord, name, biome, map);
+                var area = new Area(coord, name, biome, map) { IsStoryArea = coord == story };
                 world.Add(area);
 
                 ShapeTerrain(area, rng);
                 PlaceNodes(session, area, rng);
-                PlaceEnemies(session, area, rng);
+                if (coord == story) PlaceStoryEnemies(session, area);
+                else PlaceEnemies(session, area, rng);
+                if (coord == story && session.Content.Buildings.TryGet(Ids.ShantyCamp, out _))
+                    session.AddBuilding(Ids.ShantyCamp, area.Map, HexCoord.Zero);
             }
             return world;
         }
@@ -154,6 +160,21 @@ namespace HeroTown.Simulation
                 lair.Members.Add(new EnemySpec(boss));
                 foreach (var guard in Enumerable.Range(0, 3).Select(_ => pool[rng.Next(pool.Count)]))
                     lair.Members.Add(new EnemySpec(guard, level: guard.Level + ring));
+            }
+        }
+
+        /// <summary>The story area always has two groups: 2 skeletons after the first two heroes, then 4 after three more.</summary>
+        static void PlaceStoryEnemies(GameSession session, Area area)
+        {
+            if (!session.Content.Enemies.TryGet(Ids.Skeleton, out var skeleton)) return;
+            // Two free tiles on opposite sides of the camp.
+            var free = area.Map.Tiles.Where(t => t.IsEmpty && t.Terrain != Terrain.Water && t.Coord.DistanceTo(HexCoord.Zero) >= 2)
+                .OrderBy(t => t.Coord.Q).ThenBy(t => t.Coord.R).ToList();
+            var sizes = new[] { (tile: free.First(), count: 2, name: "Skeleton Pair"), (tile: free.Last(), count: 4, name: "Skeleton Patrol") };
+            foreach (var (tile, count, name) in sizes)
+            {
+                var group = session.AddEnemyGroup(name, area.Map, tile.Coord);
+                for (int i = 0; i < count; i++) group.Members.Add(new EnemySpec(skeleton));
             }
         }
 

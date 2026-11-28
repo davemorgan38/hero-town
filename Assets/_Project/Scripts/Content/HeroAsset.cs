@@ -21,7 +21,8 @@ namespace HeroTown.Content
         [BoxGroup("Combat"), Tooltip("Cards this hero adds to the battle deck. Duplicates allowed.")]
         public List<CardAsset> Cards = new List<CardAsset>();
 
-        [BoxGroup("Town")] public List<ItemAsset> Needs = new List<ItemAsset>();
+        [BoxGroup("Town"), Tooltip("What they want before they'll fight. Any item that meets the need will do.")]
+        public List<NeedType> Needs = new List<NeedType>();
         [BoxGroup("Town"), MinValue(0)] public int Gold = 10;
         [BoxGroup("Town"), MinValue(0), Tooltip("Patience lost per game hour while waiting (1 = the whole meter). 0 = endlessly patient.")]
         public float PatienceDrainPerHour = 0.25f;
@@ -42,7 +43,7 @@ namespace HeroTown.Content
             AttackInterval = AttackInterval,
             Ranged = Ranged,
             PreferredRow = PreferredRow,
-            Needs = Needs.Where(n => n != null).Select(n => n.Id).ToArray(),
+            Needs = Needs.ToArray(),
             Gold = Gold,
             PatienceDrainPerHour = PatienceDrainPerHour,
             WalkSpeed = WalkSpeed,
@@ -55,7 +56,6 @@ namespace HeroTown.Content
             base.Validate(errors);
             if (Cards.Count == 0) errors.Add($"{name}: has no cards");
             if (Cards.Any(c => c == null)) errors.Add($"{name}: Cards has an empty slot");
-            if (Needs.Any(n => n == null)) errors.Add($"{name}: Needs has an empty slot");
         }
     }
 }

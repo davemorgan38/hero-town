@@ -26,6 +26,8 @@ namespace HeroTown.Game.UI
         readonly Button pathsButton;
         readonly Button reviewsButton;
         readonly Button worldButton;
+        readonly Button areaInfoButton;
+        readonly Button scoutButton;
         readonly Label locationLabel;
         readonly VisualElement mapControls;
         bool pathToolOn;
@@ -36,6 +38,7 @@ namespace HeroTown.Game.UI
         readonly VisualElement objective;
         readonly Label objectiveTitle;
         readonly Label objectiveText;
+        readonly VisualElement checklistBox;
         readonly VisualElement toasts;
         readonly VisualElement floaters;
         readonly VisualElement tray;
@@ -53,6 +56,8 @@ namespace HeroTown.Game.UI
         public event Action TownStockClicked;
         public event Action ReviewsClicked;
         public event Action WorldRequested;
+        public event Action AreaInfoClicked;
+        public event Action ScoutClicked;
         /// <summary>-1 / +1 rotates the view a step; used by the map controls.</summary>
         public event Action<int> RotateRequested;
         /// <summary>Positive zooms out, negative zooms in.</summary>
@@ -73,13 +78,18 @@ namespace HeroTown.Game.UI
             status = Text("", "top-bar__item subtle");
             viewButton = Btn("Leave Town", () => ViewRequested?.Invoke(currentView == GameView.Town ? GameView.Area : GameView.Town));
             worldButton = Btn("World Map", () => WorldRequested?.Invoke(), "btn btn--secondary");
+            areaInfoButton = Btn("Area info", () => AreaInfoClicked?.Invoke(), "btn btn--secondary");
+            scoutButton = Btn("Scout", () => ScoutClicked?.Invoke());
+            scoutButton.tooltip = "Send ready heroes to uncover what this area holds. They can't fight until they're back.";
+            Show(areaInfoButton, false);
+            Show(scoutButton, false);
             locationLabel = Text("", "top-bar__item subtle");
             pauseButton = Btn("Pause", () => PauseToggled?.Invoke(), "btn btn--secondary");
             pathsButton = Btn("Paths", () => PathToolToggled?.Invoke(), "btn btn--secondary");
             reviewsButton = Btn("Reviews", () => ReviewsClicked?.Invoke(), "btn btn--secondary");
             workers = Text("", "top-bar__item");
             root.Add(El("top-bar", Text("HERO TOWN", "top-bar__item title"), clock, gold, workers, status,
-                El("top-bar__spacer"), locationLabel, reviewsButton, pathsButton, worldButton, viewButton, pauseButton));
+                El("top-bar__spacer"), locationLabel, areaInfoButton, scoutButton, reviewsButton, pathsButton, worldButton, viewButton, pauseButton));
 
             store = Text("", "store-strip");
             store.tooltip = "Click to see the town's stock";
@@ -87,13 +97,14 @@ namespace HeroTown.Game.UI
             root.Add(store);
 
             mapControls = El("panel map-controls",
-                Text("MAP", "objective__label"),
+                Text("VIEW", "objective__label"),
                 El("row",
                     Btn("<", () => RotateRequested?.Invoke(-1), "btn btn--secondary map-controls__btn"),
                     Btn(">", () => RotateRequested?.Invoke(1), "btn btn--secondary map-controls__btn"),
                     Btn("+", () => ZoomRequested?.Invoke(-1.2f), "btn btn--secondary map-controls__btn"),
                     Btn("-", () => ZoomRequested?.Invoke(1.2f), "btn btn--secondary map-controls__btn")),
-                Text("Rotate: Q / E   Zoom: mouse wheel", "subtle"));
+                Text("Rotate: Q / E, or hold right-click and drag", "subtle"),
+                Text("Zoom: mouse wheel or + / -", "subtle"));
             root.Add(mapControls);
             Show(mapControls, false);
 
@@ -108,7 +119,8 @@ namespace HeroTown.Game.UI
 
             objectiveTitle = Text("", "title");
             objectiveText = Text("", "body-text");
-            objective = El("panel objective", Text("OBJECTIVE", "objective__label"), objectiveTitle, objectiveText);
+            checklistBox = El("checklist");
+            objective = El("panel objective", Text("OBJECTIVE", "objective__label"), objectiveTitle, objectiveText, checklistBox);
             root.Add(objective);
             Show(objective, false);
 
@@ -137,7 +149,7 @@ namespace HeroTown.Game.UI
             viewButton.text = view == GameView.Town ? "Leave Town" : "Enter Town";
             worldButton.text = view == GameView.World ? "Close Map" : "World Map";
             locationLabel.text = location ?? string.Empty;
-            Show(mapControls, view == GameView.World);
+            Show(mapControls, true); // rotate and zoom work everywhere, so the controls show everywhere
         }
 
         /// <summary>The small bar over a resource while the player gathers it by hand (null hides it).</summary>
@@ -152,6 +164,15 @@ namespace HeroTown.Game.UI
             SetProgress(harvestBar, progress);
         }
 
+        /// <summary>Shows Area info (and Scout, when it can be used) while looking at an area that isn't yours.</summary>
+        public void SetAreaActions(bool showInfo, bool showScout, bool scoutEnabled, string scoutLabel)
+        {
+            Show(areaInfoButton, showInfo);
+            Show(scoutButton, showScout);
+            scoutButton.SetEnabled(scoutEnabled);
+            scoutButton.text = scoutLabel;
+        }
+
         public void SetPathTool(bool on, bool available)
         {
             pathToolOn = on;
@@ -160,11 +181,56 @@ namespace HeroTown.Game.UI
             Show(toolHint, on);
         }
 
-        public void SetObjective(string title, string text)
+        public void SetObjective(string title, string text) => SetObjective(title, text, null);
+
+        /// <summary>
+        /// Sets the objective panel. The checklist (if any) is re-read every frame, so ticks and progress bars
+        /// follow the game as it happens; items can be added or removed as things change (heroes arriving...).
+        /// </summary>
+        public void SetObjective(string title, string text, Func<IEnumerable<ChecklistItem>> checklist)
         {
             Show(objective, title != null);
             objectiveTitle.text = title ?? string.Empty;
             objectiveText.text = text ?? string.Empty;
+            Show(objectiveText, !string.IsNullOrEmpty(text));
+            checklistSource = checklist;
+            checklistKey = null;
+            UpdateChecklist();
+        }
+
+        Func<IEnumerable<ChecklistItem>> checklistSource;
+        string checklistKey;
+
+        void UpdateChecklist()
+        {
+            if (checklistSource == null)
+            {
+                if (checklistKey != string.Empty) checklistBox.Clear();
+                checklistKey = string.Empty;
+                return;
+            }
+            var items = checklistSource().ToList();
+            string key = string.Join("|", items.Select(i => $"{i.Label}:{i.Done}:{i.Have}:{i.Need}:{i.Indent}"));
+            if (key == checklistKey) return;
+            checklistKey = key;
+            checklistBox.Clear();
+            foreach (var item in items)
+            {
+                var box = El("check-box");
+                box.EnableInClassList("check-box--done", item.Done);
+                var label = Text(item.Label, "check-label");
+                label.EnableInClassList("check-label--done", item.Done);
+                label.EnableInClassList("check-label--header", item.Header);
+                var row = El("check-row", box, label);
+                row.style.marginLeft = item.Indent * 18;
+                if (item.Need > 1)
+                {
+                    var bar = Progress(item.Need == 0 ? 0f : Mathf.Clamp01((float)item.Have / item.Need), "check-bar");
+                    row.Add(bar);
+                    row.Add(Text($"{Mathf.Min(item.Have, item.Need)}/{item.Need}", "check-count"));
+                }
+                checklistBox.Add(row);
+            }
         }
 
         public void Toast(string message, bool warning = false, float seconds = 4f)
@@ -199,6 +265,7 @@ namespace HeroTown.Game.UI
 
         public void Update(float dt)
         {
+            UpdateChecklist();
             clock.text = session.Clock.Paused ? $"{session.Clock}  (paused)" : session.Clock.ToString();
             gold.text = $"{session.Gold} gold";
             status.text = session.AreaCleared ? $"Areas held: {session.World?.Areas.Count(a => a.Claimed) ?? 1}" : $"Undead nearby: {session.EnemyGroups.Count(g => g.Map == session.AreaMap)}";

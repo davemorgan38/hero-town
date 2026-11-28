@@ -16,4 +16,5 @@ MonoBehaviour:
   displayName: Healing Potion
   Category: 4
   Price: 8
+  Quality: 1
   Icon: {fileID: 0}

@@ -24,7 +24,8 @@ namespace HeroTown.Game.UI
                     : $"Rating {session.Rating:0.0} / 5 from {session.Reviews.Count} review(s)";
                 int maxLevel = HeroGenerator.MaxLevel(session.Rating, session.Reviews.Count);
                 effect.text = $"Heroes arrive about every {session.ArrivalIntervalHours:0.#} game hours, up to level {maxLevel}. " +
-                              "Better reviews bring heroes more often, and stronger ones.";
+                              "More reviews, and better ones, bring them more often. " +
+                              "Higher ratings attract stronger heroes.";
 
                 list.Clear();
                 foreach (var review in Enumerable.Reverse(session.Reviews))

@@ -30,6 +30,8 @@ namespace HeroTown.Simulation
         public const string BerryBowl = "berry_bowl";
         public const string TownStatue = "town_statue";
         public const string TownGate = "town_gate";
+        public const string ShantyCamp = "shanty_camp";
+        public const string SugarCanePatch = "sugar_cane_patch";
 
         public const string Herbs = "herbs";
         public const string HealingPotion = "healing_potion";
@@ -81,6 +83,9 @@ namespace HeroTown.Simulation
             session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-2, 1));
             session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, 2));
             session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(0, -2));
+            // Wild sugar cane: so lemonade can be made by hand before there are farms (and workers to run them).
+            if (session.Content.Nodes.TryGet(Ids.SugarCanePatch, out _))
+                session.AddNode(Ids.SugarCanePatch, session.AreaMap, new HexCoord(-2, 2));
 
             // Hidden in the mist: rewards for clearing the area.
             session.AddNode(Ids.StoneOutcrop, session.AreaMap, new HexCoord(-3, 3));

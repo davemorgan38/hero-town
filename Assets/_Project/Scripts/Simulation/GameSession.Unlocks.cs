@@ -56,7 +56,30 @@ namespace HeroTown.Simulation
         }
 
         /// <summary>Shown in the Build menu (and buildable) once every material it involves is discovered.</summary>
-        public bool IsUnlocked(BuildingDef def) => def.Buildable && MaterialsFor(def).All(IsDiscovered);
+        public bool IsUnlocked(BuildingDef def) => def.Buildable && (WorkersUnlocked || !NeedsWorkers(def)) && MaterialsFor(def).All(IsDiscovered);
+
+        /// <summary>
+        /// False until the townsfolk from the shanty camp come home (in the tutorial); until then you serve
+        /// heroes by hand and buildings that only work with workers stay hidden.
+        /// </summary>
+        public bool WorkersUnlocked { get; set; } = true;
+
+        /// <summary>The camp in the story area has been visited and its people have agreed to work for you.</summary>
+        public bool CampVisited { get; private set; }
+
+        /// <summary>Worker homes, and buildings that only run with workers (no way to work them by hand).</summary>
+        public static bool NeedsWorkers(BuildingDef def) => def.Housing > 0 || (def.WorkerSlots > 0 && def.RecipeIds.Length == 0);
+
+        /// <summary>Talking to the campers once their area is safe: they agree to come home and work.</summary>
+        public bool VisitCamp()
+        {
+            var area = World?.StoryArea;
+            if (CampVisited || area == null || !area.Claimed) return false;
+            CampVisited = true;
+            WorkersUnlocked = true;
+            Raise(GameEventType.CampVisited, area, "The townsfolk will come home and work for you. Build them a Worker Home!");
+            return true;
+        }
 
         /// <summary>The materials still to discover before a building appears.</summary>
         public IEnumerable<string> MissingMaterials(BuildingDef def) => MaterialsFor(def).Distinct().Where(id => !IsDiscovered(id));

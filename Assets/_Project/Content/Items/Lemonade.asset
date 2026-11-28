@@ -16,4 +16,5 @@ MonoBehaviour:
   displayName: Lemonade
   Category: 2
   Price: 5
+  Quality: 1
   Icon: {fileID: 0}

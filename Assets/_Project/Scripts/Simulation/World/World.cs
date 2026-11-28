@@ -20,6 +20,8 @@ namespace HeroTown.Simulation
         public int ScoutTrips { get; internal set; }
         /// <summary>True once anyone has scouted it: its size is known.</summary>
         public bool SizeKnown => ScoutTrips > 0 || Claimed;
+        /// <summary>The story area next to town with the shanty camp (where workers come from).</summary>
+        public bool IsStoryArea { get; internal set; }
 
         public Area(HexCoord worldCoord, string name, Biome biome, HexMap map)
         {
@@ -42,6 +44,15 @@ namespace HeroTown.Simulation
         public int Radius { get; }
         public IEnumerable<Area> Areas => areas.Values;
         public Area Home => areas[HexCoord.Zero];
+        public Area StoryArea => areas.Values.FirstOrDefault(a => a.IsStoryArea);
+
+        /// <summary>
+        /// During the tutorial only one area beyond the town is shown; when set, every other area stays hidden
+        /// until it's cleared (set back to null to reveal the whole world).
+        /// </summary>
+        public Area Spotlight { get; set; }
+
+        bool Hidden(Area area) => Spotlight != null && area != Home && area != Spotlight;
 
         public WorldMap(int seed, int radius)
         {
@@ -59,10 +70,13 @@ namespace HeroTown.Simulation
         public Area AreaOf(HexMap map) => map != null && byMap.TryGetValue(map, out var a) ? a : null;
 
         /// <summary>Unclaimed areas next to a claimed one: you can see them, scout them and fight there.</summary>
-        public bool IsFrontier(Area area) =>
+        public bool IsFrontier(Area area) => !Hidden(area) &&
             !area.Claimed && area.WorldCoord.Neighbors().Any(c => At(c)?.Claimed == true);
 
+        /// <summary>Hidden areas aren't drawn at all on the world map.</summary>
+        public bool IsShown(Area area) => !Hidden(area);
+
         /// <summary>Claimed areas can be entered; frontier areas can be looked at, scouted and fought over.</summary>
-        public bool IsVisible(Area area) => area.Claimed || IsFrontier(area);
+        public bool IsVisible(Area area) => !Hidden(area) && (area.Claimed || IsFrontier(area));
     }
 }

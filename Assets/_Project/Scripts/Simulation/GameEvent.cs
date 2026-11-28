@@ -20,6 +20,7 @@ namespace HeroTown.Simulation
         ReviewPosted,
         WorkerArrived,
         ScoutsSent,
+        CampVisited,
         ScoutsReturned,
         EnemyGrew,
         Payday,

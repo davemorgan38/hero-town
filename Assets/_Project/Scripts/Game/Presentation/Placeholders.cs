@@ -94,6 +94,11 @@ namespace HeroTown.Game
                     Part(t, PrimitiveType.Cube, Stone, new Vector3(0, 0.2f, 0), new Vector3(0.6f, 0.45f, 0.5f), new Vector3(0, 20, 8));
                     Part(t, PrimitiveType.Cube, Stone * 0.9f, new Vector3(0.3f, 0.15f, 0.25f), new Vector3(0.35f, 0.3f, 0.35f), new Vector3(10, 40, 0));
                     break;
+                case Ids.SugarCanePatch:
+                    var wildCane = new Color(0.55f, 0.75f, 0.35f);
+                    foreach (var p in new[] { new Vector3(-0.2f, 0, 0.1f), new Vector3(0.15f, 0, -0.15f), new Vector3(0.05f, 0, 0.3f), new Vector3(-0.25f, 0, -0.25f), new Vector3(0.3f, 0, 0.15f) })
+                        Part(t, PrimitiveType.Cylinder, wildCane, p + new Vector3(0, 0.35f, 0), new Vector3(0.07f, 0.35f, 0.07f), new Vector3(8, 0, -6));
+                    break;
                 case Ids.HerbPatch:
                     var herb = new Color(0.35f, 0.65f, 0.4f);
                     foreach (var p in new[] { new Vector3(-0.2f, 0, 0.1f), new Vector3(0.2f, 0, -0.1f), new Vector3(0f, 0, 0.3f), new Vector3(0.1f, 0, -0.35f) })
@@ -134,6 +139,19 @@ namespace HeroTown.Game
                     Part(t, PrimitiveType.Cube, new Color(1f, 0.9f, 0.3f), new Vector3(-0.25f, 1.2f, 0), new Vector3(0.5f, 0.1f, 0.75f), new Vector3(15, 0, 0));
                     Part(t, PrimitiveType.Cube, Color.white, new Vector3(0.25f, 1.2f, 0), new Vector3(0.5f, 0.1f, 0.75f), new Vector3(15, 0, 0));
                     Part(t, PrimitiveType.Cylinder, new Color(1f, 0.95f, 0.5f), new Vector3(0.25f, 0.72f, 0.05f), new Vector3(0.18f, 0.12f, 0.18f));
+                    break;
+                case Ids.ShantyCamp:
+                    // Patched tents around a smoky campfire, with crates and a washing line.
+                    var canvas = new[] { new Color(0.72f, 0.66f, 0.52f), new Color(0.6f, 0.55f, 0.45f), new Color(0.55f, 0.4f, 0.32f) };
+                    var tents = new[] { new Vector3(-0.45f, 0, 0.25f), new Vector3(0.4f, 0, 0.35f), new Vector3(0.05f, 0, -0.45f) };
+                    for (int i = 0; i < tents.Length; i++)
+                    {
+                        var tent = Part(t, PrimitiveType.Cube, canvas[i], tents[i] + new Vector3(0, 0.18f, 0), new Vector3(0.36f, 0.36f, 0.5f), new Vector3(0, i * 50f, 45));
+                        tent.transform.localScale = new Vector3(0.36f, 0.36f, 0.5f);
+                    }
+                    Part(t, PrimitiveType.Cylinder, new Color(0.35f, 0.3f, 0.28f), new Vector3(0, 0.03f, 0.02f), new Vector3(0.25f, 0.03f, 0.25f));
+                    Part(t, PrimitiveType.Sphere, new Color(1f, 0.55f, 0.15f), new Vector3(0, 0.1f, 0.02f), new Vector3(0.14f, 0.16f, 0.14f));
+                    Part(t, PrimitiveType.Cube, new Color(0.6f, 0.45f, 0.28f), new Vector3(0.45f, 0.1f, -0.25f), Vector3.one * 0.2f, new Vector3(0, 20, 0));
                     break;
                 case Ids.TownGate:
                     // Two squat stone towers either side of the road, a timber arch and a banner.
@@ -352,6 +370,42 @@ namespace HeroTown.Game
             return root;
         }
 
+        /// <summary>A burst of little gold stars rising from a point (celebrating a new path link).</summary>
+        public static void Sparkles(Transform parent, Vector3 at, int count = 10)
+        {
+            var rand = new System.Random(Time.frameCount + (int)(at.x * 100));
+            for (int i = 0; i < count; i++)
+            {
+                var star = Part(parent, PrimitiveType.Cube, i % 2 == 0 ? new Color(1f, 0.9f, 0.3f) : Color.white,
+                    Vector3.zero, Vector3.one * 0.12f, new Vector3(45, 0, 45));
+                Object.Destroy(star.GetComponent<Collider>());
+                star.transform.position = at + new Vector3((float)rand.NextDouble() - 0.5f, 0f, (float)rand.NextDouble() - 0.5f) * 0.5f;
+                star.AddComponent<Sparkle>().Launch(rand);
+            }
+        }
+
+        /// <summary>A chunky yellow "?" that bobs and spins: something here is worth a look.</summary>
+        public static GameObject QuestionMark(Transform parent)
+        {
+            var root = Root("QuestionMark", parent);
+            var glyph = Root("Glyph", root.transform);
+            var yellow = new Color(1f, 0.85f, 0.2f);
+            var blocks = new[]
+            {
+                new Vector3(-0.12f, 0.3f, 0), new Vector3(0f, 0.36f, 0), new Vector3(0.12f, 0.3f, 0),
+                new Vector3(0.14f, 0.18f, 0), new Vector3(0.05f, 0.08f, 0), new Vector3(0f, -0.04f, 0),
+            };
+            foreach (var b in blocks)
+            {
+                var block = Part(glyph.transform, PrimitiveType.Cube, yellow, b, Vector3.one * 0.12f);
+                Object.Destroy(block.GetComponent<Collider>());
+            }
+            var dot = Part(glyph.transform, PrimitiveType.Cube, yellow, new Vector3(0f, -0.22f, 0), Vector3.one * 0.12f);
+            Object.Destroy(dot.GetComponent<Collider>());
+            glyph.AddComponent<Bob>();
+            return root;
+        }
+
         /// <summary>A floating diamond, used to point at things.</summary>
         public static GameObject Marker(Transform parent, Color color)
         {
@@ -360,6 +414,34 @@ namespace HeroTown.Game
             Object.Destroy(d.GetComponent<Collider>());
             d.AddComponent<Bob>(); // animate the child so the root can be positioned freely
             return root;
+        }
+    }
+
+    /// <summary>A little star that floats up, spins and shrinks away.</summary>
+    public sealed class Sparkle : MonoBehaviour
+    {
+        Vector3 velocity;
+        float age;
+        const float Life = 1.2f;
+        Vector3 startScale;
+
+        public void Launch(System.Random rand)
+        {
+            velocity = new Vector3((float)rand.NextDouble() - 0.5f, 1.2f + (float)rand.NextDouble(), (float)rand.NextDouble() - 0.5f);
+            startScale = transform.localScale;
+        }
+
+        void Update()
+        {
+            age += Time.deltaTime;
+            if (age >= Life)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            transform.position += velocity * Time.deltaTime;
+            transform.Rotate(180f * Time.deltaTime, 240f * Time.deltaTime, 0f);
+            transform.localScale = startScale * (1f - age / Life);
         }
     }
 

@@ -53,6 +53,9 @@ namespace HeroTown.Game
 
         public Vector3 WorldOf(Area area) => HexLayout.ToWorld(area.WorldCoord, Origin);
 
+        /// <summary>The hex drawn for an area (for pointing at it), or null if it isn't shown.</summary>
+        public GameObject ViewOf(Area area) => area != null && visuals.TryGetValue(area, out var v) && v.Go.activeSelf ? v.Go : null;
+
         void Update()
         {
             if (session != null && session.Version != seenVersion) Refresh();
@@ -80,6 +83,9 @@ namespace HeroTown.Game
             {
                 var area = pair.Key;
                 var visual = pair.Value;
+                bool shown = world.IsShown(area);
+                if (visual.Go.activeSelf != shown) visual.Go.SetActive(shown);
+                if (!shown) continue;
                 bool known = area == world.Home || world.IsVisible(area);
                 bool frontier = world.IsFrontier(area);
                 var colour = known ? BiomeColour(area.Biome) : Placeholders.Fog;

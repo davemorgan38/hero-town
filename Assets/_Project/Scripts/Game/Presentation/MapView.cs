@@ -43,6 +43,7 @@ namespace HeroTown.Game
         }
 
         readonly Dictionary<Building, GameObject> problemMarkers = new Dictionary<Building, GameObject>();
+        readonly Dictionary<Building, GameObject> questionMarks = new Dictionary<Building, GameObject>();
         readonly Dictionary<Delivery, GameObject> carters = new Dictionary<Delivery, GameObject>();
 
         public HexMap Map => map;
@@ -87,6 +88,7 @@ namespace HeroTown.Game
             if (session.Version != seenVersion) Refresh();
             if (map == session.TownMap) UpdateHeroes();
             UpdateCarters();
+            UpdateFlashes();
         }
 
         void Refresh()
@@ -152,6 +154,25 @@ namespace HeroTown.Game
                 Punch.On(go);
             }
 
+            // A bobbing "?" over the shanty camp until it has been visited.
+            foreach (var camp in session.Buildings.Where(b => b.Map == map && b.Def.Id == Ids.ShantyCamp))
+            {
+                questionMarks.TryGetValue(camp, out var mark);
+                bool showMark = !session.CampVisited && session.AreaOf(camp.Map)?.Claimed == true; // only once both fights are won
+                if (showMark && mark == null)
+                {
+                    mark = Placeholders.QuestionMark(transform);
+                    mark.transform.position = WorldOf(camp.Coord) + Vector3.up * 1.4f;
+                    mark.transform.localScale = Vector3.one * 1.6f;
+                    questionMarks[camp] = mark;
+                }
+                else if (!showMark && mark != null)
+                {
+                    Destroy(mark);
+                    questionMarks.Remove(camp);
+                }
+            }
+
             // A red marker over any building with a problem (no workers, output full...).
             foreach (var building in session.Buildings.Where(b => b.Map == map))
             {
@@ -192,6 +213,40 @@ namespace HeroTown.Game
             {
                 Destroy(entities[stale]);
                 entities.Remove(stale);
+            }
+        }
+
+        // Route glow: tiles along a newly linked path pulse brighter for a moment.
+        readonly Dictionary<HexCoord, float> flashUntil = new Dictionary<HexCoord, float>();
+        MaterialPropertyBlock flashBlock;
+        const float FlashSeconds = 1.6f;
+
+        /// <summary>Lights up the tiles along a route for a moment (a new path link).</summary>
+        public void FlashRoute(IEnumerable<HexCoord> route)
+        {
+            foreach (var c in route) flashUntil[c] = Time.time + FlashSeconds;
+        }
+
+        void UpdateFlashes()
+        {
+            if (flashUntil.Count == 0) return;
+            if (flashBlock == null) flashBlock = new MaterialPropertyBlock();
+            foreach (var c in flashUntil.Keys.ToList())
+            {
+                if (!tiles.TryGetValue(c, out var visual)) continue;
+                float left = flashUntil[c] - Time.time;
+                if (left <= 0f)
+                {
+                    visual.Renderer.SetPropertyBlock(null);
+                    flashUntil.Remove(c);
+                    continue;
+                }
+                var baseColour = visual.Renderer.sharedMaterial.color;
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 10f);
+                var glow = Color.Lerp(baseColour, new Color(1f, 0.95f, 0.6f), 0.35f + 0.35f * pulse * Mathf.Clamp01(left));
+                flashBlock.SetColor("_BaseColor", glow);
+                flashBlock.SetColor("_Color", glow);
+                visual.Renderer.SetPropertyBlock(flashBlock);
             }
         }
 

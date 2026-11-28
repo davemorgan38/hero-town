@@ -16,6 +16,7 @@ namespace HeroTown.Tests
         {
             content = TestContent.Load().Build();
             session = OpeningScenario.CreateSession(content, seed: 11);
+            session.EarlyArrivals = true; // the tutorial's quicker pace keeps these tests short
         }
 
         void Run(float seconds, float step = 0.25f)
@@ -27,7 +28,7 @@ namespace HeroTown.Tests
         public void NeedPool_OnlyHoldsThingsTownBuildingsMake()
         {
             var pool = HeroGenerator.NeedPool(content);
-            Assert.That(pool, Is.EquivalentTo(new[] { Ids.Lemonade, Ids.BerryBowl }));
+            Assert.That(pool, Is.EquivalentTo(new[] { NeedType.Thirst, NeedType.Hunger }));
         }
 
         [Test]
@@ -93,6 +94,27 @@ namespace HeroTown.Tests
         }
 
         [Test]
+        public void AfterTheTutorial_HeroesStillComeSlowly_ThenFasterWithMoreAndBetterReviews()
+        {
+            session.EarlyArrivals = false;
+            Assert.That(session.ArrivalIntervalHours, Is.EqualTo(content.Rules.SlowestArrivalHours), "no reviews: the long cycle");
+
+            session.PostReview(new Review("Fan", 5, "Great"));
+            float oneGreat = session.ArrivalIntervalHours;
+            Assert.That(oneGreat, Is.LessThan(content.Rules.SlowestArrivalHours));
+            Assert.That(oneGreat, Is.GreaterThan(3f), "one glowing review doesn't bring a crowd");
+
+            for (int i = 0; i < 24; i++) session.PostReview(new Review("Fan", 5, "Great"));
+            float many = session.ArrivalIntervalHours;
+            Assert.That(many, Is.LessThan(oneGreat / 2f), "lots of good reviews matter most");
+            Assert.That(many, Is.GreaterThanOrEqualTo(content.Rules.FastestArrivalHours));
+
+            var meh = OpeningScenario.CreateSession(TestContent.Load().Build(), seed: 11);
+            for (int i = 0; i < 25; i++) meh.PostReview(new Review("Shrug", 2, "Meh"));
+            Assert.That(meh.ArrivalIntervalHours, Is.GreaterThan(many), "the same number of poor reviews brings fewer heroes");
+        }
+
+        [Test]
         public void GoodReviews_BringHeroesFaster()
         {
             float average = session.ArrivalIntervalHours;
@@ -128,7 +150,7 @@ namespace HeroTown.Tests
         {
             session.HeroArrivalsEnabled = false;
             var def = HeroGenerator.Generate(content, new Random(2), 3f, 0, "visitor_drinker");
-            def.Needs = new[] { Ids.Lemonade };
+            def.Needs = new[] { NeedType.Thirst };
             var hero = session.SpawnHero(def);
             int goldBefore = hero.Gold;
 

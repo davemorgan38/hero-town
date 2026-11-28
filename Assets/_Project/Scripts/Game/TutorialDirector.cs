@@ -1,20 +1,30 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using HeroTown.Game.UI;
 using HeroTown.Simulation;
+using static HeroTown.Game.UI.ChecklistItem;
 
 namespace HeroTown.Game
 {
     /// <summary>
-    /// Scripts the opening: the bar fight vision, waking in the abandoned town, Brannoc's lemonade,
-    /// and the first skeleton. Watches game events and inventory to move between steps.
+    /// Scripts the opening and early game. Every step shows a checklist that follows the game as it happens
+    /// (with progress bars for counts), and steps check the actual game state, so doing things early or in
+    /// another order never leaves a stale objective.
+    ///
+    /// The story: the bar-fight vision, waking in the abandoned town, Brannoc's lemonade and the first skeleton;
+    /// then serving heroes by hand and clearing the area next door, where a shanty camp of former townsfolk
+    /// agree to come home and work; then automating the town with them.
     /// </summary>
     public sealed class TutorialDirector
     {
         enum Step
         {
-            Intro, GetLemon, GetWood, BuildStand, PlaceStand, MakeLemonade, WaitForHero, Fight, InBattle, Failed,
-            // Part two: getting the town to run itself.
-            BuildHome, StaffPicker, CartLemons, BuildFarm, StaffStand, FeedWorkers, Done,
+            Intro, GetLemon, GetWood, BuildStand, PlaceStand, MakeLemonade, Fight, InBattle, Failed,
+            // Serving heroes by hand, and the area next door.
+            ServeTwo, ClearFirst, ServeThree, ClearLast, FindCamp,
+            // With workers: getting the town to run itself.
+            BuildHome, StaffPicker, CartLemons, BuildFarm, StaffStand, FeedWorkers, StaffFruitStall, Done,
         }
 
         const string Narrator = "";
@@ -23,8 +33,14 @@ namespace HeroTown.Game
 
         readonly GameController game;
         GameSession Session => game.Session;
+        Area StoryArea => Session.World.StoryArea;
         Step step = Step.Intro;
         Hero brannoc;
+
+        // Progress within the current step.
+        readonly HashSet<Hero> servedThisStep = new HashSet<Hero>();
+        bool openedWorldMap;
+        bool openedStoryArea;
 
         public TutorialDirector(GameController game)
         {
@@ -33,6 +49,10 @@ namespace HeroTown.Game
 
         public void Begin()
         {
+            // Until the townsfolk come home you serve heroes by hand, and only the area next door is shown.
+            Session.WorkersUnlocked = false;
+            Session.World.Spotlight = StoryArea;
+
             game.Dialogue.Play(new[]
             {
                 new DialogueLine(Narrator, "The Rusty Flagon tavern. Some time ago."),
@@ -61,13 +81,55 @@ namespace HeroTown.Game
             }, () => GoTo(Step.GetLemon));
         }
 
-        /// <summary>
-        /// Steps check the actual game state rather than single events, so players who do things
-        /// out of order (or early) never get stuck on a stale objective.
-        /// </summary>
+        // ------------------------------------------------------------------ hooks from the game
+
+        /// <summary>True while the objective lists what each waiting hero wants (so the game skips its own tips).</summary>
+        public bool ListsHeroTasks => step == Step.ServeTwo || step == Step.ServeThree;
+
+        public void OnAreaOpened(Area area)
+        {
+            if (area == StoryArea) openedStoryArea = true;
+        }
+
+        public void OnGameEvent(GameEvent e)
+        {
+            if (e.Type == GameEventType.HeroReady && e.Subject is Hero ready && ready != brannoc) servedThisStep.Add(ready);
+
+            switch (step)
+            {
+                case Step.InBattle when e.Type == GameEventType.AreaCleared:
+                    var review = Session.Reviews.LastOrDefault();
+                    game.Dialogue.Play(new[]
+                    {
+                        new DialogueLine(Brannoc, "Ha! Rattled its bones good and proper. Right, I'm off. I'll leave your town a nice review."),
+                        new DialogueLine(Narrator, review != null ? $"Brannoc left a {review.Stars}-star review: \"{review.Text}\"" : "Brannoc wanders off."),
+                        new DialogueLine(Narrator, "The mists roll back around the town. Stone and berries are revealed beyond the trees.",
+                            () => game.SwitchView(GameView.Area, instant: false)),
+                        new DialogueLine(Narrator, "Word of Brannoc's review gets around. More heroes will come, and you'll have to look after them yourself for now."),
+                    }, () => GoTo(Step.ServeTwo));
+                    break;
+                case Step.InBattle when e.Type == GameEventType.BattleLost || e.Type == GameEventType.BattleRetreated:
+                    game.Dialogue.Play(new[]
+                    {
+                        new DialogueLine(Narrator, e.Type == GameEventType.BattleLost
+                            ? "Brannoc has fallen... and, rather rudely, gets back up as a skeleton."
+                            : "Brannoc legs it, muttering about one-star reviews."),
+                        new DialogueLine(Narrator, "This is the tutorial, so let's pretend that didn't happen."),
+                    }, () => GoTo(Step.Failed));
+                    break;
+                case Step.FindCamp when e.Type == GameEventType.CampVisited:
+                    GoTo(Step.BuildHome);
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ step checks
+
         public void Update()
         {
             if (game.Dialogue.IsOpen) return;
+            if (game.CurrentView == GameView.World) openedWorldMap = true;
+
             var inv = Session.PlayerInventory;
             var stand = Stand();
             bool heroReady = brannoc != null && brannoc.State == HeroState.Ready;
@@ -86,9 +148,7 @@ namespace HeroTown.Game
                     if (stand != null) GoTo(Step.MakeLemonade);
                     break;
                 case Step.MakeLemonade:
-                    if (stand.IsCrafting || stand.Output.Has(Ids.Lemonade, 1) || heroReady) GoTo(Step.WaitForHero);
-                    break;
-                case Step.WaitForHero:
+                    // No separate "wait for Brannoc" task: he walks over by himself, then the story moves on.
                     if (!heroReady) break;
                     game.PointAt(null);
                     game.Dialogue.Play(new[]
@@ -100,12 +160,38 @@ namespace HeroTown.Game
                     break;
                 case Step.Fight:
                     if (Session.ActiveBattle != null) GoTo(Step.InBattle);
-                    else if (Session.AreaCleared) GoTo(Step.BuildHome);
+                    else if (Session.AreaCleared) GoTo(Step.ServeTwo);
                     break;
 
-                // Part two: each step checks the world, so doing things early or in another order is fine.
+                case Step.ServeTwo:
+                    if (servedThisStep.Count >= 2) GoTo(Step.ClearFirst);
+                    break;
+                case Step.ClearFirst:
+                    PointAtStoryArea();
+                    if (Session.GroupsIn(StoryArea).Count() <= 1)
+                        game.Dialogue.Play(new[]
+                        {
+                            new DialogueLine(Narrator, "One down. There's another group of undead out there, and more heroes are on their way."),
+                        }, () => GoTo(Step.ServeThree));
+                    break;
+                case Step.ServeThree:
+                    if (servedThisStep.Count >= 3) GoTo(Step.ClearLast);
+                    break;
+                case Step.ClearLast:
+                    PointAtStoryArea();
+                    if (StoryArea.Claimed)
+                        game.Dialogue.Play(new[]
+                        {
+                            new DialogueLine(Narrator, "The mist lifts from the fields. In the middle sits a ramshackle camp, and something is moving between the tents."),
+                        }, () => GoTo(Step.FindCamp));
+                    break;
+                case Step.FindCamp:
+                    if (Session.CampVisited) GoTo(Step.BuildHome);
+                    else PointAtCamp();
+                    break;
+
                 case Step.BuildHome:
-                    if (Has(Ids.WorkerHome)) GoTo(Step.StaffPicker);
+                    if (Find(Ids.WorkerHome).Any()) GoTo(Step.StaffPicker);
                     break;
                 case Step.StaffPicker:
                     if (Find(Ids.LemonPicker).Any(b => b.Workers > 0 && b.LinkedNode != null)) GoTo(Step.CartLemons);
@@ -120,123 +206,270 @@ namespace HeroTown.Game
                     if (stand != null && stand.Workers > 0) GoTo(Step.FeedWorkers);
                     break;
                 case Step.FeedWorkers:
-                    if (Find(Ids.Forager).Any(b => b.Workers > 0) && DeliversToTown(Ids.Forager)) GoTo(Step.Done);
+                    if (Find(Ids.Forager).Any(b => b.Workers > 0) && DeliversToTown(Ids.Forager)) GoTo(Step.StaffFruitStall);
+                    break;
+                case Step.StaffFruitStall:
+                    if (Find(Ids.FruitStall).Any(b => b.Workers > 0)) GoTo(Step.Done);
                     break;
             }
         }
 
-        System.Collections.Generic.IEnumerable<Building> Find(string buildingId) => Session.Buildings.Where(b => b.Def.Id == buildingId);
-
-        bool Has(string buildingId) => Find(buildingId).Any() || Session.BuildingCards.Any(d => d.Id == buildingId);
-
-        bool DeliversToTown(string buildingId) =>
-            Find(buildingId).Any(b => b.Deliveries.Any(d => d.Destination.Def.IsTown));
-
-        public void OnGameEvent(GameEvent e)
+        /// <summary>On the world map, point at the story area; inside it, at the next group to fight.</summary>
+        void PointAtStoryArea()
         {
-            switch (step)
-            {
-                case Step.InBattle when e.Type == GameEventType.AreaCleared:
-                    var review = Session.Reviews.LastOrDefault();
-                    game.Dialogue.Play(new[]
-                    {
-                        new DialogueLine(Brannoc, "Ha! Rattled its bones good and proper. Right, I'm off. I'll leave your town a nice review."),
-                        new DialogueLine(Narrator, review != null ? $"Brannoc left a {review.Stars}-star review: \"{review.Text}\"" : "Brannoc wanders off."),
-                        new DialogueLine(Narrator, "The mists roll back. This area is yours! Stone and berries are revealed beyond the trees.",
-                            () => game.SwitchView(GameView.Area, instant: false)),
-                        new DialogueLine(Narrator, "Further out, though, the mist hides a LOT more undead. You're going to need all the help you can get."),
-                    }, () => GoTo(Step.BuildHome));
-                    break;
-                case Step.InBattle when e.Type == GameEventType.BattleLost || e.Type == GameEventType.BattleRetreated:
-                    game.Dialogue.Play(new[]
-                    {
-                        new DialogueLine(Narrator, e.Type == GameEventType.BattleLost
-                            ? "Brannoc has fallen... and, rather rudely, gets back up as a skeleton."
-                            : "Brannoc legs it, muttering about one-star reviews."),
-                        new DialogueLine(Narrator, "This is the tutorial, so let's pretend that didn't happen."),
-                    }, () => GoTo(Step.Failed));
-                    break;
-            }
+            if (game.CurrentView == GameView.World) game.PointAt(StoryArea);
+            else if (game.CurrentView == GameView.Area && game.CurrentArea == StoryArea) game.PointAt(Session.NextGroup(StoryArea));
+            else game.PointAt(null);
         }
 
-        bool HasStandCardOrBuilding() => Session.BuildingCards.Any(d => d.Id == Ids.LemonadeStand) || Stand() != null;
+        void PointAtCamp()
+        {
+            var camp = Find(Ids.ShantyCamp).FirstOrDefault();
+            if (game.CurrentView == GameView.World) game.PointAt(StoryArea);
+            else if (game.CurrentView == GameView.Area && game.CurrentArea == StoryArea) game.PointAt(camp);
+            else game.PointAt(null);
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        IEnumerable<Building> Find(string buildingId) => Session.Buildings.Where(b => b.Def.Id == buildingId);
+
+        bool HasCard(string buildingId) => Session.BuildingCards.Any(d => d.Id == buildingId);
+
+        bool DeliversToTown(string buildingId) => Find(buildingId).Any(b => b.Deliveries.Any(d => d.Destination.Def.IsTown));
+
+        bool HasStandCardOrBuilding() => HasCard(Ids.LemonadeStand) || Stand() != null;
 
         Building Stand() => Session.Buildings.FirstOrDefault(b => b.Def.Id == Ids.LemonadeStand);
+
+        string Name(string itemId) => Session.Content.ItemName(itemId);
+
+        /// <summary>
+        /// A "gather" line with a progress bar. Once the step it feeds into is done (<paramref name="locked"/>),
+        /// it stays ticked even though using the items brought the count back down.
+        /// </summary>
+        ChecklistItem Gather(string label, string itemId, int amount, bool locked, int indent = 0) =>
+            locked
+                ? new ChecklistItem { Label = label, Have = amount, Need = amount, Done = true, Indent = indent }
+                : Count(label, Session.Spendable(itemId), amount, indent);
+
+        /// <summary>Checklist lines for a building: gather what it costs, make the card, then place it.</summary>
+        IEnumerable<ChecklistItem> BuildAndPlace(string buildingId, string where, int indent = 0)
+        {
+            var def = Session.Content.Buildings.Get(buildingId);
+            bool placed = Find(buildingId).Any();
+            bool carded = placed || HasCard(buildingId);
+            foreach (var cost in def.Cost)
+                yield return Gather($"Gather {Name(cost.ItemId)}", cost.ItemId, cost.Amount, carded, indent);
+            yield return Task($"Build a {def.Name} (Build button)", carded, indent);
+            yield return Task($"Place it {where}", placed, indent);
+        }
+
+        /// <summary>
+        /// For each hero waiting in town, what they want and how to make it by hand: which building,
+        /// which ingredients (with progress bars), and the final "make it" step.
+        /// </summary>
+        IEnumerable<ChecklistItem> HeroTasks()
+        {
+            var waiting = Session.Heroes
+                .Where(h => h != brannoc && h.Phase == VisitPhase.Arrival && !h.IsAway && h.State != HeroState.Leaving
+                            && h.State != HeroState.Ready && h.Needs.Any(n => !n.Met))
+                .ToList();
+            if (waiting.Count == 0)
+            {
+                yield return Task("Wait for a hero to arrive at the gate", false, 1);
+                yield break;
+            }
+
+            var buildingsListed = new HashSet<string>(); // two hungry heroes share one Fruit Stall: list building it once
+            foreach (var hero in waiting)
+            {
+                var unmet = hero.Needs.Where(n => !n.Met).ToList();
+                yield return Heading($"{hero.Name} wants {string.Join(" and ", unmet.Select(n => HeroNeed.Describe(n.Type)))}", false, 1);
+                foreach (var need in unmet)
+                {
+                    var plan = ServiceHints.Plan(Session, need.Type);
+                    if (plan == null)
+                    {
+                        yield return Task("Nothing in town can provide this yet", false, 2);
+                        continue;
+                    }
+                    var building = Find(plan.Building.Id).FirstOrDefault();
+                    if (building == null && buildingsListed.Add(plan.Building.Id))
+                        foreach (var line in BuildAndPlace(plan.Building.Id, "in town", 2)) yield return line;
+                    bool made = building != null && (building.IsCrafting || Session.BestItemFor(building, need.Type) != null);
+                    foreach (var input in plan.Recipe.Inputs)
+                        yield return Gather($"Gather {Name(input.ItemId)}", input.ItemId, input.Amount, made, 2);
+                    yield return Task($"Make {Name(plan.Recipe.Output.ItemId)} at the {plan.Building.Name}", made, 2);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ steps
 
         void GoTo(Step next)
         {
             step = next;
+            servedThisStep.Clear();
+            openedWorldMap = false;
+            openedStoryArea = false;
+            var hud = game.Hud;
             switch (next)
             {
                 case Step.GetLemon:
-                    game.Hud.SetObjective("Pick a lemon",
-                        "Press Leave Town (top right, or Tab) to head out into the area, then click the Lemon Tree. You can gather any resource yourself; it takes a moment.");
+                    hud.SetObjective("Pick a lemon",
+                        "Press Leave Town (top right, or Tab), then click the Lemon Tree. You can gather any resource yourself; it takes a moment.",
+                        () => new[] { Count("Pick a lemon", Session.PlayerInventory.Count(Ids.Lemon), 1) });
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.LemonTree));
                     break;
                 case Step.GetWood:
-                    game.Hud.SetObjective("Gather 3 wood", "Click the oak trees to collect wood for a lemonade stand.");
+                    hud.SetObjective("Gather wood", "Click the oak trees to collect wood for a lemonade stand.",
+                        () => new[] { Count("Gather wood", Session.PlayerInventory.Count(Ids.Wood), 3) });
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.OakTree && !n.Map.Get(n.Coord).Fogged));
                     break;
                 case Step.BuildStand:
-                    game.Hud.SetObjective("Build a Lemonade Stand", "Click Build in your card tray (bottom left) and build a Lemonade Stand.");
-                    game.PointAt(null);
+                    hud.SetObjective("Build a Lemonade Stand", "Town buildings show in the Build menu while you're in town. Go in, then click Build in your card tray (bottom left).",
+                        () => new[]
+                        {
+                            Task("Go into town (Enter Town, or click the town)", game.CurrentView == GameView.Town || HasStandCardOrBuilding()),
+                            Task("Click Build and make a Lemonade Stand", HasStandCardOrBuilding()),
+                        });
+                    game.PointAt(Session.Buildings.FirstOrDefault(b => b.Def.IsTown));
                     break;
                 case Step.PlaceStand:
-                    game.Hud.SetObjective("Place the stand", "Head back into town (Enter Town, or click the town in the middle of the area) and drag the Lemonade Stand card onto an empty tile.");
+                    hud.SetObjective("Place the stand", "Drag the Lemonade Stand card from your tray onto an empty tile in town.",
+                        () => new[]
+                        {
+                            Task("Go into town", game.CurrentView == GameView.Town || Stand() != null),
+                            Task("Drag the Lemonade Stand card onto a tile", Stand() != null),
+                        });
+                    game.PointAt(null);
                     break;
                 case Step.MakeLemonade:
-                    game.Hud.SetObjective("Make lemonade", "Click the Lemonade Stand and make a Lemonade from your lemon and sugar cane.");
+                    hud.SetObjective("Make lemonade", "Click the Lemonade Stand and make a Lemonade. Brannoc will walk over and drink it; heroes pay for what they use.",
+                        () =>
+                        {
+                            bool made = Stand() != null && (Stand().IsCrafting || Stand().Output.Has(Ids.Lemonade, 1)) || (brannoc != null && brannoc.AllNeedsMet);
+                            return new[]
+                            {
+                                Gather("Lemon", Ids.Lemon, 1, made),
+                                Gather("Sugar Cane", Ids.SugarCane, 1, made),
+                                Task("Make a Lemonade at the stand", made),
+                            };
+                        });
                     game.PointAt(Stand());
                     break;
-                case Step.WaitForHero:
-                    game.Hud.SetObjective("Quench a hero's thirst", "When the lemonade is ready, Brannoc will walk over and drink it. Heroes pay for what they use.");
-                    game.PointAt(brannoc);
-                    break;
                 case Step.Fight:
-                    game.Hud.SetObjective("Fight the skeleton", "Leave town and click the skeleton at the edge of the mist. Choose Brannoc and fight!");
+                    hud.SetObjective("Fight the skeleton", "Leave town and click the skeleton at the edge of the mist.",
+                        () => new[]
+                        {
+                            Task("Leave town", game.CurrentView != GameView.Town || Session.ActiveBattle != null),
+                            Task("Click the skeleton, choose Brannoc and fight", Session.ActiveBattle != null),
+                        });
                     game.PointAt(Session.EnemyGroups.FirstOrDefault(g => g.Map == Session.AreaMap));
                     break;
                 case Step.InBattle:
-                    game.Hud.SetObjective("Defeat the skeleton", "Play cards to boost Brannoc, then End Round.");
+                    hud.SetObjective("Defeat the skeleton", "Play cards to boost Brannoc, then End Round.",
+                        () => new[] { Task("Win the fight", Session.AreaCleared) });
                     game.PointAt(null);
                     break;
+
+                case Step.ServeTwo:
+                    Session.HeroArrivalsEnabled = true;
+                    hud.SetObjective("Meet the needs of 2 heroes",
+                        "Heroes arrive at the gate wanting things. With no workers yet, you'll have to make it all yourself.",
+                        () => new[] { Count("Heroes looked after", servedThisStep.Count, 2) }.Concat(HeroTasks()));
+                    game.PointAt(null);
+                    break;
+                case Step.ClearFirst:
+                    hud.SetObjective("Clear the surrounding area", "Ready heroes can fight. Take them beyond the mist.",
+                        () => new[]
+                        {
+                            Task("Open the World Map (M)", openedWorldMap || openedStoryArea),
+                            Task($"Click {StoryArea.Name}, shown on the map", openedStoryArea),
+                            Task("Fight the undead there", Session.GroupsIn(StoryArea).Count() <= 1),
+                        });
+                    break;
+                case Step.ServeThree:
+                    hud.SetObjective("Meet the needs of 3 heroes", "More heroes have heard about your town. Look after them by hand again.",
+                        () => new[] { Count("Heroes looked after", servedThisStep.Count, 3) }.Concat(HeroTasks()));
+                    game.PointAt(null);
+                    break;
+                case Step.ClearLast:
+                    hud.SetObjective("Clear the area", $"One group of undead is left in {StoryArea.Name}.",
+                        () => new[] { Task("Fight the last group", StoryArea.Claimed) });
+                    break;
+                case Step.FindCamp:
+                    hud.SetObjective("A mysterious camp", $"Something is moving in the middle of {StoryArea.Name}.",
+                        () => new[]
+                        {
+                            Task($"Go to {StoryArea.Name}", game.CurrentView == GameView.Area && game.CurrentArea == StoryArea),
+                            Task("Click the mysterious location (the ?)", Session.CampVisited),
+                        });
+                    break;
+
                 case Step.BuildHome:
-                    game.Hud.SetObjective("Get some workers",
-                        "Nobody can run a town alone. Worker Homes are built from stone, and the mist has uncovered some: gather stone from the outcrops, then Build a Worker Home and place it in town. It houses 8 workers, who move in one every half game hour.");
-                    game.PointAt(Session.Nodes.FirstOrDefault(n => n.Def.Id == Ids.StoneOutcrop));
-                    Session.HeroArrivalsEnabled = true; // word of Brannoc's review gets around: visitors start arriving
+                    Session.World.Spotlight = null; // the wider world opens up
+                    hud.SetObjective("Give the townsfolk a home",
+                        "Worker Homes are built from stone. Each houses 8 workers, who move in one every half game hour.",
+                        () => BuildAndPlace(Ids.WorkerHome, "in town")); // its wood and stone lines come from the building's cost
+                    game.PointAt(Session.Nodes.FirstOrDefault(n => n.Def.Id == Ids.StoneOutcrop && !n.Map.Get(n.Coord).Fogged));
                     break;
                 case Step.StaffPicker:
-                    game.Hud.SetObjective("Automate lemons",
-                        "Build a Lemon Picker's Hut next to the Lemon Tree (or link them with a path), then click it and give it a worker.");
+                    hud.SetObjective("Automate lemons", "A Lemon Picker's Hut gathers lemons on its own once it has a worker.",
+                        () => BuildAndPlace(Ids.LemonPicker, "next to the Lemon Tree (or link them with a path)").Concat(new[]
+                        {
+                            Task("Connect it to the Lemon Tree", Find(Ids.LemonPicker).Any(b => b.LinkedNode != null)),
+                            Task("Click it and give it a worker", Find(Ids.LemonPicker).Any(b => b.Workers > 0)),
+                        }));
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.LemonTree));
                     break;
                 case Step.CartLemons:
-                    game.Hud.SetObjective("Lay some paths",
-                        "Press Paths (or R) and drag across tiles to link the hut to the town. Then click the hut and send a carter to the town. Longer paths mean slower deliveries.");
+                    hud.SetObjective("Lay some paths", "Carters carry goods home along paths. Longer paths mean slower deliveries.",
+                        () => new[]
+                        {
+                            Task("Press Paths (or R) and link the hut to the town", Find(Ids.LemonPicker).Any(b => Session.DeliveryOptions(b).Any(o => o.destination.Def.IsTown) || DeliversToTown(Ids.LemonPicker))),
+                            Task("Click the hut and send a carter to the town", DeliversToTown(Ids.LemonPicker)),
+                        });
                     game.PointAt(null);
                     break;
                 case Step.BuildFarm:
-                    game.Hud.SetObjective("Grow sugar cane",
-                        "Farms only grow on fertile land: the dark, furrowed tiles. Build a Sugar Cane Farm there, give it a worker, and send a carter to the town.");
+                    hud.SetObjective("Grow sugar cane", "Farms only grow on fertile land: the dark, furrowed tiles.",
+                        () => BuildAndPlace(Ids.SugarCaneFarm, "on fertile land").Concat(new[]
+                        {
+                            Task("Give it a worker", Find(Ids.SugarCaneFarm).Any(b => b.Workers > 0)),
+                            Task("Send a carter to the town", DeliversToTown(Ids.SugarCaneFarm)),
+                        }));
                     break;
                 case Step.StaffStand:
-                    game.Hud.SetObjective("Lemonade on tap",
-                        "Give the Lemonade Stand a worker. It will make lemonade by itself from the lemons and sugar cane in the town.");
+                    hud.SetObjective("Lemonade on tap", "With a worker the stand makes lemonade by itself from the town's stock.",
+                        () => new[] { Task("Give the Lemonade Stand a worker", Stand() != null && Stand().Workers > 0) });
                     game.PointAt(Stand());
                     break;
                 case Step.FeedWorkers:
-                    game.Hud.SetObjective("Feed your workers",
-                        "Workers eat from the town every payday and leave if they go hungry twice. Build a Forager's Hut by the Berry Bush and cart berries home to the town.");
+                    hud.SetObjective("Feed your workers", "Workers eat from the town every payday and leave if they go hungry twice.",
+                        () => BuildAndPlace(Ids.Forager, "by the Berry Bush").Concat(new[]
+                        {
+                            Task("Give it a worker", Find(Ids.Forager).Any(b => b.Workers > 0)),
+                            Task("Send a carter to the town", DeliversToTown(Ids.Forager)),
+                        }));
                     game.PointAt(Session.Nodes.FirstOrDefault(n => n.Def.Id == Ids.BerryBush));
+                    break;
+                case Step.StaffFruitStall:
+                    hud.SetObjective("Berry bowls on tap",
+                        "With a worker, the Fruit Stall serves berry bowls by itself from the berries your foragers bring home.",
+                        () => (Find(Ids.FruitStall).Any() ? Enumerable.Empty<ChecklistItem>() : BuildAndPlace(Ids.FruitStall, "in town"))
+                            .Concat(new[] { Task("Give the Fruit Stall a worker", Find(Ids.FruitStall).Any(b => b.Workers > 0)) }));
+                    game.PointAt(Find(Ids.FruitStall).FirstOrDefault());
                     break;
                 case Step.Done:
                     game.PointAt(null);
-                    game.Hud.SetObjective("Your town runs itself!",
-                        "Lemons and sugar cane flow home, the stand makes lemonade, and berries feed your workers. Heroes now visit on their own: feed them, then open the World Map (M) to scout and fight beyond the mist. Claim areas to reach new resources.");
+                    Session.EarlyArrivals = false; // from here on heroes come at the steady, review-driven pace
+                    hud.SetObjective("Your town runs itself!",
+                        "Heroes now come at their own pace: more good reviews bring more of them. Open the World Map (M) to scout and fight beyond the mist, and claim areas to reach new resources.");
                     break;
                 case Step.Failed:
-                    game.Hud.SetObjective("Try again", "Restarting the opening...");
+                    hud.SetObjective("Try again", "Restarting the opening...");
                     game.Restart();
                     break;
             }

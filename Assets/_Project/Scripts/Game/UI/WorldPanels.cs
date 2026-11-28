@@ -13,7 +13,7 @@ namespace HeroTown.Game.UI
         /// (go there, send scouts, fight the next group).
         /// </summary>
         public static void OpenArea(ModalHost modal, GameSession session, Area area,
-            Action<Area> enter, Action<Area> scout, Action<EnemyGroup> fight)
+            Action<Area> enter, Action<Area> scout, Action<EnemyGroup> fight) // enter or scout may be null to leave them out
         {
             var body = new ScrollView();
             body.style.maxHeight = 640;
@@ -84,16 +84,19 @@ namespace HeroTown.Game.UI
                 }
 
                 var actions = El("row");
-                if (area.Claimed || home) actions.Add(Btn("Go there", () => enter(area)));
-                else actions.Add(Btn("Look closer", () => enter(area), "btn btn--secondary"));
-                if (session.CanScout(area))
+                if (enter != null)
+                {
+                    if (area.Claimed || home) actions.Add(Btn("Go there", () => enter(area)));
+                    else actions.Add(Btn("Look closer", () => enter(area), "btn btn--secondary"));
+                }
+                if (scout != null && session.CanScout(area))
                 {
                     var scoutButton = Btn($"Send scouts ({session.ScoutHours(area):0} game hours)", () => scout(area));
                     scoutButton.SetEnabled(session.ReadyHeroes.Any());
                     actions.Add(scoutButton);
                 }
                 if (!session.ReadyHeroes.Any() && groups.Count > 0)
-                    body.Add(Text("Scouting and fighting need heroes who are ready (their needs met).", "subtle"));
+                    body.Add(Text("Fighting needs heroes who are ready (their needs met).", "subtle"));
                 body.Add(actions);
             }
 

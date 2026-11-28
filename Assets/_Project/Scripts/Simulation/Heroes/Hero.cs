@@ -24,24 +24,39 @@ namespace HeroTown.Simulation
     /// <summary>Where a hero is in their visit: wants on arrival, the fight itself, then what the fight left them wanting.</summary>
     public enum VisitPhase { Arrival, AfterFight }
 
-    public enum NeedKind
-    {
-        /// <summary>Buy and use an item from a town building (a drink, a meal, a potion).</summary>
-        Buy,
-        /// <summary>Sell the loot they're carrying to a building that buys it.</summary>
-        SellLoot,
-    }
-
+    /// <summary>
+    /// Something a hero wants: a general need (thirst, hunger, healing...) that any suitable item meets,
+    /// or selling their loot after a fight.
+    /// </summary>
     public sealed class HeroNeed
     {
-        public string ItemId { get; }
-        public NeedKind Kind { get; }
+        public NeedType Type { get; }
         public bool Met { get; internal set; }
+        /// <summary>The item that met it (null until met, and for selling loot).</summary>
+        public string ItemId { get; internal set; }
+        /// <summary>True if what they got was below the quality they expect.</summary>
+        public bool Disappointed { get; internal set; }
 
-        public HeroNeed(string itemId, NeedKind kind = NeedKind.Buy)
+        public HeroNeed(NeedType type)
         {
-            ItemId = itemId;
-            Kind = kind;
+            Type = type;
+        }
+
+        public bool IsSellLoot => Type == NeedType.SellLoot;
+
+        /// <summary>Plain words for the need, e.g. "a drink".</summary>
+        public static string Describe(NeedType type)
+        {
+            switch (type)
+            {
+                case NeedType.Thirst: return "a drink";
+                case NeedType.Hunger: return "something to eat";
+                case NeedType.Healing: return "healing";
+                case NeedType.Weapon: return "a new weapon";
+                case NeedType.Sleep: return "a bed for the night";
+                case NeedType.SellLoot: return "to sell their loot";
+                default: return type.ToString();
+            }
         }
     }
 
@@ -84,7 +99,7 @@ namespace HeroTown.Simulation
             Gold = def.Gold;
             Hp = def.MaxHp;
             Position = position;
-            Needs = def.Needs.Select(id => new HeroNeed(id)).ToList();
+            Needs = def.Needs.Select(t => new HeroNeed(t)).ToList();
         }
 
         /// <summary>Game time (minutes) the hero last left town; used to decide when they may return.</summary>
@@ -93,10 +108,10 @@ namespace HeroTown.Simulation
         public int Visits { get; internal set; } = 1;
 
         /// <summary>Gets a returning hero ready for a new visit: fresh needs and gold, full patience and HP.</summary>
-        internal void ResetForVisit(IEnumerable<string> needs, int gold, HexCoord entrance)
+        internal void ResetForVisit(IEnumerable<NeedType> needs, int gold, HexCoord entrance)
         {
             Needs.Clear();
-            Needs.AddRange(needs.Select(id => new HeroNeed(id)));
+            Needs.AddRange(needs.Select(t => new HeroNeed(t)));
             Gold = gold;
             Hp = Def.MaxHp;
             Patience = 1f;
