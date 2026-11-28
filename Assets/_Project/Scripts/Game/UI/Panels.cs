@@ -134,15 +134,16 @@ namespace HeroTown.Game.UI
             modal.Open(ModalHost.Frame(hero.Name, modal.Close,
                     Text($"Level {hero.Level} {hero.Def.Species} {hero.Def.HeroClass}" + (hero.Visits > 1 ? $" (visit {hero.Visits})" : string.Empty), "subtle"),
                     Text($"HP {hero.Def.MaxHp}   Attack {hero.Def.Attack} every {hero.Def.AttackInterval} round(s)   Row: {hero.Def.PreferredRow}", "subtle"),
-                    state, gold, Text("Patience", "subtle"), patience, Text("Needs", "unit__name"), needs),
+                    state, gold, Text("Patience", "subtle"), patience, Text("Their visit", "unit__name"), needs),
                 _ =>
                 {
                     state.text = Describe(hero.State);
                     gold.text = $"Gold: {hero.Gold}";
                     SetProgress(patience, hero.Patience);
                     needs.Clear();
-                    foreach (var need in hero.Needs)
-                        needs.Add(Text((need.Met ? "[done] " : "[    ] ") + session.Content.ItemName(need.ItemId), need.Met ? "ok" : "missing"));
+                    needs.Add(NeedSquares(session, hero));
+                    foreach (var need in hero.Needs.Where(n => n.Met && n.ItemId != null))
+                        needs.Add(Text($"Had the {session.Content.ItemName(need.ItemId)}" + (need.Disappointed ? " (hoped for better quality)" : string.Empty), need.Disappointed ? "missing" : "subtle"));
                 });
         }
 

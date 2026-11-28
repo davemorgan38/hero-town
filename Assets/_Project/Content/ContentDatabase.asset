@@ -31,6 +31,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1c62e0434bcaa054abbcb79f588065eb, type: 2}
   - {fileID: 11400000, guid: 7bd844e81b60f1244b9815f580614b1d, type: 2}
   - {fileID: 11400000, guid: dd4e7bc056a5e25448b657ff6c2d0323, type: 2}
+  - {fileID: 11400000, guid: 67dfb6e5c04bff84ab26f1fabfc99030, type: 2}
   Recipes:
   - {fileID: 11400000, guid: 2eaeef6e1f254944786830b18763de1a, type: 2}
   - {fileID: 11400000, guid: 65ec5d3efa712114291f8d60b0bb5056, type: 2}
@@ -49,6 +50,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 83d4232cabe78834d95a5f766e8f01ed, type: 2}
   - {fileID: 11400000, guid: b86126244f0b6134f8c1073ec023969a, type: 2}
   - {fileID: 11400000, guid: b74d7c1cd884efd4ea9c1c130c7b3ac4, type: 2}
+  - {fileID: 11400000, guid: cbefb506426469641924584b1c488eb1, type: 2}
   - {fileID: 11400000, guid: 85dbb730668a57b439332ba9715018bc, type: 2}
   - {fileID: 11400000, guid: b2202a6e94158bf409c7024b293f112e, type: 2}
   - {fileID: 11400000, guid: e5adc44ad1d7c324a99fd713bd3232ac, type: 2}
@@ -119,6 +121,8 @@ MonoBehaviour:
   - Ottoline
   - Barnaby
   HeroArrivalHours: 2
+  SlowestArrivalHours: 6
+  FastestArrivalHours: 1
   MaxHeroesInTown: 4
   ReturnChance: 0.35
   WorldRadius: 3

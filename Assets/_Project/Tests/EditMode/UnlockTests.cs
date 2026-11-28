@@ -61,9 +61,9 @@ namespace HeroTown.Tests
         public void HeroesOnlyAskFor_ThingsYouCouldUnlock()
         {
             var pool = HeroGenerator.NeedPool(content, session.IsUnlocked);
-            Assert.That(pool, Is.EquivalentTo(new[] { Ids.Lemonade }), "no berries discovered yet, so no Berry Bowls");
+            Assert.That(pool, Is.EquivalentTo(new[] { NeedType.Thirst }), "no berries discovered yet, so nothing to eat");
             session.ClaimArea(session.World.Home); // berry bush comes into view
-            Assert.That(HeroGenerator.NeedPool(content, session.IsUnlocked), Is.EquivalentTo(new[] { Ids.Lemonade, Ids.BerryBowl }));
+            Assert.That(HeroGenerator.NeedPool(content, session.IsUnlocked), Is.EquivalentTo(new[] { NeedType.Thirst, NeedType.Hunger }));
         }
     }
 }

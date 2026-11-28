@@ -19,12 +19,12 @@ namespace HeroTown.Simulation
         }
 
         /// <summary>
-        /// Things a hero can want: drinks and food that some town building makes (automatically or by hand).
-        /// Needs are only drawn from these, so every request can be met in principle.
+        /// Needs a hero can arrive with: thirst and hunger that some unlocked town building can meet (by hand or
+        /// on its own). Needs are only drawn from these, so every request can be met in principle.
         /// </summary>
-        public static List<string> NeedPool(ContentDb content, Func<BuildingDef, bool> available = null)
+        public static List<NeedType> NeedPool(ContentDb content, Func<BuildingDef, bool> available = null)
         {
-            var pool = new List<string>();
+            var pool = new List<NeedType>();
             foreach (var building in content.Buildings.All.Where(b => b.Placement == MapKind.Town && (available == null || available(b))))
             {
                 var recipeIds = building.RecipeIds.AsEnumerable();
@@ -32,10 +32,10 @@ namespace HeroTown.Simulation
                 foreach (var recipeId in recipeIds)
                 {
                     if (!content.Recipes.TryGet(recipeId, out var recipe)) continue;
-                    var itemId = recipe.Output.ItemId;
-                    if (!content.Items.TryGet(itemId, out var item) || item.Price <= 0) continue;
-                    if (item.Category != ItemCategory.Food && item.Category != ItemCategory.Drink) continue;
-                    if (!pool.Contains(itemId)) pool.Add(itemId);
+                    if (!content.Items.TryGet(recipe.Output.ItemId, out var item) || item.Price <= 0) continue;
+                    var need = item.Satisfies;
+                    if (need != NeedType.Thirst && need != NeedType.Hunger) continue; // healing etc. only come after a fight
+                    if (!pool.Contains(need.Value)) pool.Add(need.Value);
                 }
             }
             return pool;
@@ -82,7 +82,7 @@ namespace HeroTown.Simulation
         public static int RollGold(int level, Random rng) => level * 10 + rng.Next(0, 11);
 
         /// <summary>Fresh needs for a returning hero: the same number they had before, drawn again.</summary>
-        public static string[] RollNeeds(ContentDb content, Random rng, int count, Func<BuildingDef, bool> available = null)
+        public static NeedType[] RollNeeds(ContentDb content, Random rng, int count, Func<BuildingDef, bool> available = null)
         {
             var pool = NeedPool(content, available);
             return pool.OrderBy(_ => rng.Next()).Take(Math.Min(count, pool.Count)).ToArray();

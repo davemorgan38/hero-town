@@ -59,6 +59,7 @@ namespace HeroTown.Game
 #endif
             Session = OpeningScenario.CreateSession(content.Build(), seed);
             Session.HeroArrivalsEnabled = !playTutorial; // the opening only has Brannoc; the tutorial switches arrivals on afterwards
+            Session.EarlyArrivals = playTutorial;       // quicker tutorial pace until the tutorial is done
             Session.EventRaised += OnGameEvent;
 
             SetUpLighting();
@@ -137,6 +138,8 @@ namespace HeroTown.Game
                 if (v == GameView.Town) EnterTown();
                 else LeaveTown();
             };
+            Hud.AreaInfoClicked += () => OpenAreaPanel(CurrentArea);
+            Hud.ScoutClicked += () => OpenScoutSelect(CurrentArea);
             Hud.RotateRequested += dir =>
             {
                 if (dir < 0) cameraRig.RotateStepLeft();
@@ -178,6 +181,7 @@ namespace HeroTown.Game
             tutorial?.Update();
             HandleKeyboard();
             UpdatePlacementRotation();
+            UpdateAreaActions();
             HandleWorldPointer();
             UpdatePointer();
         }
@@ -210,13 +214,75 @@ namespace HeroTown.Game
             bool canPave = CurrentView == GameView.Area && CurrentArea != null && (CurrentArea.Claimed || CurrentArea == Session.World.Home);
             pathTool = on && canPave;
             pathCostWarned = false;
+            linkMadeThisSession = false;
+            lastPathLaidAt = Time.unscaledTime;
+            PathCursor.Show(pathTool);
+            if (pathTool && !Session.CanPay(new[] { Session.Content.Rules.PathCost }))
+            {
+                pathTool = false;
+                PathCursor.Show(false);
+                Hud.Toast($"You need {Session.Content.ItemName(Session.Content.Rules.PathCost.ItemId).ToLowerInvariant()} to lay paths.", warning: true);
+            }
             Hud.SetPathTool(pathTool, canPave);
             if (!pathTool) hoverMarker.SetActive(false);
+        }
+
+        // Path feedback: celebrate new links, and leave path mode on its own once the job looks done.
+        const float PathIdleExitSeconds = 1.5f;
+        float lastPathLaidAt;
+        bool linkMadeThisSession;
+
+        /// <summary>
+        /// Everything on this map that paths currently join up (not just neighbours): huts to the town, and
+        /// gatherers to the resource they need. Keyed so new links can be spotted; the value is the route.
+        /// </summary>
+        System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<HexCoord>> PathLinks(HexMap map, Building only = null, bool includeNeighbours = false)
+        {
+            var links = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<HexCoord>>();
+            var town = Session.Buildings.FirstOrDefault(b => b.Map == map && b.Def.IsTown);
+            int shortest = includeNeighbours ? 2 : 3; // a route of 2 tiles means the two are side by side
+            foreach (var building in Session.Buildings.Where(b => b.Map == map && !b.Def.IsTown && b.Def.AutoRecipeId != null && (only == null || b == only)))
+            {
+                if (town != null)
+                {
+                    var route = GameSession.FindRoute(map, building.Coord, town.Coord);
+                    if (route != null && route.Count >= shortest) links[$"{building.Id}>town"] = route;
+                }
+                if (building.Def.RequiredNodeId != null)
+                {
+                    var best = Session.Nodes
+                        .Where(n => n.Map == map && n.Def.Id == building.Def.RequiredNodeId && !map.Get(n.Coord).Fogged)
+                        .Select(n => GameSession.FindRoute(map, building.Coord, n.Coord))
+                        .Where(r => r != null)
+                        .OrderBy(r => r.Count)
+                        .FirstOrDefault();
+                    if (best != null && best.Count >= shortest) links[$"{building.Id}>node"] = best;
+                }
+            }
+            return links;
+        }
+
+        /// <summary>A path just joined two things up: light the route and send sparkles up from both ends.</summary>
+        void CelebrateLink(HexMap map, System.Collections.Generic.List<HexCoord> route)
+        {
+            var area = Session.AreaOf(map);
+            if (area == null || !areaViews.TryGetValue(area, out var view)) return;
+            view.FlashRoute(route);
+            Placeholders.Sparkles(view.transform, view.WorldOf(route[0]) + Vector3.up * 0.8f);
+            Placeholders.Sparkles(view.transform, view.WorldOf(route[route.Count - 1]) + Vector3.up * 0.8f);
         }
 
         /// <summary>Hold left to paint paths across tiles, hold right to remove them.</summary>
         void HandlePathTool(Mouse mouse)
         {
+            // Joined something up and stopped laying path for a few seconds: the job looks done.
+            if (linkMadeThisSession && !mouse.leftButton.isPressed && Time.unscaledTime - lastPathLaidAt > PathIdleExitSeconds)
+            {
+                SetPathTool(false);
+                Hud.Toast("Connected! Path mode closed. Press Paths (or R) to lay more.");
+                return;
+            }
+
             var screen = mouse.position.ReadValue();
             TileRef tile = null;
             if (!Modal.IsOpen && !Dialogue.IsOpen && !IsOverUi(screen) && Raycast(screen, out var hit))
@@ -238,7 +304,20 @@ namespace HeroTown.Game
             {
                 if (canLay)
                 {
+                    var before = PathLinks(tile.Map);
                     Session.LayPath(tile.Map, tile.Coord);
+                    lastPathLaidAt = Time.unscaledTime;
+                    foreach (var link in PathLinks(tile.Map).Where(l => !before.ContainsKey(l.Key)))
+                    {
+                        CelebrateLink(tile.Map, link.Value);
+                        linkMadeThisSession = true;
+                    }
+                    if (!Session.CanPay(new[] { Session.Content.Rules.PathCost }))
+                    {
+                        SetPathTool(false);
+                        Hud.Toast($"Out of {Session.Content.ItemName(Session.Content.Rules.PathCost.ItemId).ToLowerInvariant()}, so path mode has closed.", warning: true);
+                        return;
+                    }
                 }
                 else if (mouse.leftButton.wasPressedThisFrame && tileData.IsBuildable && !pathCostWarned)
                 {
@@ -271,7 +350,8 @@ namespace HeroTown.Game
             var worldTile = hit.collider.GetComponent<WorldTileRef>();
             if (worldTile != null)
             {
-                OpenArea(worldTile.Area);
+                if (Session.CanView(worldTile.Area)) EnterArea(worldTile.Area); // straight in: the area shows under its mist
+                else OpenAreaPanel(worldTile.Area);
                 return;
             }
 
@@ -306,6 +386,9 @@ namespace HeroTown.Game
                     break;
                 case Building building when building.Def.IsTown:
                     EnterTown(); // clicking the town zooms you into it
+                    break;
+                case Building building when building.Def.Id == Ids.ShantyCamp:
+                    OnCampClicked(building);
                     break;
                 case Building building when building.Def.Id == Ids.TownGate:
                     LeaveTown(); // through the gate and out into the area
@@ -409,6 +492,7 @@ namespace HeroTown.Game
         void UpdatePlacementRotation()
         {
             cameraRig.RotationLocked = Hud.IsDragging;
+            cameraRig.RightDragEnabled = !pathTool;
             if (!Hud.IsDragging) return;
             int turn = 0;
             var mouse = Mouse.current;
@@ -440,7 +524,10 @@ namespace HeroTown.Game
                 Hud.Toast(problem, warning: true);
                 return;
             }
-            Session.PlaceBuildingCard(def, tile.Map, tile.Coord, placeRotation);
+            var placed = Session.PlaceBuildingCard(def, tile.Map, tile.Coord, placeRotation);
+            // Placed right next to what it needs (or already joined by paths): celebrate the link straight away.
+            if (placed != null)
+                foreach (var link in PathLinks(tile.Map, placed, includeNeighbours: true).Values) CelebrateLink(tile.Map, link);
         }
 
         Vector3 MapOrigin(HexMap map)
@@ -469,6 +556,7 @@ namespace HeroTown.Game
                 return;
             }
             CurrentArea = area;
+            tutorial?.OnAreaOpened(area);
             SwitchView(GameView.Area, instant);
         }
 
@@ -550,19 +638,56 @@ namespace HeroTown.Game
             transition = null;
         }
 
+        /// <summary>The shanty camp: once its area is safe, the townsfolk there agree to come home and work.</summary>
+        void OnCampClicked(Building camp)
+        {
+            var area = Session.AreaOf(camp.Map);
+            if (area == null || !area.Claimed)
+            {
+                Hud.Toast("Something stirs among the tents, but the undead are too close. Clear the area first.", warning: true);
+                return;
+            }
+            if (Session.CampVisited)
+            {
+                Hud.Toast("The campers are packing up to move back to town.");
+                return;
+            }
+            Dialogue.Play(StoryScenes.Camp(), () => Session.VisitCamp());
+        }
+
         void OpenArea(Area area)
         {
+            tutorial?.OnAreaOpened(area);
+            OpenAreaPanel(area);
+        }
+
+        /// <summary>Scouting is held back until the tutorial has opened up the world (it needs explaining first).</summary>
+        bool ScoutingAvailable => Session.World.Spotlight == null;
+
+        /// <summary>What you know about an area. Opened from the area itself (Area info), or for areas out of reach.</summary>
+        void OpenAreaPanel(Area area)
+        {
             Panels.OpenArea(Modal, Session, area,
-                enter: a =>
-                {
-                    Modal.Close();
-                    EnterArea(a);
-                },
-                scout: a => Panels.OpenScoutSelect(Modal, Session, a, party =>
-                {
-                    if (Session.SendScouts(a, party)) Modal.Close();
-                }),
+                enter: null, // you're already there, or can't go yet
+                scout: ScoutingAvailable ? a => OpenScoutSelect(a) : (System.Action<Area>)null,
                 fight: group => Panels.OpenHeroSelect(Modal, Session, group, team => StartBattle(group, team)));
+        }
+
+        void OpenScoutSelect(Area area)
+        {
+            Panels.OpenScoutSelect(Modal, Session, area, party =>
+            {
+                if (Session.SendScouts(area, party)) Modal.Close();
+            });
+        }
+
+        /// <summary>Area info and Scout buttons in the top bar while you're looking at an area that isn't yours yet.</summary>
+        void UpdateAreaActions()
+        {
+            bool inUnclaimedArea = CurrentView == GameView.Area && CurrentArea != null && CurrentArea != Session.World.Home;
+            bool canScout = inUnclaimedArea && ScoutingAvailable && Session.CanScout(CurrentArea);
+            Hud.SetAreaActions(inUnclaimedArea, canScout, canScout && Session.ReadyHeroes.Any(),
+                canScout ? $"Scout ({Session.ScoutHours(CurrentArea):0}h)" : "Scout");
         }
 
         public void TogglePause()
@@ -590,6 +715,12 @@ namespace HeroTown.Game
         }
 
         GameObject ViewOfEntity(object entity)
+        {
+            if (entity is Area area) return worldView.ViewOf(area);
+            return ViewOfMapEntity(entity);
+        }
+
+        GameObject ViewOfMapEntity(object entity)
         {
             var go = townView.ViewOf(entity);
             foreach (var view in areaViews.Values)
@@ -625,7 +756,8 @@ namespace HeroTown.Game
             {
                 case GameEventType.HeroArrived when e.Subject is Hero arrived && Session.HeroArrivalsEnabled:
                     Hud.Toast(e.Message);
-                    foreach (var hint in ServiceHints.For(Session, arrived)) Hud.Hint(hint);
+                    if (tutorial == null || !tutorial.ListsHeroTasks)
+                        foreach (var hint in ServiceHints.For(Session, arrived)) Hud.Hint(hint);
                     break;
                 case GameEventType.Notice:
                     Hud.Toast(e.Message, warning: true);

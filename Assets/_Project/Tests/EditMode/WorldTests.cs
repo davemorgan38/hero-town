@@ -34,7 +34,7 @@ namespace HeroTown.Tests
             var def = HeroGenerator.Generate(content, new Random(5), 3f, 0, $"test_{heroClass}_{session.Heroes.Count}");
             def.HeroClass = heroClass;
             def.CardIds = heroClassDef.CardIds;
-            def.Needs = new[] { Ids.Lemonade };
+            def.Needs = new[] { NeedType.Thirst };
             def.LootChance = lootChance;
             def.PatienceDrainPerHour = 0f;
             def.Gold = 50; // enough for anything they might want
@@ -176,7 +176,7 @@ namespace HeroTown.Tests
             session.FinishBattle();
 
             Assert.That(hero.Phase, Is.EqualTo(VisitPhase.AfterFight));
-            Assert.That(hero.Needs.Single().ItemId, Is.EqualTo(Ids.HealingPotion));
+            Assert.That(hero.Needs.Single().Type, Is.EqualTo(NeedType.Healing));
             Assert.That(session.Reviews, Is.Empty, "no review until they leave");
 
             Run(20f);
@@ -197,7 +197,7 @@ namespace HeroTown.Tests
             session.FinishBattle();
 
             Assert.That(hero.Loot.Count(Ids.ScrapIron), Is.EqualTo(1));
-            Assert.That(hero.Needs.Single().Kind, Is.EqualTo(NeedKind.SellLoot));
+            Assert.That(hero.Needs.Single().Type, Is.EqualTo(NeedType.SellLoot));
             int townGold = session.Gold;
             Run(20f);
             Assert.That(session.TownStock.Count(Ids.ScrapIron), Is.EqualTo(1), "the loot is the town's now");

@@ -16,4 +16,5 @@ MonoBehaviour:
   displayName: Silver
   Category: 0
   Price: 12
+  Quality: 1
   Icon: {fileID: 0}

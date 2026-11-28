@@ -16,4 +16,5 @@ MonoBehaviour:
   displayName: Berries
   Category: 1
   Price: 2
+  Quality: 1
   Icon: {fileID: 0}

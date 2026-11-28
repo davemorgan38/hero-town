@@ -30,6 +30,7 @@ MonoBehaviour:
   OutputCapacity: 10
   InputCapacity: 10
   IsTown: 0
+  BuysLoot: 0
   WorkerSlots: 1
   CarterSlots: 1
   Housing: 0

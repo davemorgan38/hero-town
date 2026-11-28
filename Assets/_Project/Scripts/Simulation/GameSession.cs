@@ -250,7 +250,7 @@ namespace HeroTown.Simulation
             return hero;
         }
 
-        string NeedsText(Hero hero) => string.Join(", ", hero.Needs.Select(n => n.Kind == NeedKind.SellLoot ? $"to sell {LootText(hero)}" : Content.ItemName(n.ItemId)));
+        string NeedsText(Hero hero) => string.Join(", ", hero.Needs.Select(n => n.IsSellLoot ? $"to sell {LootText(hero)}" : HeroNeed.Describe(n.Type)));
 
         /// <summary>Walks to a free-ish spot near the town centre so visitors don't all stand on one tile.</summary>
         void WalkIn(Hero hero)
@@ -341,13 +341,13 @@ namespace HeroTown.Simulation
             }
         }
 
-        /// <summary>A town building that sells healing (a potion), or null if there isn't one yet.</summary>
-        string HealingSoldInTown() =>
+        /// <summary>True if a building in town makes something that meets this need (e.g. an Apothecary for healing).</summary>
+        public bool TownCanMeet(NeedType need) =>
             Buildings.Where(b => b.Map == TownMap)
                 .SelectMany(b => b.Def.RecipeIds.Concat(new[] { b.Def.AutoRecipeId }))
                 .Where(id => id != null && Content.Recipes.TryGet(id, out _))
                 .Select(id => Content.Recipes.Get(id).Output.ItemId)
-                .FirstOrDefault(item => Content.Items.TryGet(item, out var def) && def.Category == ItemCategory.Potion);
+                .Any(item => Content.Items.TryGet(item, out var def) && def.Satisfies == need);
 
         string LootText(Hero hero) => string.Join(", ", hero.Loot.Items.Select(s => $"{s.Amount} {Content.ItemName(s.ItemId)}"));
 
@@ -362,13 +362,13 @@ namespace HeroTown.Simulation
 
             if (hero.Hp < hero.Def.MaxHp * Rules.InjuredBelow)
             {
-                var potion = HealingSoldInTown();
-                if (potion != null) hero.Needs.Add(new HeroNeed(potion));
+                bool healingInTown = TownCanMeet(NeedType.Healing);
+                if (healingInTown) hero.Needs.Add(new HeroNeed(NeedType.Healing));
                 else Notify($"{hero.Name} is hurt. An Apothecary in town could have sold them a healing potion.");
             }
             if (!hero.Loot.IsEmpty)
             {
-                if (Buildings.Any(b => b.Map == TownMap && b.Def.BuysLoot)) hero.Needs.Add(new HeroNeed(null, NeedKind.SellLoot));
+                if (Buildings.Any(b => b.Map == TownMap && b.Def.BuysLoot)) hero.Needs.Add(new HeroNeed(NeedType.SellLoot));
                 else Notify($"{hero.Name} found {LootText(hero)}, but there's no Trading Post to sell it to.");
             }
 
@@ -512,13 +512,24 @@ namespace HeroTown.Simulation
                 LeaveTown(hero, 1, "Waited forever and nobody served me. Avoid.");
         }
 
+        /// <summary>The best item in a building's output that meets a need, or null.</summary>
+        public string BestItemFor(Building building, NeedType need) =>
+            building.Output.Items
+                .Select(s => Content.Items.Get(s.ItemId))
+                .Where(i => i.Satisfies == need)
+                .OrderByDescending(i => i.Quality)
+                .Select(i => i.Id)
+                .FirstOrDefault();
+
         void TryFindService(Hero hero)
         {
             foreach (var need in hero.Needs.Where(n => !n.Met))
             {
-                var building = need.Kind == NeedKind.SellLoot
+                var building = need.IsSellLoot
                     ? Buildings.FirstOrDefault(b => b.Map == TownMap && b.Def.BuysLoot)
-                    : Buildings.FirstOrDefault(b => b.Map == TownMap && b.Output.Has(need.ItemId, 1));
+                    : Buildings.Where(b => b.Map == TownMap && BestItemFor(b, need.Type) != null)
+                        .OrderByDescending(b => Content.Items.Get(BestItemFor(b, need.Type)).Quality)
+                        .FirstOrDefault();
                 if (building == null) continue;
 
                 var path = HexPathfinder.FindPath(TownMap, hero.Position, building.Coord, t => t.IsWalkable);
@@ -540,7 +551,7 @@ namespace HeroTown.Simulation
             hero.TargetBuilding = null;
             if (building != null && building.Def.BuysLoot)
             {
-                var sell = hero.Needs.FirstOrDefault(n => !n.Met && n.Kind == NeedKind.SellLoot);
+                var sell = hero.Needs.FirstOrDefault(n => !n.Met && n.IsSellLoot);
                 if (sell != null)
                 {
                     SellLoot(hero, sell);
@@ -549,7 +560,7 @@ namespace HeroTown.Simulation
                 }
             }
 
-            var need = building == null ? null : hero.Needs.FirstOrDefault(n => !n.Met && n.Kind == NeedKind.Buy && building.Output.Has(n.ItemId, 1));
+            var need = building == null ? null : hero.Needs.FirstOrDefault(n => !n.Met && !n.IsSellLoot && BestItemFor(building, n.Type) != null);
             if (need == null)
             {
                 hero.State = HeroState.Waiting; // someone else got there first
@@ -557,21 +568,26 @@ namespace HeroTown.Simulation
                 return;
             }
 
-            int price = Content.Items.Get(need.ItemId).Price;
-            if (hero.Gold < price)
+            var item = Content.Items.Get(BestItemFor(building, need.Type));
+            if (hero.Gold < item.Price)
             {
                 LeaveTown(hero, 1, "Daylight robbery! I can't afford a thing in this town.");
                 return;
             }
 
-            building.Output.Remove(need.ItemId, 1);
-            hero.Gold -= price;
-            Gold += price;
+            building.Output.Remove(item.Id, 1);
+            hero.Gold -= item.Price;
+            Gold += item.Price;
             need.Met = true;
-            hero.VisitRatings.Add(RatingFor(hero.Patience));
+            need.ItemId = item.Id;
+            // Any suitable item meets the need, but a strong hero served something basic marks you down.
+            int shortfall = Math.Max(0, hero.Def.ExpectedQuality - item.Quality);
+            need.Disappointed = shortfall > 0;
+            hero.VisitRatings.Add(Math.Max(1, RatingFor(hero.Patience) - shortfall));
             hero.Patience = Math.Min(1f, hero.Patience + 0.25f);
-            if (Content.Items.Get(need.ItemId).Category == ItemCategory.Potion) hero.Hp = hero.Def.MaxHp;
-            Raise(GameEventType.HeroNeedMet, hero, $"{hero.Name} enjoyed the {Content.ItemName(need.ItemId)} (+{price} gold)");
+            if (need.Type == NeedType.Healing) hero.Hp = hero.Def.MaxHp;
+            string verdict = need.Disappointed ? $"made do with the {item.Name}; they hoped for better" : $"enjoyed the {item.Name}";
+            Raise(GameEventType.HeroNeedMet, hero, $"{hero.Name} {verdict} (+{item.Price} gold)");
             AfterNeedMet(hero);
         }
 

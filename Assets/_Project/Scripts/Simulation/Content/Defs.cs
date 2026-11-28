@@ -15,6 +15,12 @@ namespace HeroTown.Simulation
 
     public enum ItemCategory { Resource, Food, Drink, Equipment, Potion, Loot }
 
+    /// <summary>
+    /// What a hero wants, in general terms. Any item that meets the need will do, but stronger heroes
+    /// expect better quality. SellLoot is the post-fight wish to sell what they picked up.
+    /// </summary>
+    public enum NeedType { Thirst, Hunger, Healing, Weapon, Sleep, SellLoot }
+
     public sealed class ItemDef : IDef
     {
         public string Id { get; set; }
@@ -22,6 +28,24 @@ namespace HeroTown.Simulation
         public ItemCategory Category { get; set; }
         /// <summary>What a hero pays when consuming it in town.</summary>
         public int Price { get; set; }
+        /// <summary>1 = basic (a berry bowl). Higher-level heroes expect better and mark you down for less.</summary>
+        public int Quality { get; set; } = 1;
+
+        /// <summary>The need this item meets, if any: drinks quench thirst, food sates hunger, potions heal...</summary>
+        public NeedType? Satisfies
+        {
+            get
+            {
+                switch (Category)
+                {
+                    case ItemCategory.Drink: return NeedType.Thirst;
+                    case ItemCategory.Food: return NeedType.Hunger;
+                    case ItemCategory.Potion: return NeedType.Healing;
+                    case ItemCategory.Equipment: return NeedType.Weapon;
+                    default: return null;
+                }
+            }
+        }
     }
 
     public sealed class NodeDef : IDef
@@ -101,6 +125,10 @@ namespace HeroTown.Simulation
 
         /// <summary>Game hours between hero arrivals at an average (3-star) reputation.</summary>
         public float HeroArrivalHours { get; set; } = 2f;
+        /// <summary>After the tutorial: the longest wait for a hero (with no reviews yet).</summary>
+        public float SlowestArrivalHours { get; set; } = 6f;
+        /// <summary>After the tutorial: the shortest wait, however good the reviews.</summary>
+        public float FastestArrivalHours { get; set; } = 1f;
         /// <summary>No new arrivals while this many heroes are already in town.</summary>
         public int MaxHeroesInTown { get; set; } = 4;
         /// <summary>Chance (0..1) that an arrival is a returning hero rather than a new one.</summary>
@@ -151,8 +179,10 @@ namespace HeroTown.Simulation
         public int AttackInterval { get; set; } = 1;
         public bool Ranged { get; set; }
         public CombatRow PreferredRow { get; set; }
-        /// <summary>Item ids the hero must consume before they will fight.</summary>
-        public string[] Needs { get; set; } = Array.Empty<string>();
+        /// <summary>What the hero must have met before they'll fight (any item meeting the need will do).</summary>
+        public NeedType[] Needs { get; set; } = Array.Empty<NeedType>();
+        /// <summary>Lowest item quality the hero is happy with; less still meets the need but costs stars.</summary>
+        public int ExpectedQuality => 1 + (Level - 1) / 3;
         public int Gold { get; set; } = 10;
         /// <summary>Patience lost per game hour while waiting (1 = full meter).</summary>
         public float PatienceDrainPerHour { get; set; } = 0.25f;
