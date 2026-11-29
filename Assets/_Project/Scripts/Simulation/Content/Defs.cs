@@ -200,6 +200,10 @@ namespace HeroTown.Simulation
         /// <summary>Applied to the enemies the card targets.</summary>
         public StatusType Status { get; set; }
         public int StatusAmount { get; set; }
+        /// <summary>One use: playing it loses it for the rest of the battle (it spends stamina on purpose).</summary>
+        public bool Lost { get; set; }
+        /// <summary>Cards put back from the discard pile into the draw pile: recovers stamina (never lost cards).</summary>
+        public int Recover { get; set; }
 
         public bool DealsDamage => DamageMax > 0;
         public bool AffectsEnemies => DealsDamage || Status != StatusType.None;

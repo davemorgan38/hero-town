@@ -24,6 +24,9 @@ namespace HeroTown.Content
         [BoxGroup("Status"), Tooltip("Put on the targeted enemies.")] public StatusType Status;
         [BoxGroup("Status"), MinValue(0), ShowIf(nameof(HasStatus)), Tooltip("Rounds (or bleed damage per round).")] public int StatusAmount = 1;
 
+        [BoxGroup("Stamina"), Tooltip("One use: lost for the rest of the battle once played. Make these strong.")] public bool Lost;
+        [BoxGroup("Stamina"), MinValue(0), Tooltip("Cards put back from the discard pile into the draw pile (recovers stamina; never lost cards).")] public int Recover;
+
         bool HasStatus => Status != StatusType.None;
 
         public CardDef ToSim() => new CardDef
@@ -41,13 +44,15 @@ namespace HeroTown.Content
             WholeParty = WholeParty,
             Status = Status,
             StatusAmount = HasStatus ? StatusAmount : 0,
+            Lost = Lost,
+            Recover = Recover,
         };
 
         public override void Validate(List<string> errors)
         {
             base.Validate(errors);
             if (DamageMax < DamageMin) errors.Add($"{name}: damage max is below min");
-            if (DamageMax == 0 && Block == 0 && Heal == 0 && Status == StatusType.None) errors.Add($"{name}: does nothing");
+            if (DamageMax == 0 && Block == 0 && Heal == 0 && Recover == 0 && Status == StatusType.None) errors.Add($"{name}: does nothing");
             if (string.IsNullOrWhiteSpace(Text)) errors.Add($"{name}: has no card text");
         }
     }

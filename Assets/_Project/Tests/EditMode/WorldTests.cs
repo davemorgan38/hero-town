@@ -130,6 +130,7 @@ namespace HeroTown.Tests
             var battle = session.StartBattle(group, new[] { ReadyHero(hp: 100) });
             for (int i = 0; i < 50 && !battle.DefeatedEnemies.Any() && battle.Outcome == BattleOutcome.Ongoing; i++)
             {
+                if (battle.RestPending) battle.AutoRest();
                 // Hit only the first skeleton, so one falls well before the other.
                 foreach (var card in battle.Hand.Where(c => c.Def.DealsDamage && c.Def.Target == CardTarget.Enemy).ToList())
                     battle.Play(card, battle.Enemies.FirstOrDefault(e => e.Alive));
@@ -231,6 +232,25 @@ namespace HeroTown.Tests
             session.FinishBattle();
             Assert.That(hero.State, Is.EqualTo(HeroState.Leaving), "no apothecary or trading post: off home");
             Assert.That(session.Reviews.Single().Stars, Is.GreaterThanOrEqualTo(4));
+        }
+
+        [Test]
+        public void ExhaustedHeroes_GoHomeAlive_WithNoLoot()
+        {
+            var lastGasp = content.Cards.Add(new CardDef { Id = "test_last_gasp", Name = "Last Gasp", Cost = 0, Text = "-", DamageMin = 1, DamageMax = 1, Lost = true });
+            var hero = ReadyHero(lootChance: 1f, hp: 20);
+            hero.Def.CardIds = new[] { lastGasp.Id };
+            var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            var battle = session.StartBattle(group, new[] { hero });
+            battle.Play(battle.Hand.Single());
+            Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Exhausted));
+            session.FinishBattle();
+
+            Assert.That(hero.State, Is.Not.EqualTo(HeroState.Dead));
+            Assert.That(hero.Loot.IsEmpty, Is.True, "no loot from a fight they didn't finish");
+            Assert.That(session.EnemyGroups, Has.Member(group), "the undead are still there");
+            Run(20f);
+            Assert.That(session.Reviews.Single().Stars, Is.LessThan(5));
         }
 
         [Test]

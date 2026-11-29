@@ -130,6 +130,7 @@ namespace HeroTown.Game
                 case Step.Fight when e.Type == GameEventType.BattleStarted && e.Subject is Battle firstFight:
                     // Brannoc's fight is a lesson, not a gamble: he can be knocked down to 1 HP but never falls.
                     firstFight.HeroesCannotFall = true;
+                    firstFight.UsesStamina = false; // resting and lost cards come later; this fight is about blocking and hitting back
                     break;
                 case Step.InBattle when e.Type == GameEventType.AreaCleared:
                     var review = Session.Reviews.LastOrDefault();
@@ -142,7 +143,7 @@ namespace HeroTown.Game
                         new DialogueLine(Narrator, "Word of Brannoc's review gets around. More heroes will come, and you'll have to look after them yourself for now."),
                     }, () => GoTo(Step.ServeTwo));
                     break;
-                case Step.InBattle when e.Type == GameEventType.BattleLost || e.Type == GameEventType.BattleRetreated:
+                case Step.InBattle when e.Type == GameEventType.BattleLost || e.Type == GameEventType.BattleRetreated || e.Type == GameEventType.BattleExhausted:
                     game.Dialogue.Play(new[]
                     {
                         new DialogueLine(Narrator, e.Type == GameEventType.BattleLost

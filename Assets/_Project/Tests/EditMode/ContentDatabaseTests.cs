@@ -23,6 +23,7 @@ namespace HeroTown.Tests
         {
             for (int i = 0; i < maxRounds && battle.Outcome == BattleOutcome.Ongoing; i++)
             {
+                if (battle.RestPending) battle.AutoRest(); // resting isn't "using cards": always choose something
                 if (useCards) battle.AutoPlay();
                 battle.Fight();
             }

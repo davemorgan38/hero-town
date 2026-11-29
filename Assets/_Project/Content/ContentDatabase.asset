@@ -61,22 +61,28 @@ MonoBehaviour:
   Cards:
   - {fileID: 11400000, guid: e39c0475773be3a4d9db2d6f8fc549bf, type: 2}
   - {fileID: 11400000, guid: fac0511016359d24191e1acbd265d65f, type: 2}
+  - {fileID: 11400000, guid: 418f10ff432b8e0429ed669029aa948a, type: 2}
   - {fileID: 11400000, guid: 1fea1ae582a036c498225f487878b682, type: 2}
   - {fileID: 11400000, guid: 6adb587899662d641879249dfb5f2a33, type: 2}
   - {fileID: 11400000, guid: cbcad258afa44ad42a2bee6a93c0a668, type: 2}
   - {fileID: 11400000, guid: 065b4f4de5398e143bb5f3eb48999685, type: 2}
   - {fileID: 11400000, guid: 8799e97161772c54e8acdff9f6d75e21, type: 2}
   - {fileID: 11400000, guid: 70ffa4a703ddd094fb06fb0fa52ea065, type: 2}
+  - {fileID: 11400000, guid: 8c55fb02e1da5cf4093d548525691bce, type: 2}
   - {fileID: 11400000, guid: 78076635f1429ba44b08b77cea36f6f6, type: 2}
   - {fileID: 11400000, guid: 089e3a63dd031c24c8806abafcae3c68, type: 2}
+  - {fileID: 11400000, guid: e43b1573f3c361e4a8d14edb16956fb4, type: 2}
   - {fileID: 11400000, guid: 8ec667ea65675744ebdb202acad04d5c, type: 2}
   - {fileID: 11400000, guid: 77aceeca9ab7d0f4482e0be748df9235, type: 2}
   - {fileID: 11400000, guid: fafa23f15d036014da20b40686e5c7d1, type: 2}
+  - {fileID: 11400000, guid: d5c8e5f99089c1d40a978d37c63f2022, type: 2}
+  - {fileID: 11400000, guid: 4b0d6fa22f5b1ae4ca1402aee102ac90, type: 2}
   - {fileID: 11400000, guid: c203251bccf4e6f428a53fa0b21775ec, type: 2}
   - {fileID: 11400000, guid: f16a4ef9acc5dde4d9c8ad3216bcec94, type: 2}
   - {fileID: 11400000, guid: 1b747e17606b5fb4c9f9b933c7924430, type: 2}
   - {fileID: 11400000, guid: f1eaa52d39678ab41a3e75dbafd361cd, type: 2}
   - {fileID: 11400000, guid: 893a4787b9dd06e4cb9d4ed22ac9abbb, type: 2}
+  - {fileID: 11400000, guid: 5d87acbce3be8f846b711f82e81028e1, type: 2}
   Heroes:
   - {fileID: 11400000, guid: 4ede8aa51ad84eb45b214685d469f20b, type: 2}
   Enemies:

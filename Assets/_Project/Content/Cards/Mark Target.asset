@@ -25,3 +25,5 @@ MonoBehaviour:
   WholeParty: 0
   Status: 1
   StatusAmount: 2
+  Lost: 0
+  Recover: 0

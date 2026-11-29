@@ -28,6 +28,8 @@ namespace HeroTown.Game.UI
         readonly Label order = Text("", "battle__order");
         readonly Label hint = Text("", "battle__hint");
         readonly Label piles = Text("", "battle__piles");
+        readonly Label restClock = Text("", "battle__rest-clock");
+        readonly VisualElement restPanel = El("panel battle__rest");
         readonly VisualElement actions = El("battle__actions");
 
         readonly Dictionary<CombatUnit, VisualElement> plates = new Dictionary<CombatUnit, VisualElement>();
@@ -67,7 +69,9 @@ namespace HeroTown.Game.UI
                 order,
                 El("battle__field", heroesColumn, log, enemiesColumn),
                 hint,
-                El("battle__bottom", El("battle__energy-box", pips, piles), hand, actions));
+                El("battle__bottom", El("battle__energy-box", pips, piles, restClock), hand, actions),
+                restPanel);
+            UiKit.Show(restPanel, false);
             frame.RegisterCallback<MouseDownEvent>(e =>
             {
                 if (e.button == 1 && selected != null) Select(null);
@@ -155,6 +159,18 @@ namespace HeroTown.Game.UI
                     shownEnemies = battle.Enemies.ToList();
                     foreach (var unit in shownEnemies) shown[unit] = (unit.MaxHp, 0);
                     RebuildUnits();
+                    return 0.6f;
+                case BattleEventType.PartyRest:
+                    return 0.4f;
+                case BattleEventType.CardLost:
+                    Float(e.Source, "Card lost", "float--status");
+                    return 0.35f;
+                case BattleEventType.Recovered:
+                    Float(e.Target, $"+{e.Amount} cards", "float--block");
+                    return 0.3f;
+                case BattleEventType.HeroExhausted:
+                    Float(e.Target, "Exhausted", "float--status");
+                    RefreshPlate(e.Target);
                     return 0.6f;
                 case BattleEventType.RoundStarted:
                     return 0.15f;
@@ -285,7 +301,19 @@ namespace HeroTown.Game.UI
                     chips.Add(Chip(label, text, label.StartsWith("Weak") ? "chip--weak" : "chip--trait"));
             if (chips.childCount > 0) plate.Add(chips);
 
-            if (unit.IsHero && alive)
+            if (unit.IsHero && alive && battle.UsesStamina)
+            {
+                int left = battle.CardsLeft(unit);
+                var stamina = Progress(unit.StartingCards == 0 ? 0 : (float)left / unit.StartingCards, "unit__stamina");
+                stamina.tooltip = "Stamina: cards this hero has left. Lost cards don't come back; at none they're exhausted.";
+                plate.Add(El("row unit__stamina-row", Text($"Cards {left}/{unit.StartingCards}", "unit__stamina-text"), stamina));
+            }
+            if (unit.IsHero && alive && unit.Exhausted)
+            {
+                plate.AddToClassList("unit--exhausted");
+                plate.Add(Text("Exhausted: out of cards, out of the fight", "unit__info"));
+            }
+            else if (unit.IsHero && alive)
             {
                 string reach = unit.CanReach ? $"Own attack {unit.Attack}-{unit.Attack + 1} {unit.AttackType}" : "Can't reach from the back row";
                 plate.Add(Text($"{reach}   ·   {unit.Row} row   ·   Speed {unit.Speed}", "unit__info"));
@@ -358,7 +386,15 @@ namespace HeroTown.Game.UI
         {
             pips.Clear();
             for (int i = 0; i < battle.MaxEnergy; i++) pips.Add(El(i < battle.Energy ? "pip pip--full" : "pip"));
-            piles.text = $"Draw {battle.DrawPileCount}   ·   Discard {battle.DiscardCount}";
+            piles.text = battle.UsesStamina
+                ? $"Deck {battle.DrawPileCount}  ·  Discard {battle.DiscardCount}  ·  Lost {battle.LostCount}"
+                : $"Draw {battle.DrawPileCount}   ·   Discard {battle.DiscardCount}";
+            UiKit.Show(restClock, battle.UsesStamina && battle.Outcome == BattleOutcome.Ongoing);
+            int rounds = battle.RoundsUntilRest;
+            restClock.text = battle.RestPending ? "Resting" : rounds <= 0 ? "Rest next round" : rounds == 1 ? "Rest after this round" : $"Rest in {rounds} rounds";
+            restClock.EnableInClassList("battle__rest-clock--soon", !battle.RestPending && rounds <= 1);
+            restClock.tooltip = "When the deck runs out the party rests: you choose one card to lose for the rest of the battle, and the discard pile is shuffled into a new deck.";
+            RebuildRest();
 
             hand.Clear();
             bool over = battle.Outcome != BattleOutcome.Ongoing && !PlayingBack;
@@ -370,9 +406,9 @@ namespace HeroTown.Game.UI
                 foreach (var owner in owners)
                 {
                     var cards = battle.Hand.Where(c => c.Owner == owner).ToList();
-                    if (owner != null && !owner.Alive && cards.Count == 0) continue;
+                    if (owner != null && !owner.Fighting && cards.Count == 0) continue;
                     var group = El("hgroup");
-                    var banner = Text(owner == null ? "You" : owner.Alive ? owner.Name : $"{owner.Name} (fallen)", "hgroup__banner");
+                    var banner = Text(owner == null ? "You" : !owner.Alive ? $"{owner.Name} (fallen)" : owner.Exhausted ? $"{owner.Name} (exhausted)" : owner.Name, "hgroup__banner");
                     banner.style.backgroundColor = ColourOf(owner);
                     group.Add(banner);
                     var row = El("hgroup__cards");
@@ -394,13 +430,71 @@ namespace HeroTown.Game.UI
                     hand.Add(group);
                 }
             }
-            hint.text = selected != null ? $"Choose an enemy for {selected.Def.Name}  (right-click to cancel)"
+            hint.text = battle.RestPending && !Busy ? "The party is resting: choose the cards each hero loses, then press Rest."
+                : selected != null ? $"Choose an enemy for {selected.Def.Name}  (right-click to cancel)"
                 : battle.Outcome != BattleOutcome.Ongoing || Busy ? string.Empty
                 : battle.Energy > 0 && battle.Hand.Any(battle.CanPlay) ? "Play cards, then press Fight! to play out the round."
                 : "Out of moves. Press Fight!";
             string advice = Busy ? null : coach?.Invoke(battle);
             if (!string.IsNullOrEmpty(advice)) tip.text = advice;
             UiKit.Show(tip, coach != null && battle.Outcome == BattleOutcome.Ongoing);
+        }
+
+        /// <summary>The rest: the deck has run out, and each hero chooses one of two cards to lose.</summary>
+        void RebuildRest()
+        {
+            bool show = battle.RestPending && !Busy && battle.Outcome == BattleOutcome.Ongoing;
+            UiKit.Show(restPanel, show);
+            restPanel.Clear();
+            if (!show) return;
+            restPanel.Add(Text("THE PARTY RESTS", "objective__label"));
+            restPanel.Add(Text(battle.RestLossesPerHero == 1 ? "Each hero loses one card" : $"Each hero loses {battle.RestLossesPerHero} cards", "title"));
+            restPanel.Add(Text($"The deck has run out. Choose {(battle.RestLossesPerHero == 1 ? "one card" : battle.RestLossesPerHero + " cards")} for each hero to lose for the rest of this battle; "
+                + "everything else is shuffled into a new deck. A hero with no cards left is exhausted.", "subtle battle__rest-text"));
+            var row = El("battle__rest-cards");
+            foreach (var hero in battle.RestingHeroes)
+            {
+                var group = El("battle__rest-hero");
+                var banner = Text(hero.Name, "hgroup__banner");
+                banner.style.backgroundColor = ColourOf(hero);
+                group.Add(banner);
+                var cards = El("row");
+                var picks = battle.RestPicksFor(hero);
+                foreach (var card in battle.RestChoices.Where(c => c.Owner == hero))
+                {
+                    var el = BuildCard(card);
+                    el.EnableInClassList("bcard--to-lose", picks.Contains(card));
+                    el.EnableInClassList("bcard--kept", picks.Count == battle.RestLossesFor(hero) && !picks.Contains(card));
+                    if (picks.Contains(card)) el.Add(Text("LOSE", "bcard__lose-tag"));
+                    el.RegisterCallback<ClickEvent>(_ => ChooseLost(card));
+                    cards.Add(el);
+                }
+                group.Add(cards);
+                int left = battle.CardsLeft(hero) - battle.RestLossesFor(hero);
+                group.Add(Text(left <= 0 ? $"{hero.Name} will be exhausted!" : $"{hero.Name} keeps {left}", left <= 0 ? "battle__rest-note battle__rest-note--warn" : "battle__rest-note"));
+                row.Add(group);
+            }
+            restPanel.Add(row);
+            var rest = Btn(battle.RestReady ? "Rest" : "Choose cards for each hero", FinishRest, "btn btn--fight battle__rest-button");
+            rest.SetEnabled(battle.RestReady);
+            restPanel.Add(rest);
+        }
+
+        /// <summary>Same as clicking a card in the rest panel: marks it as the one its hero loses.</summary>
+        public void ChooseLost(CardInstance card)
+        {
+            if (Busy || !battle.ChooseLost(card)) return;
+            RebuildRest();
+        }
+
+        /// <summary>Same as pressing Rest: loses the chosen cards and draws the new hand.</summary>
+        public void FinishRest()
+        {
+            if (Busy || !battle.FinishRest()) return;
+            wait = 0f;
+            RebuildUnits();
+            RebuildHand();
+            RebuildActions();
         }
 
         VisualElement BuildCard(CardInstance card)
@@ -411,6 +505,11 @@ namespace HeroTown.Game.UI
             el.Add(El("bcard__head", Text(def.Cost.ToString(), "bcard__cost"), Text(def.Name, "bcard__name")));
             el.Add(Text(Summary(def, power, card.Owner?.Name), "bcard__summary"));
             el.Add(Text(def.Text, "bcard__text"));
+            if (def.Lost && battle.UsesStamina)
+            {
+                el.AddToClassList("bcard--lost");
+                el.Add(Text("ONE USE", "bcard__lost-tag"));
+            }
             var stripe = Text(card.OwnerName, "bcard__owner");
             stripe.style.backgroundColor = ColourOf(card.Owner);
             el.Add(stripe);
@@ -429,6 +528,7 @@ namespace HeroTown.Game.UI
             }
             if (def.Block > 0) parts.Add(def.WholeParty || owner == null ? $"Block all {def.Block + power}" : $"Block {owner} {def.Block + power}");
             if (def.Heal > 0) parts.Add(def.WholeParty || owner == null ? $"Heal all {def.Heal + power}" : $"Heal {owner} {def.Heal + power}");
+            if (def.Recover > 0) parts.Add($"Recover {def.Recover}");
             if (def.Status != StatusType.None) parts.Add(StatusLabel(def.Status, def.StatusAmount) + (!def.DealsDamage && def.Target == CardTarget.AllEnemies ? " (all)" : string.Empty));
             return string.Join("\n", parts);
         }
@@ -439,7 +539,7 @@ namespace HeroTown.Game.UI
             if (battle.Outcome == BattleOutcome.Ongoing)
             {
                 var fight = Btn("Fight!", PressFight, "btn btn--fight");
-                fight.SetEnabled(!Busy);
+                fight.SetEnabled(!Busy && !battle.RestPending);
                 actions.Add(fight);
                 var retreat = Btn("Retreat", () =>
                 {
@@ -452,7 +552,7 @@ namespace HeroTown.Game.UI
             }
             else if (!PlayingBack)
             {
-                string result = battle.Outcome == BattleOutcome.Victory ? "Victory!" : battle.Outcome == BattleOutcome.Defeat ? "Defeat..." : "Retreated";
+                string result = battle.Outcome == BattleOutcome.Victory ? "Victory!" : battle.Outcome == BattleOutcome.Defeat ? "Defeat..." : battle.Outcome == BattleOutcome.Exhausted ? "Exhausted" : "Retreated";
                 actions.Add(Text(result, "battle__result " + (battle.Outcome == BattleOutcome.Victory ? "battle__result--win" : "battle__result--loss")));
                 actions.Add(Btn("Continue", () =>
                 {
