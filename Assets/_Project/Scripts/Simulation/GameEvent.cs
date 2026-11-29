@@ -16,6 +16,8 @@ namespace HeroTown.Simulation
         BattleWon,
         BattleLost,
         BattleRetreated,
+        /// <summary>The heroes ran out of cards: a soft loss, everyone alive goes home.</summary>
+        BattleExhausted,
         AreaCleared,
         ReviewPosted,
         WorkerArrived,

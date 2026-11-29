@@ -26,8 +26,12 @@ MonoBehaviour:
   Cards:
   - {fileID: 11400000, guid: 78076635f1429ba44b08b77cea36f6f6, type: 2}
   - {fileID: 11400000, guid: 78076635f1429ba44b08b77cea36f6f6, type: 2}
+  - {fileID: 11400000, guid: 78076635f1429ba44b08b77cea36f6f6, type: 2}
+  - {fileID: 11400000, guid: 70ffa4a703ddd094fb06fb0fa52ea065, type: 2}
   - {fileID: 11400000, guid: 70ffa4a703ddd094fb06fb0fa52ea065, type: 2}
   - {fileID: 11400000, guid: fac0511016359d24191e1acbd265d65f, type: 2}
+  - {fileID: 11400000, guid: fac0511016359d24191e1acbd265d65f, type: 2}
+  - {fileID: 11400000, guid: e43b1573f3c361e4a8d14edb16956fb4, type: 2}
   PatienceDrainPerHour: 0.45
   LootChance: 0.15
   Colour: {r: 0.55, g: 0.3, b: 0.8, a: 1}

@@ -1360,3 +1360,153 @@
 .blueprint__hint {
     font-size: 12px;
 }
+
+/* stamina */
+
+.battle__rest-clock {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(200, 215, 240);
+    margin-top: 4px;
+}
+
+.battle__rest-clock--soon {
+    color: rgb(255, 190, 110);
+}
+
+.unit__stamina-row {
+    align-items: center;
+    margin-top: 2px;
+}
+
+.unit__stamina-text {
+    font-size: 11px;
+    color: rgb(200, 215, 240);
+    width: 70px;
+}
+
+.unit__stamina {
+    flex-grow: 1;
+    height: 7px;
+    margin: 0;
+}
+
+.unit__stamina .progress__fill {
+    background-color: rgb(110, 160, 230);
+}
+
+.unit--exhausted {
+    opacity: 0.5;
+}
+
+.bcard--lost {
+    border-color: rgb(170, 110, 200);
+}
+
+.bcard__lost-tag {
+    position: absolute;
+    top: 42px;
+    right: 4px;
+    font-size: 9px;
+    -unity-font-style: bold;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background-color: rgb(140, 80, 170);
+    color: rgb(255, 245, 255);
+}
+
+.battle__rest {
+    position: absolute;
+    left: 50%;
+    top: 22%;
+    translate: -50% 0;
+    width: 560px;
+    padding: 14px 18px;
+    align-items: center;
+    border-color: rgb(140, 170, 230);
+}
+
+.battle__rest-text {
+    -unity-text-align: middle-center;
+    margin-bottom: 10px;
+}
+
+.battle__rest-cards {
+    flex-direction: row;
+    justify-content: center;
+}
+
+.battle__rest-option {
+    align-items: center;
+    margin: 0 6px;
+}
+
+.battle__rest-note {
+    font-size: 12px;
+    color: rgb(200, 215, 240);
+    margin-top: 4px;
+}
+
+/* keep card headers and owner strips their size when the text is long */
+.bcard__head,
+.bcard__owner {
+    flex-shrink: 0;
+}
+
+.bcard__summary {
+    flex-shrink: 0;
+}
+
+.bcard__text {
+    flex-shrink: 1;
+    overflow: hidden;
+}
+
+.battle__rest {
+    width: auto;
+    min-width: 560px;
+}
+
+.battle__rest-hero {
+    align-items: center;
+    margin: 0 10px;
+}
+
+.bcard--to-lose {
+    border-color: rgb(230, 90, 70);
+    opacity: 0.75;
+}
+
+.bcard--kept {
+    border-color: rgb(150, 220, 120);
+}
+
+.bcard__lose-tag {
+    position: absolute;
+    top: 70px;
+    left: 0;
+    right: 0;
+    -unity-text-align: middle-center;
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgb(255, 255, 255);
+    background-color: rgba(200, 60, 45, 0.9);
+    rotate: -12deg;
+}
+
+.battle__rest-note--warn {
+    color: rgb(255, 140, 110);
+    -unity-font-style: bold;
+}
+
+.battle__rest-button {
+    margin-top: 10px;
+    width: 300px;
+}
+
+.battle__rest-button {
+    width: auto;
+    min-width: 240px;
+    font-size: 20px;
+    padding: 10px 18px;
+}

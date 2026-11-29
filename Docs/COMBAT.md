@@ -92,3 +92,50 @@ Heroes keep a small automatic attack; no general misses (only trait dodges); 2D 
 - Weapon types sold in town feeding into damage types.
 - An Auto button (the auto-play logic exists: `Battle.AutoPlay`).
 - A 3D battle scene with real models.
+
+# Third pass: stamina, combos and signature cards (plan)
+
+Agreed in discussion; built in this order. Status of each step is noted.
+
+## 1. Stamina (built)
+- **Every hero brings a deck of about 8 cards**, shuffled into the party's shared deck. Each round the party draws a hand (3 + 1 per hero still fighting) and gets energy (2 + 1 per hero, up to 5). Cards you don't play are discarded at the end of the round, so **hand size sets the stamina clock** and **energy sets the tempo**: how much you get out of each hand.
+- **Resting**: when the draw pile is empty at the start of a round, the party rests. **Every hero still fighting loses two of their own cards**: three of each hero's cards are shown, you pick two per hero (click again to un-pick), then press Rest. Everything else is shuffled into a new draw pile. (Losing one card per hero keeps every hero on the same clock: with one card per party, bigger parties had far more stamina per hero.) The screen shows how many rounds until the next rest.
+- **One-shot cards** are strong but marked *Lost*: playing one sends it straight to the lost pile. Lost cards never come back (except, later, a Ratfolk's signature card).
+- **Exhaustion**: a hero with no cards left anywhere (deck, hand or discard) is exhausted. They stop fighting and the enemies ignore them. If every hero still standing is exhausted, the battle ends in a **soft loss**: everyone alive goes home, there is **no loot**, the review is poor (2 stars), and they can still spend their gold on healing before they leave. Heroes at 0 HP are still gone for good. A fallen hero's cards are lost straight away.
+- **Recovering stamina**: some support cards (the Cleric's *Renew*) put cards from the discard pile back into the draw pile, pushing the next rest further away. They never touch lost cards.
+- **Energy and card draw**: extra energy is pure tempo (play more of the hand you already drew). Drawing extra cards brings the next rest closer, so draw effects are costly by design.
+- **Built as described.** Decks are 8 cards per class: the old cards doubled up, plus one one-shot card each (Whirlwind, Assassinate, Rain of Arrows, Meteor, Holy Nova) and the Cleric's *Renew*. The tutorial's first fight leaves stamina off.
+- **Balance finding:** in today's fights heroes run out of HP long before they run out of cards: exhaustion is 0-1% even against big groups, and a smaller hand only made fights harder. For stamina to matter, fights need to be longer and less lethal (more enemy HP, less damage per hit), or bigger enemy groups need waves that keep coming. To decide. Losing one card per hero didn't change that on its own (still 0-2%). A test with enemies on double HP and half damage stretched fights to 6-14 rounds and exhaustion rose to 8-17% in long fights, but win rates collapsed (regenerating zombies become walls), so a real retune is needed rather than a blunt multiplier. **Decision: lose 2 of 3 per hero, with today's enemies.** That makes exhaustion a real risk (4-7%) in mid-size and long fights while short fights end before the first rest; a solo hero's deck lasts about 6-7 rounds. (Both numbers are settings on the battle.) The bigger enemy retune waits for combos and the Hold slot.
+
+## 2. Combos and the Hold slot (next)
+- Setup-and-payoff through statuses: e.g. Backstab +4 against a Vulnerable enemy, Fighter cards that double against a Stunned one, a Ranger card dealing damage based on Bleed.
+- Chain bonuses: "if you played a Blunt card this round, +2 Slash", "costs 0 if another hero played a card first".
+- New combo statuses, starting with **Staggered** (applied by Blunt, spent by Slash).
+- Combo text on cards and a glow on cards whose combo is live.
+- **One Hold slot for the whole party**: keep one card from this round's hand into the next. Later, a combat tech tree could unlock a second slot.
+
+## 3. Support classes (after that)
+- Healers heal HP and stamina (the discard pile, never lost cards). A Bard-type class for energy ("+1 energy now", "next card costs 1 less").
+
+## 4. Signature cards and species (later)
+- Each hero gets one *Lost* signature card: the **class gives the base effect**, the **species adds a twist**, so a few pieces of data make every combination different.
+- New species unlock by visiting a new biome for the first time, by the town's rating, or (later) through the tech tree. Start with about 3; roughly double by mid-game.
+
+### Species list (draft, to review)
+| Species | Signature twist | Suggested unlock |
+|---|---|---|
+| Human | *Adaptable*: the first time it's played it returns to the discard pile instead of being lost | Start |
+| Dwarf | *Stubborn*: every hero also gains block | Start |
+| Halfling | *Lucky*: costs 0 and always crits | Start |
+| Elf | *Graceful*: return 2 cards from discard to hand (more turns, not a faster clock) | Town rating 3★ |
+| Gnome | *Tinkerer*: puts a one-use copy into the discard pile | Town rating 3★ |
+| Orc | *Brutal*: +50% damage, costs the hero 3 HP | Tech tree (arena / war camp) |
+| Tiefling | *Infernal*: also makes enemies Vulnerable and burns them | Tech tree or 4★ |
+| Sylvan (treefolk) | *Rooted*: big block for the party and draws attacks to this hero | First visit to a Forest |
+| Lizardfolk | *Cold-blooded*: heals over the next 3 rounds | First visit to a Marsh |
+| Minotaur | *Trample*: stuns every enemy in the front row | First visit to the Hills |
+| Stoneborn (living rock) | *Unyielding*: can't drop below 1 HP this round | First visit to the Mountains |
+| Catfolk | *Pounce*: acts first next round, with extra damage | Town rating 4★ |
+| Ratfolk | *Scavenger*: returns one lost card (the only way back) | Tech tree (trade / thieves) |
+| Owlfolk | *Foresight*: look at and reorder the next 3 cards; an extra Hold slot this round | Tech tree (library / arcane) |
+| Revenant (freed undead) | *Deathless*: stronger the lower its HP; shrugs off undead tricks | First Necropolis visit, or a late story beat |

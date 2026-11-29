@@ -4,7 +4,8 @@ using System.Linq;
 
 namespace HeroTown.Simulation
 {
-    public enum BattleOutcome { Ongoing, Victory, Defeat, Retreated }
+    /// <summary>How a fight ended. Exhausted is the soft loss: the heroes ran out of cards and went home alive.</summary>
+    public enum BattleOutcome { Ongoing, Victory, Defeat, Retreated, Exhausted }
 
     public sealed class CombatUnit
     {
@@ -39,6 +40,12 @@ namespace HeroTown.Simulation
         internal int StunImmune;
         public bool ShrugsOffStun => StunImmune > 0;
 
+        /// <summary>Out of cards: has dropped out of the fight (alive, and ignored by the enemies).</summary>
+        public bool Exhausted { get; internal set; }
+        /// <summary>Alive and still in the fight.</summary>
+        public bool Fighting => Alive && !Exhausted;
+        /// <summary>How many cards this hero brought to the fight (for the stamina bar).</summary>
+        public int StartingCards { get; internal set; }
         public bool Alive => Hp > 0;
         public bool CanReach => Ranged || Row == CombatRow.Front;
         public EnemyMove NextMove =>
@@ -126,6 +133,9 @@ namespace HeroTown.Simulation
     {
         RoundStarted, CardPlayed, Hit, Dodged, Healed, BlockGained, StatusApplied, StatusDamage,
         Regenerated, Stunned, Rested, Died, Summoned, WaveStarted, Victory, Defeat, Retreated,
+        /// <summary>The party rests: the draw pile ran out and a card must be lost.</summary>
+        PartyRest,
+        CardLost, Recovered, HeroExhausted, Exhausted,
     }
 
     /// <summary>How well a hit landed against the target's resistances.</summary>
@@ -160,10 +170,36 @@ namespace HeroTown.Simulation
     /// </summary>
     public sealed class Battle
     {
-        /// <summary>Energy each round: 3 for a lone hero, one more for each extra hero (up to 5).</summary>
-        public int MaxEnergy { get; }
-        /// <summary>Cards drawn each round: 5 for a lone hero, one more for each extra hero (up to 7).</summary>
-        public int HandSize { get; }
+        /// <summary>Heroes still in the fight (alive and not exhausted). At least 1, for the sums below.</summary>
+        int ActiveHeroes => Math.Max(1, Heroes.Count(h => h.Fighting));
+        /// <summary>Energy each round: 3 for a lone hero, one more for each extra hero still fighting (up to 5).</summary>
+        public int MaxEnergy => Math.Min(5, 2 + ActiveHeroes);
+        /// <summary>Cards drawn each round: 4 for a lone hero, one more for each extra hero still fighting (up to 7).</summary>
+        public int HandSize => Math.Min(7, 3 + ActiveHeroes);
+
+        /// <summary>
+        /// Stamina rules (on by default): when the draw pile runs dry the party rests and loses a card of your
+        /// choice; one-shot cards are lost when played; heroes out of cards are exhausted. Off, the discard pile is
+        /// simply reshuffled (tests of other rules, and the tutorial's first fight).
+        /// </summary>
+        public bool UsesStamina { get; set; } = true;
+        /// <summary>Waiting for the player to choose which card to lose (see <see cref="RestChoices"/>).</summary>
+        public bool RestPending { get; private set; }
+        public IReadOnlyList<CardInstance> RestChoices => restChoices;
+        readonly List<CardInstance> restChoices = new List<CardInstance>();
+        /// <summary>Cards shown for each hero when resting; they lose one of them.</summary>
+        public int RestChoicesPerHero { get; set; } = 3;
+        /// <summary>Cards each hero loses when the party rests (chosen from <see cref="RestChoicesPerHero"/>).</summary>
+        public int RestLossesPerHero { get; set; } = 2;
+        readonly Dictionary<CombatUnit, List<CardInstance>> restPicks = new Dictionary<CombatUnit, List<CardInstance>>();
+        readonly List<CardInstance> lost = new List<CardInstance>();
+        public int LostCount => lost.Count;
+        /// <summary>Rounds the draw pile still covers; at 0 the party rests at the start of the next round.</summary>
+        public int RoundsUntilRest => (int)Math.Ceiling(drawPile.Count / (float)HandSize);
+
+        /// <summary>Cards this hero still has anywhere but the lost pile.</summary>
+        public int CardsLeft(CombatUnit hero) =>
+            drawPile.Count(c => c.Owner == hero) + discard.Count(c => c.Owner == hero) + Hand.Count(c => c.Owner == hero);
         /// <summary>Chance of a double-damage critical hit. Tests turn it off to check exact numbers.</summary>
         public float CritChance { get; set; } = 0.1f;
 
@@ -209,6 +245,7 @@ namespace HeroTown.Simulation
                 Heroes.Add(unit);
                 foreach (var cardId in hero.Def.CardIds)
                     if (content.Cards.TryGet(cardId, out var card)) drawPile.Add(new CardInstance(card, unit));
+                unit.StartingCards = drawPile.Count(c => c.Owner == unit);
             }
             foreach (var cardId in content.PlayerCardIds)
                 if (content.Cards.TryGet(cardId, out var card)) drawPile.Add(new CardInstance(card, null));
@@ -219,8 +256,6 @@ namespace HeroTown.Simulation
             for (int i = 0; i < members.Count; i += size) waves.Enqueue(members.Skip(i).Take(size).ToList());
             WaveCount = waves.Count;
             if (Heroes.Count == 0) throw new ArgumentException("A battle needs at least one hero");
-            MaxEnergy = Math.Min(5, 2 + Heroes.Count);
-            HandSize = Math.Min(7, 4 + Heroes.Count);
             if (WaveCount == 0) throw new ArgumentException("A battle needs at least one enemy");
 
             Shuffle(drawPile);
@@ -232,7 +267,7 @@ namespace HeroTown.Simulation
         // ---------- cards ----------
 
         public bool CanPlay(CardInstance card) =>
-            Outcome == BattleOutcome.Ongoing && Hand.Contains(card) && Energy >= card.Def.Cost && (card.Owner == null || card.Owner.Alive);
+            Outcome == BattleOutcome.Ongoing && !RestPending && Hand.Contains(card) && Energy >= card.Def.Cost && (card.Owner == null || card.Owner.Fighting);
 
         /// <summary>Plays a card. Enemy-targeting cards hit <paramref name="target"/>, or the first enemy standing.</summary>
         public bool Play(CardInstance card, CombatUnit target = null)
@@ -242,8 +277,9 @@ namespace HeroTown.Simulation
             var owner = card.Owner;
             Energy -= def.Cost;
             Hand.Remove(card);
-            discard.Add(card);
-            Add(new BattleEvent { Type = BattleEventType.CardPlayed, Source = owner, Card = def, Text = $"{card.OwnerName}: {def.Name}." });
+            if (def.Lost && UsesStamina) lost.Add(card);
+            else discard.Add(card);
+            Add(new BattleEvent { Type = BattleEventType.CardPlayed, Source = owner, Card = def, Text = $"{card.OwnerName}: {def.Name}." + (def.Lost && UsesStamina ? " (used up)" : string.Empty) });
 
             int power = owner?.CardPower ?? 0;
             if (def.AffectsEnemies)
@@ -258,12 +294,14 @@ namespace HeroTown.Simulation
                 }
             }
 
-            var party = def.WholeParty || owner == null ? Heroes.Where(h => h.Alive).ToList() : new List<CombatUnit> { owner };
+            var party = def.WholeParty || owner == null ? Heroes.Where(h => h.Fighting).ToList() : new List<CombatUnit> { owner };
             if (def.Block > 0)
                 foreach (var hero in party) GainBlock(hero, def.Block + power);
             if (def.Heal > 0)
                 foreach (var hero in party) Heal(hero, def.Heal + power);
 
+            if (def.Recover > 0) Recover(owner, def.Recover);
+            CheckExhaustion();
             CheckOutcome();
             return true;
         }
@@ -274,6 +312,7 @@ namespace HeroTown.Simulation
         /// </summary>
         public void AutoPlay()
         {
+            if (RestPending) AutoRest();
             while (Outcome == BattleOutcome.Ongoing)
             {
                 CardInstance best = null;
@@ -283,6 +322,7 @@ namespace HeroTown.Simulation
                 {
                     var (score, target) = Score(card);
                     score /= Math.Max(0.5f, card.Def.Cost);
+                    if (card.Def.Lost && UsesStamina && !Worth(card, score)) continue; // save one-shot cards for when they matter
                     if (score > bestScore)
                     {
                         bestScore = score;
@@ -330,7 +370,17 @@ namespace HeroTown.Simulation
                 foreach (var hero in party) score += Math.Min(def.Block + power, Math.Max(0, IncomingDamage(hero) - hero.Block)) * 1.1f;
             if (def.Heal > 0)
                 foreach (var hero in party) score += Math.Min(def.Heal + power, hero.MaxHp - hero.Hp) * 0.8f;
+            if (def.Recover > 0 && UsesStamina) score += Math.Min(def.Recover, discard.Count) * (RoundsUntilRest <= 1 ? 2.5f : 1f);
             return (score, target);
+        }
+
+        /// <summary>A one-shot card is worth spending when it finishes the fight, saves a hero, or the party is running low.</summary>
+        bool Worth(CardInstance card, float score)
+        {
+            int enemyHp = Enemies.Where(e => e.Alive).Sum(e => e.Hp + e.Block) + waves.Sum(w => w.Sum(s => s.MaxHp));
+            bool lowStamina = drawPile.Count + discard.Count < HandSize * 2;
+            bool heroInDanger = Heroes.Any(h => h.Fighting && IncomingDamage(h) >= h.Hp + h.Block);
+            return score >= enemyHp * 0.6f || lowStamina || heroInDanger || score >= 12f;
         }
 
         /// <summary>Most damage the enemies say they'll deal to this hero this round.</summary>
@@ -365,7 +415,7 @@ namespace HeroTown.Simulation
         {
             var move = enemy.NextMove;
             enemy.IntentTarget = move.Kind != EnemyMoveKind.Attack || move.Target == MoveTarget.AllHeroes ? null
-                : move.Target == MoveTarget.Back ? Heroes.FirstOrDefault(h => h.Alive && h.Row == CombatRow.Back) ?? FrontTarget(Heroes)
+                : move.Target == MoveTarget.Back ? Heroes.FirstOrDefault(h => h.Fighting && h.Row == CombatRow.Back) ?? FrontTarget(Heroes)
                 : FrontTarget(Heroes);
         }
 
@@ -374,9 +424,9 @@ namespace HeroTown.Simulation
         /// <summary>Plays out the round: everyone acts in speed order, then end-of-round effects, then a new hand.</summary>
         public void Fight()
         {
-            if (Outcome != BattleOutcome.Ongoing) return;
+            if (Outcome != BattleOutcome.Ongoing || RestPending) return;
 
-            var order = Heroes.Concat(Enemies).Where(u => u.Alive)
+            var order = Heroes.Concat(Enemies).Where(u => u.Fighting)
                 .Select((u, i) => (u, i))
                 .OrderByDescending(x => x.u.Speed).ThenBy(x => x.u.IsHero ? 0 : 1).ThenBy(x => x.i)
                 .Select(x => x.u).ToList();
@@ -384,7 +434,7 @@ namespace HeroTown.Simulation
             foreach (var unit in order)
             {
                 if (Outcome != BattleOutcome.Ongoing) return;
-                if (!unit.Alive || (!unit.IsHero && !Enemies.Contains(unit))) continue;
+                if (!unit.Fighting || (!unit.IsHero && !Enemies.Contains(unit))) continue;
                 if (unit.StatusOf(StatusType.Stun) > 0)
                 {
                     unit.ReduceStatus(StatusType.Stun);
@@ -418,22 +468,164 @@ namespace HeroTown.Simulation
         void StartRound()
         {
             Round++;
+            foreach (var enemy in Enemies.Where(e => e.Alive)) PickIntentTarget(enemy);
+            if (Round > 1) Add(new BattleEvent { Type = BattleEventType.RoundStarted, Text = $"Round {Round}." });
+            // Out of cards to draw: rest first (the hand is drawn once a card has been chosen to lose).
+            if (UsesStamina && drawPile.Count == 0 && Round > 1)
+            {
+                BeginRest();
+                return;
+            }
+            DrawHand();
+        }
+
+        void DrawHand()
+        {
             Energy = MaxEnergy;
             for (int i = 0; i < HandSize; i++)
             {
-                if (drawPile.Count == 0)
+                if (drawPile.Count == 0 && !UsesStamina)
                 {
                     drawPile.AddRange(discard);
                     discard.Clear();
                     Shuffle(drawPile);
                 }
-                if (drawPile.Count == 0) break;
-                // Cards of fallen heroes are useless; leave them in the deck to clog the hand.
+                if (drawPile.Count == 0) break; // with stamina, a short hand: the rest comes next round
                 Hand.Add(drawPile[drawPile.Count - 1]);
                 drawPile.RemoveAt(drawPile.Count - 1);
             }
-            foreach (var enemy in Enemies.Where(e => e.Alive)) PickIntentTarget(enemy);
-            if (Round > 1) Add(new BattleEvent { Type = BattleEventType.RoundStarted, Text = $"Round {Round}." });
+        }
+
+        // ---------- stamina ----------
+
+        void BeginRest()
+        {
+            if (discard.Count == 0)
+            {
+                // Nothing left at all: everyone still standing is spent.
+                CheckExhaustion();
+                CheckOutcome();
+                return;
+            }
+            RestPending = true;
+            Energy = 0;
+            restChoices.Clear();
+            restPicks.Clear();
+            // Every hero still fighting loses one of their own cards: two of theirs are shown to choose between.
+            foreach (var hero in Heroes.Where(h => h.Fighting))
+                restChoices.AddRange(discard.Where(c => c.Owner == hero).OrderBy(_ => rng.Next()).Take(RestChoicesPerHero));
+            if (restChoices.Count == 0)
+            {
+                // Only your own cards left (they're never lost to resting): just reshuffle.
+                RestPending = false;
+                drawPile.AddRange(discard);
+                discard.Clear();
+                Shuffle(drawPile);
+                DrawHand();
+                return;
+            }
+            Add(new BattleEvent { Type = BattleEventType.PartyRest, Text = RestLossesPerHero == 1 ? "The party rests. Each hero loses one card for the rest of the battle." : $"The party rests. Each hero loses {RestLossesPerHero} cards for the rest of the battle." });
+        }
+
+        /// <summary>Heroes who must lose a card in this rest (those with cards shown).</summary>
+        public IEnumerable<CombatUnit> RestingHeroes => restChoices.Select(c => c.Owner).Where(o => o != null).Distinct();
+
+        /// <summary>The card chosen so far for this hero to lose in the current rest (null if none yet).</summary>
+        public IReadOnlyList<CardInstance> RestPicksFor(CombatUnit hero) =>
+            restPicks.TryGetValue(hero, out var picks) ? picks : (IReadOnlyList<CardInstance>)Array.Empty<CardInstance>();
+
+        /// <summary>How many cards this hero must lose in the current rest (fewer if fewer were shown).</summary>
+        public int RestLossesFor(CombatUnit hero) => Math.Min(RestLossesPerHero, restChoices.Count(c => c.Owner == hero));
+
+        /// <summary>Every resting hero has a card chosen, so <see cref="FinishRest"/> can go ahead.</summary>
+        public bool RestReady => RestPending && RestingHeroes.All(h => RestPicksFor(h).Count == RestLossesFor(h));
+
+        /// <summary>Chooses <paramref name="card"/> (one of <see cref="RestChoices"/>) as the card its hero loses; can be changed until the rest finishes.</summary>
+        public bool ChooseLost(CardInstance card)
+        {
+            if (!RestPending || card.Owner == null || !restChoices.Contains(card)) return false;
+            // Clicking toggles; picking more than the hero must lose drops their earliest pick.
+            if (!restPicks.TryGetValue(card.Owner, out var picks)) restPicks[card.Owner] = picks = new List<CardInstance>();
+            if (picks.Remove(card)) return true;
+            picks.Add(card);
+            while (picks.Count > RestLossesFor(card.Owner)) picks.RemoveAt(0);
+            return true;
+        }
+
+        /// <summary>
+        /// Finishes a rest: each chosen card is lost for the rest of the battle, the discard pile becomes the new
+        /// draw pile, and the round's hand is drawn.
+        /// </summary>
+        public bool FinishRest()
+        {
+            if (!RestReady) return false;
+            RestPending = false;
+            foreach (var card in restPicks.Values.SelectMany(p => p))
+            {
+                discard.Remove(card);
+                Lose(card, $"{card.OwnerName}'s {card.Def.Name} is lost for this battle.");
+            }
+            restChoices.Clear();
+            restPicks.Clear();
+            drawPile.AddRange(discard);
+            discard.Clear();
+            Shuffle(drawPile);
+            CheckExhaustion();
+            if (CheckOutcome()) return true;
+            DrawHand();
+            return true;
+        }
+
+        /// <summary>Rests the way a sensible player might: each hero gives up the weaker of their two cards.</summary>
+        public void AutoRest()
+        {
+            if (!RestPending) return;
+            foreach (var hero in RestingHeroes.ToList())
+                foreach (var card in restChoices.Where(c => c.Owner == hero).OrderBy(CardValue).Take(RestLossesFor(hero)))
+                    ChooseLost(card);
+            FinishRest();
+        }
+
+        static float CardValue(CardInstance card)
+        {
+            var d = card.Def;
+            float value = (d.DamageMin + d.DamageMax) / 2f * (d.Target == CardTarget.AllEnemies ? 1.8f : 1f) + d.Block + d.Heal + d.Recover * 2f;
+            if (d.Status != StatusType.None) value += 3f;
+            if (d.Lost) value += 6f; // the big one-shot cards are worth keeping
+            return value - d.Cost;
+        }
+
+        void Lose(CardInstance card, string text)
+        {
+            lost.Add(card);
+            Add(new BattleEvent { Type = BattleEventType.CardLost, Source = card.Owner, Card = card.Def, Text = text });
+        }
+
+        /// <summary>Puts up to <paramref name="count"/> cards from the discard pile back into the draw pile.</summary>
+        void Recover(CombatUnit by, int count)
+        {
+            int moved = 0;
+            foreach (var card in discard.OrderBy(_ => rng.Next()).Take(count).ToList())
+            {
+                discard.Remove(card);
+                drawPile.Insert(rng.Next(drawPile.Count + 1), card);
+                moved++;
+            }
+            if (moved > 0)
+                Add(new BattleEvent { Type = BattleEventType.Recovered, Source = by, Target = by, Amount = moved, Text = $"{by?.Name ?? "You"} recovers {moved} card(s) from the discard pile." });
+        }
+
+        /// <summary>Heroes with no cards left anywhere drop out of the fight.</summary>
+        void CheckExhaustion()
+        {
+            if (!UsesStamina) return;
+            foreach (var hero in Heroes.Where(h => h.Fighting))
+            {
+                if (CardsLeft(hero) > 0) continue;
+                hero.Exhausted = true;
+                hero.Block = 0;
+                Add(new BattleEvent { Type = BattleEventType.HeroExhausted, Target = hero, HpAfter = hero.Hp, Text = $"{hero.Name} is out of cards: exhausted, they drop out of the fight." });
+            }
         }
 
         void HeroAct(CombatUnit hero)
@@ -457,8 +649,8 @@ namespace HeroTown.Simulation
                 {
                     var (min, max) = EnemyDamageRange(enemy, move);
                     var targets = move.Target == MoveTarget.AllHeroes
-                        ? Heroes.Where(h => h.Alive).ToList()
-                        : new List<CombatUnit> { enemy.IntentTarget != null && enemy.IntentTarget.Alive ? enemy.IntentTarget : FrontTarget(Heroes) };
+                        ? Heroes.Where(h => h.Fighting).ToList()
+                        : new List<CombatUnit> { enemy.IntentTarget != null && enemy.IntentTarget.Fighting ? enemy.IntentTarget : FrontTarget(Heroes) };
                     foreach (var target in targets.Where(t => t != null))
                     {
                         DealDamage(enemy, target, min, max, enemy.AttackType, applyWeak: false);
@@ -494,7 +686,7 @@ namespace HeroTown.Simulation
 
         void EndOfRound()
         {
-            foreach (var unit in Heroes.Concat(Enemies).Where(u => u.Alive).ToList())
+            foreach (var unit in Heroes.Concat(Enemies).Where(u => u.Fighting).ToList())
             {
                 int bleed = unit.StatusOf(StatusType.Bleed);
                 if (bleed > 0)
@@ -577,6 +769,18 @@ namespace HeroTown.Simulation
         {
             Add(new BattleEvent { Type = BattleEventType.Died, Target = unit, Text = $"{unit.Name} falls!" });
             if (unit.Enemy != null && Group.Members.Contains(unit.Enemy)) DefeatedEnemies.Add(unit.Enemy);
+            if (unit.IsHero)
+            {
+                // A fallen hero's cards go with them.
+                foreach (var pile in new[] { drawPile, discard, Hand })
+                    foreach (var card in pile.Where(c => c.Owner == unit).ToList())
+                    {
+                        pile.Remove(card);
+                        lost.Add(card);
+                    }
+                restChoices.RemoveAll(c => c.Owner == unit);
+                restPicks.Remove(unit);
+            }
         }
 
         void ApplyStatus(CombatUnit source, CombatUnit target, StatusType status, int amount)
@@ -609,7 +813,7 @@ namespace HeroTown.Simulation
 
         /// <summary>Front row first; the back row is only exposed once the front row is down.</summary>
         static CombatUnit FrontTarget(List<CombatUnit> candidates) =>
-            candidates.FirstOrDefault(u => u.Alive && u.Row == CombatRow.Front) ?? candidates.FirstOrDefault(u => u.Alive);
+            candidates.FirstOrDefault(u => u.Fighting && u.Row == CombatRow.Front) ?? candidates.FirstOrDefault(u => u.Fighting);
 
         void NextWave()
         {
@@ -639,6 +843,13 @@ namespace HeroTown.Simulation
             {
                 Outcome = BattleOutcome.Defeat;
                 Add(new BattleEvent { Type = BattleEventType.Defeat, Text = "Defeat..." });
+                return true;
+            }
+            if (Heroes.All(h => !h.Fighting))
+            {
+                Outcome = BattleOutcome.Exhausted;
+                RestPending = false;
+                Add(new BattleEvent { Type = BattleEventType.Exhausted, Text = "Your heroes are spent. They stagger home, alive but empty-handed." });
                 return true;
             }
             return false;

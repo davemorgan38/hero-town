@@ -324,6 +324,15 @@ namespace HeroTown.Simulation
                         BeginAfterFight(unit.Hero);
                     }
                     break;
+                case BattleOutcome.Exhausted:
+                    // A soft loss: alive but spent. No loot, a poor review, and they can still pay for healing on the way out.
+                    Raise(GameEventType.BattleExhausted, group, "Your heroes ran out of steam and came home");
+                    foreach (var unit in survivors)
+                    {
+                        unit.Hero.VisitRatings.Add(2);
+                        BeginAfterFight(unit.Hero);
+                    }
+                    break;
                 case BattleOutcome.Defeat:
                     Raise(GameEventType.BattleLost, group, $"{group.Name} was too strong");
                     break;

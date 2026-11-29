@@ -55,7 +55,7 @@ namespace HeroTown.Tests
         {
             var group = new EnemyGroup("Test Group", new HexMap("Test", MapKind.Area, 1), HexCoord.Zero);
             foreach (var e in enemies) group.Members.Add(new EnemySpec(e));
-            return new Battle(group, heroes, content, new Random(1)) { CritChance = 0f };
+            return new Battle(group, heroes, content, new Random(1)) { CritChance = 0f, UsesStamina = false };
         }
 
         static CardInstance InHand(Battle battle, CardDef def) => battle.Hand.First(c => c.Def == def);
@@ -279,6 +279,164 @@ namespace HeroTown.Tests
                 return string.Join("\n", battle.Log);
             }
             Assert.That(Run(), Is.EqualTo(Run()));
+        }
+
+        // ---------- stamina ----------
+
+        CardDef Raw(string id, int cost = 1, int min = 0, int max = 0, int block = 0, bool lost = false, int recover = 0)
+        {
+            var card = new CardDef
+            {
+                Id = "test_" + id, Name = id, Cost = cost, Text = id, DamageMin = min, DamageMax = max, Block = block,
+                Lost = lost, Recover = recover,
+            };
+            content.Cards.Add(card);
+            return card;
+        }
+
+        Battle StaminaFight(IEnumerable<Hero> heroes, params EnemyDef[] enemies)
+        {
+            var battle = Fight(heroes, enemies);
+            battle.UsesStamina = true;
+            return battle;
+        }
+
+        string[] Fillers(int count, string prefix = "filler") =>
+            Enumerable.Range(0, count).Select(i => Raw($"{prefix}{i}", cost: 0, block: 1).Id).ToArray();
+
+        [Test]
+        public void WhenTheDeckRunsOut_ThePartyRests_AndLosesTheCardsYouChoose()
+        {
+            var hero = MakeHero(cards: Fillers(8));
+            var battle = StaminaFight(new[] { hero }, Enemy("dummy"));
+            Assert.That(battle.HandSize, Is.EqualTo(4), "a lone hero draws 4");
+            battle.Fight(); // round 2 draws the last 4 cards
+            Assert.That(battle.RoundsUntilRest, Is.EqualTo(0));
+            battle.Fight(); // round 3: nothing left to draw
+            Assert.That(battle.RestPending, Is.True);
+            Assert.That(battle.RestChoices.Count, Is.EqualTo(3), "three of the hero's cards to choose from");
+            Assert.That(battle.RestLossesFor(battle.Heroes[0]), Is.EqualTo(2), "and two of them go");
+            Assert.That(battle.Hand, Is.Empty, "the hand is drawn after the rest");
+            Assert.That(battle.CanPlay(battle.RestChoices[0]), Is.False);
+
+            var gone = battle.RestChoices.Take(2).ToList();
+            battle.ChooseLost(gone[0]);
+            battle.ChooseLost(battle.RestChoices[2]);
+            battle.ChooseLost(battle.RestChoices[2]); // clicking again un-picks it
+            Assert.That(battle.RestReady, Is.False, "only one picked so far");
+            battle.ChooseLost(gone[1]);
+            Assert.That(battle.RestPending, Is.True, "nothing happens until you press Rest");
+            Assert.That(battle.FinishRest(), Is.True);
+            Assert.That(battle.RestPending, Is.False);
+            Assert.That(battle.LostCount, Is.EqualTo(2));
+            Assert.That(battle.Hand.Count, Is.EqualTo(4));
+            Assert.That(battle.CardsLeft(battle.Heroes[0]), Is.EqualTo(6));
+
+            for (int round = 0; round < 8 && battle.Outcome == BattleOutcome.Ongoing; round++)
+            {
+                Assert.That(battle.Hand.Intersect(gone), Is.Empty, "lost cards never come back");
+                battle.Fight();
+                if (battle.RestPending) battle.AutoRest();
+            }
+            Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Exhausted), "8 cards, two lost per rest: the hero runs dry");
+        }
+
+        [Test]
+        public void WhenThePartyRests_EveryHeroLosesTwoOfTheirOwnCards()
+        {
+            var battle = StaminaFight(new[] { MakeHero("A", cards: Fillers(4, "a")), MakeHero("B", cards: Fillers(4, "b")) }, Enemy("dummy"));
+            battle.Fight(); // round 2 draws the last 3
+            battle.Fight(); // round 3: rest
+            Assert.That(battle.RestPending, Is.True);
+            var a = battle.Heroes[0];
+            var b = battle.Heroes[1];
+            Assert.That(battle.RestingHeroes, Is.EquivalentTo(new[] { a, b }));
+            Assert.That(battle.RestChoices.Count(c => c.Owner == a), Is.EqualTo(3));
+            Assert.That(battle.RestChoices.Count(c => c.Owner == b), Is.EqualTo(3));
+
+            foreach (var card in battle.RestChoices.Where(c => c.Owner == a).Take(2).ToList()) battle.ChooseLost(card);
+            Assert.That(battle.RestReady, Is.False, "B still has to choose");
+            Assert.That(battle.FinishRest(), Is.False);
+            foreach (var card in battle.RestChoices.Where(c => c.Owner == b).Take(2).ToList()) battle.ChooseLost(card);
+            Assert.That(battle.FinishRest(), Is.True);
+            Assert.That(battle.LostCount, Is.EqualTo(4));
+            Assert.That(battle.CardsLeft(a), Is.EqualTo(2));
+            Assert.That(battle.CardsLeft(b), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void OneShotCards_AreLostWhenPlayed()
+        {
+            var boom = Raw("boom", min: 5, max: 5, lost: true);
+            var hero = MakeHero(cards: new[] { boom.Id }.Concat(Fillers(3)).ToArray());
+            var battle = StaminaFight(new[] { hero }, Enemy("dummy"));
+            var card = InHand(battle, boom);
+            Assert.That(battle.Play(card), Is.True);
+            Assert.That(battle.LostCount, Is.EqualTo(1));
+            Assert.That(battle.DiscardCount, Is.EqualTo(0));
+            Assert.That(battle.CardsLeft(battle.Heroes[0]), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void HeroesOutOfCards_AreExhausted_AndThatIsASoftLoss()
+        {
+            var lastGasp = Raw("last_gasp", min: 5, max: 5, lost: true);
+            var hero = MakeHero(hp: 30, cards: new[] { lastGasp.Id });
+            var battle = StaminaFight(new[] { hero }, Enemy("dummy"));
+            battle.Play(InHand(battle, lastGasp));
+            Assert.That(battle.Heroes[0].Exhausted, Is.True);
+            Assert.That(battle.Heroes[0].Alive, Is.True);
+            Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Exhausted));
+        }
+
+        [Test]
+        public void ExhaustedHeroes_DropOut_AndTheEnemiesIgnoreThem()
+        {
+            var lastGasp = Raw("last_gasp", min: 1, max: 1, lost: true);
+            var spent = MakeHero("Spent", hp: 30, cards: new[] { lastGasp.Id });
+            var fresh = MakeHero("Fresh", hp: 30, cards: Fillers(4)); // 5 cards in all: the whole deck is the first hand
+            var brute = Enemy("brute", moves: Attack(5));
+            var battle = StaminaFight(new[] { spent, fresh }, brute);
+            battle.Play(InHand(battle, lastGasp));
+            Assert.That(battle.Heroes[0].Exhausted, Is.True);
+            Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Ongoing), "one hero is still fighting");
+            Assert.That(battle.HandSize, Is.EqualTo(4), "fewer heroes fighting, fewer cards drawn");
+            battle.Fight();
+            Assert.That(battle.Heroes[0].Hp, Is.EqualTo(30), "nobody hits an exhausted hero");
+            Assert.That(battle.Heroes[1].Hp, Is.LessThan(30));
+        }
+
+        [Test]
+        public void Recovering_PutsDiscardsBackInTheDeck_ButNeverLostCards()
+        {
+            var renew = Raw("renew", cost: 0, recover: 2);
+            var hero = MakeHero(cards: new[] { renew.Id }.Concat(Fillers(7)).ToArray());
+            var battle = StaminaFight(new[] { hero }, Enemy("dummy"));
+            for (int i = 0; i < 12 && !(battle.Hand.Any(c => c.Def == renew) && battle.DiscardCount >= 2); i++)
+            {
+                battle.Fight();
+                if (battle.RestPending) battle.AutoRest(); // gives up the plain cards before Renew
+            }
+            Assume.That(battle.Hand.Any(c => c.Def == renew) && battle.DiscardCount >= 2, "Renew came round with cards in the discard pile");
+            int draw = battle.DrawPileCount, discarded = battle.DiscardCount, lostBefore = battle.LostCount;
+            battle.Play(InHand(battle, renew));
+            Assert.That(battle.DrawPileCount, Is.EqualTo(draw + 2));
+            Assert.That(battle.DiscardCount, Is.EqualTo(discarded - 2 + 1), "two came back; Renew itself is discarded");
+            Assert.That(battle.LostCount, Is.EqualTo(lostBefore));
+        }
+
+        [Test]
+        public void AFallenHerosCards_AreLostWithThem()
+        {
+            var victim = MakeHero("Victim", hp: 3, cards: Fillers(4, "v"));
+            var other = MakeHero("Other", hp: 50, cards: Fillers(4, "o"));
+            var brute = Enemy("brute", moves: Attack(20));
+            var battle = StaminaFight(new[] { victim, other }, brute);
+            battle.Fight();
+            Assert.That(battle.Heroes[0].Alive, Is.False);
+            Assert.That(battle.CardsLeft(battle.Heroes[0]), Is.EqualTo(0));
+            Assert.That(battle.LostCount, Is.EqualTo(4));
+            Assert.That(battle.Hand.All(c => c.Owner == battle.Heroes[1]), Is.True);
         }
 
         // ---------- balance on the real content ----------

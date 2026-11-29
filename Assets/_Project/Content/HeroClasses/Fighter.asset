@@ -27,8 +27,11 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 77aceeca9ab7d0f4482e0be748df9235, type: 2}
   - {fileID: 11400000, guid: 77aceeca9ab7d0f4482e0be748df9235, type: 2}
   - {fileID: 11400000, guid: f16a4ef9acc5dde4d9c8ad3216bcec94, type: 2}
+  - {fileID: 11400000, guid: f16a4ef9acc5dde4d9c8ad3216bcec94, type: 2}
+  - {fileID: 11400000, guid: 1b747e17606b5fb4c9f9b933c7924430, type: 2}
   - {fileID: 11400000, guid: 1b747e17606b5fb4c9f9b933c7924430, type: 2}
   - {fileID: 11400000, guid: c203251bccf4e6f428a53fa0b21775ec, type: 2}
+  - {fileID: 11400000, guid: 5d87acbce3be8f846b711f82e81028e1, type: 2}
   PatienceDrainPerHour: 0.35
   LootChance: 0.15
   Colour: {r: 0.25, g: 0.45, b: 0.85, a: 1}
