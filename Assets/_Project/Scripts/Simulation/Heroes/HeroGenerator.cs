@@ -27,7 +27,7 @@ namespace HeroTown.Simulation
             var pool = new List<NeedType>();
             foreach (var building in content.Buildings.All.Where(b => b.Placement == MapKind.Town && (available == null || available(b))))
             {
-                var recipeIds = building.RecipeIds.AsEnumerable();
+                var recipeIds = Enumerable.Empty<string>();
                 if (building.AutoRecipeId != null) recipeIds = recipeIds.Append(building.AutoRecipeId);
                 foreach (var recipeId in recipeIds)
                 {

@@ -28,12 +28,11 @@ MonoBehaviour:
   RestrictTerrain: 0
   RequiredTerrain: 4
   UsesTownStock: 0
-  Recipes: []
+  HandWorkable: 0
   OutputCapacity: 10
   InputCapacity: 10
   IsTown: 0
   BuysLoot: 0
   WorkerSlots: 1
-  CarterSlots: 1
   Housing: 0
   Prefab: {fileID: 0}

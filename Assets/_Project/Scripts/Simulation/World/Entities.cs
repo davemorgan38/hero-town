@@ -29,19 +29,17 @@ namespace HeroTown.Simulation
         /// <summary>Which way it faces, in 60-degree steps (0-5). Chosen when placing.</summary>
         public int Rotation { get; internal set; }
 
-        /// <summary>Recipe being crafted, or null when idle.</summary>
+        /// <summary>Recipe being made by hand (right-click), or null when idle.</summary>
         public RecipeDef ActiveRecipe { get; internal set; }
-        /// <summary>0..1 progress of the active craft.</summary>
+        /// <summary>0..1 progress of the hand-made batch.</summary>
         public float CraftProgress { get; internal set; }
         /// <summary>True when a finished craft is waiting for room in the output store.</summary>
         public bool OutputBlocked { get; internal set; }
 
         /// <summary>Items delivered here waiting to be processed.</summary>
         public Inventory Input { get; }
-        /// <summary>Production workers assigned (carters are counted in <see cref="Deliveries"/>).</summary>
+        /// <summary>Production workers assigned. Free workers carry goods instead (see <see cref="Carrier"/>).</summary>
         public int Workers { get; internal set; }
-        /// <summary>One carter per delivery route.</summary>
-        public List<Delivery> Deliveries { get; } = new List<Delivery>();
         public BuildingStatus Status { get; internal set; }
         /// <summary>0..1 progress of the current automatic production cycle.</summary>
         public float AutoProgress { get; internal set; }
@@ -60,7 +58,6 @@ namespace HeroTown.Simulation
         }
 
         public bool IsCrafting => ActiveRecipe != null;
-        public int Carters => Deliveries.Count;
         public bool IsProblem => Status >= BuildingStatus.NoWorkers;
     }
 
@@ -77,29 +74,58 @@ namespace HeroTown.Simulation
         NotConnected,
     }
 
-    public enum CarterState { Idle, Delivering, Returning, Blocked }
-
-    /// <summary>A carter who moves a building's output along paths to one destination and walks back.</summary>
-    public sealed class Delivery
+    public enum CarrierState
     {
-        public Building Source { get; }
-        public Building Destination { get; }
-        /// <summary>Tiles from the source (index 0) to the destination (last), or null when not connected.</summary>
-        public List<HexCoord> Route { get; internal set; }
-        public CarterState State { get; internal set; }
-        /// <summary>Tiles travelled along <see cref="Route"/> in the current direction.</summary>
-        public float Progress { get; internal set; }
-        public string CargoItemId { get; internal set; }
-        public int CargoAmount { get; internal set; }
+        /// <summary>Hanging around wherever they last dropped something off, waiting to be called.</summary>
+        Idle,
+        /// <summary>Walking to a building to pick up its output.</summary>
+        Fetching,
+        /// <summary>Walking to where the goods are wanted.</summary>
+        Delivering,
+    }
 
-        internal Delivery(Building source, Building destination)
+    /// <summary>
+    /// A worker without a production job. Carriers wait where they are until the town needs something moved,
+    /// then the nearest one walks over, picks up a load and takes it where it's wanted.
+    /// </summary>
+    public sealed class Carrier
+    {
+        public int Id { get; internal set; }
+        public HexMap Map { get; }
+        /// <summary>The tile they're on, or just left.</summary>
+        public HexCoord Position { get; internal set; }
+        public CarrierState State { get; internal set; }
+        /// <summary>Tiles still to walk; the first is the next step. Empty when standing still.</summary>
+        public List<HexCoord> Route { get; } = new List<HexCoord>();
+        /// <summary>0..1 of the way from <see cref="Position"/> to the next tile on the route.</summary>
+        public float StepProgress { get; internal set; }
+
+        public Building Source { get; internal set; }
+        public Building Destination { get; internal set; }
+        public string ItemId { get; internal set; }
+        /// <summary>Promised to this carrier at the source while they walk over (so two don't come for the same load).</summary>
+        public int Reserved { get; internal set; }
+        /// <summary>In their arms right now.</summary>
+        public int Carrying { get; internal set; }
+
+        internal Carrier(HexMap map, HexCoord position)
         {
-            Source = source;
-            Destination = destination;
+            Map = map;
+            Position = position;
         }
 
-        public int Length => Route == null ? 0 : Route.Count - 1;
-        public bool IsCarrying => CargoAmount > 0;
+        public bool IsBusy => State != CarrierState.Idle;
+        public HexCoord? NextStep => Route.Count > 0 ? Route[0] : (HexCoord?)null;
+
+        internal void Reset()
+        {
+            State = CarrierState.Idle;
+            Route.Clear();
+            StepProgress = 0f;
+            Source = Destination = null;
+            ItemId = null;
+            Reserved = Carrying = 0;
+        }
     }
 
     /// <summary>One enemy within a group. Risen heroes reuse the group's base enemy stats under their own name.</summary>

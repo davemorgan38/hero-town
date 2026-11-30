@@ -27,8 +27,8 @@ namespace HeroTown.Content
         public Terrain RequiredTerrain = Terrain.Fertile;
         [BoxGroup("Production"), FormerlySerializedAs("UsesTownStore"), Tooltip("Takes auto-recipe ingredients from the town's stock instead of deliveries.")]
         public bool UsesTownStock;
-        [BoxGroup("Production"), Tooltip("Recipes the player can make by hand from their own inventory.")]
-        public List<RecipeAsset> Recipes = new List<RecipeAsset>();
+        [BoxGroup("Production"), Tooltip("Right-click it to make one by hand (simple early buildings with one recipe; later ones need workers).")]
+        public bool HandWorkable;
 
         [BoxGroup("Storage"), MinValue(1), Tooltip("Max of each item held in the output store.")] public int OutputCapacity = 5;
         [BoxGroup("Storage"), MinValue(1), Tooltip("Max of each ingredient held while waiting to be processed.")] public int InputCapacity = 10;
@@ -36,7 +36,6 @@ namespace HeroTown.Content
         [BoxGroup("Storage"), Tooltip("Heroes sell battle loot here: the town pays gold and the loot goes into its stock.")] public bool BuysLoot;
 
         [BoxGroup("Workers"), MinValue(0), Tooltip("Production workers for full speed (0 = runs without workers).")] public int WorkerSlots;
-        [BoxGroup("Workers"), MinValue(0), Tooltip("Each carter delivers output to one destination.")] public int CarterSlots;
         [BoxGroup("Workers"), MinValue(0), Tooltip("Workers who can live here.")] public int Housing;
 
         [AssetsOnly, Tooltip("Optional model. Placeholder shapes are used when empty.")] public GameObject Prefab;
@@ -48,11 +47,10 @@ namespace HeroTown.Content
             Description = Description,
             Placement = Placement,
             Cost = Cost.Select(c => c.ToSim()).ToArray(),
-            RecipeIds = Recipes.Where(r => r != null).Select(r => r.Id).ToArray(),
+            HandWorkable = HandWorkable,
             OutputCapacity = OutputCapacity,
             InputCapacity = InputCapacity,
             WorkerSlots = WorkerSlots,
-            CarterSlots = CarterSlots,
             AutoRecipeId = AutoRecipe != null ? AutoRecipe.Id : null,
             RequiredNodeId = RequiredNode != null ? RequiredNode.Id : null,
             RequiredTerrain = RestrictTerrain ? RequiredTerrain : (Terrain?)null,
@@ -68,13 +66,9 @@ namespace HeroTown.Content
         {
             base.Validate(errors);
             RequireStacks(errors, Cost, nameof(Cost));
-            if (Recipes.Any(r => r == null)) errors.Add($"{name}: Recipes has an empty slot");
+            if (HandWorkable && AutoRecipe == null) errors.Add($"{name}: hand-workable but has no recipe to make");
             if (AutoRecipe != null && WorkerSlots == 0 && RequiredNode != null)
                 errors.Add($"{name}: gathers from a node but has no worker slots");
-            if (CarterSlots > 0 && AutoRecipe == null)
-                errors.Add($"{name}: has carter slots but makes nothing to carry");
-            if (Placement == MapKind.Town && CarterSlots > 0)
-                errors.Add($"{name}: town buildings can't have carters (no paths in town yet)");
         }
     }
 }

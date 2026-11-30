@@ -38,16 +38,16 @@ namespace HeroTown.Simulation
                                                   && MaterialsFor(b).All(m => m != itemId && IsDiscovered(m, depth + 1)));
         }
 
-        /// <summary>Everything a building can make, automatically or by hand.</summary>
+        /// <summary>What a building makes (the same recipe whether workers or you make it).</summary>
         IEnumerable<string> RecipeOutputs(BuildingDef def) =>
-            def.RecipeIds.Concat(new[] { def.AutoRecipeId }).Where(id => id != null && Content.Recipes.TryGet(id, out _))
+            new[] { def.AutoRecipeId }.Where(id => id != null && Content.Recipes.TryGet(id, out _))
                 .Select(id => Content.Recipes.Get(id).Output.ItemId);
 
         /// <summary>Every material a building involves: what it costs, what it uses, and what its node gives.</summary>
         public IEnumerable<string> MaterialsFor(BuildingDef def)
         {
             foreach (var c in def.Cost) yield return c.ItemId;
-            foreach (var recipeId in def.RecipeIds.Concat(new[] { def.AutoRecipeId }).Where(id => id != null))
+            foreach (var recipeId in new[] { def.AutoRecipeId }.Where(id => id != null))
             {
                 if (!Content.Recipes.TryGet(recipeId, out var recipe)) continue;
                 foreach (var input in recipe.Inputs) yield return input.ItemId;
@@ -67,8 +67,8 @@ namespace HeroTown.Simulation
         /// <summary>The camp in the story area has been visited and its people have agreed to work for you.</summary>
         public bool CampVisited { get; private set; }
 
-        /// <summary>Worker homes, and buildings that only run with workers (no way to work them by hand).</summary>
-        public static bool NeedsWorkers(BuildingDef def) => def.Housing > 0 || (def.WorkerSlots > 0 && def.RecipeIds.Length == 0);
+        /// <summary>Worker homes, and buildings that only run with workers (you can't right-click them to make things).</summary>
+        public static bool NeedsWorkers(BuildingDef def) => def.Housing > 0 || (def.WorkerSlots > 0 && !def.HandWorkable);
 
         /// <summary>Talking to the campers once their area is safe: they agree to come home and work.</summary>
         public bool VisitCamp()

@@ -6,7 +6,7 @@ namespace HeroTown.Simulation
 {
     /// <summary>
     /// The factory side of the simulation: paths, workers and their upkeep, automatic production,
-    /// carters moving goods along paths, and the shared town.
+    /// free workers carrying goods (see GameSession.Carriers), and the shared town.
     /// </summary>
     public sealed partial class GameSession
     {
@@ -25,7 +25,9 @@ namespace HeroTown.Simulation
 
         public int Workers { get; private set; }
         public int WorkerCapacity => Buildings.Sum(b => b.Def.Housing);
-        public int AssignedWorkers => Buildings.Sum(b => b.Workers + b.Carters);
+        /// <summary>Workers with a production job. Everyone else carries goods.</summary>
+        public int AssignedWorkers => Buildings.Sum(b => b.Workers);
+        /// <summary>Workers without a production job: they are the carriers.</summary>
         public int FreeWorkers => Workers - AssignedWorkers;
         /// <summary>1 after a payday where some workers went unfed/unpaid; they leave on the next one.</summary>
         public int UnpaidStrikes { get; private set; }
@@ -151,7 +153,7 @@ namespace HeroTown.Simulation
             return true;
         }
 
-        // ------------------------------------------------------------------ deliveries
+        // ------------------------------------------------------------------ where goods can go
 
         /// <summary>Can this destination take this item (town takes anything; producers take their inputs)?</summary>
         public bool Accepts(Building destination, string itemId)
@@ -169,48 +171,6 @@ namespace HeroTown.Simulation
         {
             if (destination.Def.IsTown) TownStock.Add(itemId, amount);
             else destination.Input.Add(itemId, amount);
-        }
-
-        /// <summary>Items this building can produce, for working out where it could deliver to.</summary>
-        IEnumerable<string> OutputsOf(Building building)
-        {
-            if (building.Def.AutoRecipeId != null) yield return Content.Recipes.Get(building.Def.AutoRecipeId).Output.ItemId;
-        }
-
-        /// <summary>Buildings this one could send a carter to, with the path length.</summary>
-        public List<(Building destination, int length)> DeliveryOptions(Building source)
-        {
-            var options = new List<(Building, int)>();
-            var outputs = OutputsOf(source).ToList();
-            foreach (var destination in Buildings)
-            {
-                if (destination == source || destination.Map != source.Map) continue;
-                if (source.Deliveries.Any(d => d.Destination == destination)) continue;
-                if (!outputs.Any(item => Accepts(destination, item))) continue;
-                var route = FindRoute(source.Map, source.Coord, destination.Coord);
-                if (route != null) options.Add((destination, route.Count - 1));
-            }
-            return options.OrderBy(o => o.Item2).ToList();
-        }
-
-        /// <summary>Hires a free worker as a carter taking this building's output to <paramref name="destination"/>.</summary>
-        public Delivery AddDelivery(Building source, Building destination)
-        {
-            if (source.Carters >= source.Def.CarterSlots || FreeWorkers <= 0) return null;
-            if (source.Deliveries.Any(d => d.Destination == destination)) return null;
-            var route = FindRoute(source.Map, source.Coord, destination.Coord);
-            if (route == null) return null;
-            var delivery = new Delivery(source, destination) { Route = route };
-            source.Deliveries.Add(delivery);
-            Touch();
-            return delivery;
-        }
-
-        public void RemoveDelivery(Delivery delivery)
-        {
-            if (delivery.IsCarrying) delivery.Source.Output.Add(delivery.CargoItemId, delivery.CargoAmount);
-            delivery.Source.Deliveries.Remove(delivery);
-            Touch();
         }
 
         /// <summary>Empties the player's personal inventory into the town.</summary>
@@ -241,31 +201,14 @@ namespace HeroTown.Simulation
             if (topologyDirty) RefreshTopology();
 
             foreach (var building in Buildings) UpdateProduction(building, dt);
-            foreach (var building in Buildings)
-                foreach (var delivery in building.Deliveries) UpdateDelivery(delivery, dt);
+            UpdateCarriers(dt);
             UpdateWorkers(gameHours);
         }
 
         void RefreshTopology()
         {
             topologyDirty = false;
-            foreach (var building in Buildings)
-            {
-                building.LinkedNode = FindLinkedNode(building);
-                foreach (var delivery in building.Deliveries)
-                {
-                    var route = FindRoute(building.Map, building.Coord, delivery.Destination.Coord);
-                    bool same = route != null && delivery.Route != null && route.SequenceEqual(delivery.Route);
-                    if (same) continue;
-                    // The path changed under the carter: they drop back to the source and start again.
-                    if (delivery.IsCarrying) building.Output.Add(delivery.CargoItemId, delivery.CargoAmount);
-                    delivery.CargoAmount = 0;
-                    delivery.CargoItemId = null;
-                    delivery.Progress = 0f;
-                    delivery.Route = route;
-                    delivery.State = route == null ? CarterState.Blocked : CarterState.Idle;
-                }
-            }
+            foreach (var building in Buildings) building.LinkedNode = FindLinkedNode(building);
             Touch();
         }
 
@@ -275,7 +218,7 @@ namespace HeroTown.Simulation
             building.Status = RunProduction(building, dt);
             if (building.Status != previous) Touch();
             // No toast for a hand-workable building (e.g. the lemonade stand) having no worker: the player can run it.
-            bool handWorked = building.Status == BuildingStatus.NoWorkers && building.Def.RecipeIds.Length > 0;
+            bool handWorked = building.Status == BuildingStatus.NoWorkers && building.Def.HandWorkable;
             if (building.Status != previous && building.IsProblem && building.Status != BuildingStatus.NoInput && !handWorked)
             {
                 if (!lastProblemNotice.TryGetValue(building, out var last) || realTime - last > ProblemNoticeCooldown)
@@ -293,7 +236,7 @@ namespace HeroTown.Simulation
                 case BuildingStatus.Working: return "working";
                 case BuildingStatus.NoWorkers: return "needs a worker";
                 case BuildingStatus.NoInput: return "waiting for ingredients";
-                case BuildingStatus.OutputFull: return "stopped, output store is full";
+                case BuildingStatus.OutputFull: return "stopped, output store is full (free workers carry goods away)";
                 case BuildingStatus.Stocked: return "fully stocked, waiting for heroes";
                 case BuildingStatus.NotConnected: return "not connected to a resource";
                 default: return "idle";
@@ -335,59 +278,6 @@ namespace HeroTown.Simulation
             building.AutoCycleStarted = false;
             Touch();
             return BuildingStatus.Working;
-        }
-
-        void UpdateDelivery(Delivery delivery, float dt)
-        {
-            if (delivery.Route == null)
-            {
-                delivery.State = CarterState.Blocked;
-                return;
-            }
-
-            switch (delivery.State)
-            {
-                case CarterState.Idle:
-                case CarterState.Blocked:
-                    foreach (var stack in delivery.Source.Output.Items.ToList())
-                    {
-                        if (!Accepts(delivery.Destination, stack.ItemId)) continue;
-                        int space = SpaceAt(delivery.Destination, stack.ItemId);
-                        int take = Math.Min(Math.Min(Rules.CarterCapacity, stack.Amount), space);
-                        if (take <= 0) continue;
-                        delivery.Source.Output.Remove(stack.ItemId, take);
-                        delivery.CargoItemId = stack.ItemId;
-                        delivery.CargoAmount = take;
-                        delivery.State = CarterState.Delivering;
-                        delivery.Progress = 0f;
-                        Touch();
-                        return;
-                    }
-                    delivery.State = CarterState.Idle;
-                    break;
-
-                case CarterState.Delivering:
-                    delivery.Progress += dt * Rules.CarterSpeed;
-                    if (delivery.Progress < delivery.Length) break;
-                    int dropped = Math.Min(delivery.CargoAmount, SpaceAt(delivery.Destination, delivery.CargoItemId));
-                    DepositAt(delivery.Destination, delivery.CargoItemId, dropped);
-                    delivery.CargoAmount -= dropped;
-                    delivery.State = CarterState.Returning;
-                    delivery.Progress = 0f;
-                    Touch();
-                    break;
-
-                case CarterState.Returning:
-                    delivery.Progress += dt * Rules.CarterSpeed;
-                    if (delivery.Progress < delivery.Length) break;
-                    if (delivery.IsCarrying) delivery.Source.Output.Add(delivery.CargoItemId, delivery.CargoAmount);
-                    delivery.CargoAmount = 0;
-                    delivery.CargoItemId = null;
-                    delivery.State = CarterState.Idle;
-                    delivery.Progress = 0f;
-                    Touch();
-                    break;
-            }
         }
 
         void UpdateWorkers(float gameHours)
@@ -465,15 +355,9 @@ namespace HeroTown.Simulation
 
         void RemoveWorkers(int count)
         {
-            Workers = Math.Max(0, Workers - count);
+            Workers = Math.Max(0, Workers - count); // carriers go first (they are the free workers), then jobs
             while (AssignedWorkers > Workers)
             {
-                var carterHolder = Buildings.LastOrDefault(b => b.Deliveries.Count > 0);
-                if (carterHolder != null)
-                {
-                    RemoveDelivery(carterHolder.Deliveries[carterHolder.Deliveries.Count - 1]);
-                    continue;
-                }
                 var busiest = Buildings.OrderByDescending(b => b.Workers).First();
                 busiest.Workers--;
             }

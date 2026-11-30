@@ -78,7 +78,7 @@
 }
 
 .top-bar__item {
-    margin-right: 24px;
+    margin-right: 18px;
     font-size: 20px;
     -unity-font-style: bold;
 }
@@ -759,21 +759,126 @@
     -unity-text-align: middle-center;
 }
 
-/* Town Store contents, just under the top bar. */
-.store-strip {
-    position: absolute;
-    top: 62px;
-    left: 35%;
-    right: 35%;
-    padding: 6px 12px;
-    background-color: rgba(58, 42, 30, 0.92);
+/* Town stock in the top bar: a category's biggest piles; hover for everything. */
+.stock {
+    flex-shrink: 0;
+    margin-right: 20px;
+}
+
+.stock-bar {
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    height: 42px;
+    padding: 0 10px;
+    background-color: rgb(78, 58, 40);
     border-color: rgb(120, 90, 60);
     border-width: 2px;
     border-radius: 8px;
-    -unity-text-align: middle-center;
+}
+
+.stock-bar:hover {
+    border-color: rgb(196, 140, 60);
+}
+
+.stock-bar__group {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(200, 175, 135);
+    margin-right: 8px;
+}
+
+.stock-bar__chips {
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+}
+
+.stock-bar__empty {
+    font-size: 15px;
+    color: rgb(190, 170, 140);
+}
+
+.stock-icon.stock-icon--priority {
+    border-color: rgb(255, 214, 90);
+    border-width: 3px;
+}
+
+.stock-chip__count {
+    margin-right: 12px;
+    flex-shrink: 0;
     font-size: 18px;
+    -unity-font-style: bold;
     color: rgb(255, 235, 190);
-    white-space: normal;
+    margin-left: 4px;
+}
+
+.stock-icon {
+    flex-shrink: 0;
+    flex-grow: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    border-width: 2px;
+    border-color: rgba(40, 25, 10, 0.6);
+    -unity-text-align: middle-center;
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(250, 245, 235);
+    padding: 0;
+}
+
+.stock-panel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 420px;
+    max-height: 640px;
+    overflow: hidden;
+}
+
+.stock-panel__header {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 8px;
+    border-bottom-width: 1px;
+    border-color: rgb(120, 90, 60);
+}
+
+.stock-panel__pick {
+    font-size: 13px;
+    padding: 2px 8px;
+}
+
+.stock-panel__none {
+    margin: 2px 0 2px 6px;
+}
+
+.stock-panel__row {
+    flex-direction: row;
+    align-items: center;
+    margin: 2px 0;
+}
+
+.stock-panel__name {
+    flex-grow: 1;
+    margin-left: 8px;
+}
+
+.stock-panel__count {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: rgb(255, 235, 190);
+    margin: 0 10px;
+}
+
+.stock-panel__carry {
+    font-size: 13px;
+    padding: 2px 8px;
+}
+
+.stock-panel__carry--on {
+    background-color: rgb(255, 214, 90);
 }
 
 .tool-hint {
