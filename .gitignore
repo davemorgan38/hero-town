@@ -47,3 +47,7 @@ crashlytics-build.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# KayKit URP conversion packages: already applied (the converted materials are committed), and 117 MB.
+/Assets/KayKit/URP/*.unitypackage
+/Assets/KayKit/URP/*.unitypackage.meta

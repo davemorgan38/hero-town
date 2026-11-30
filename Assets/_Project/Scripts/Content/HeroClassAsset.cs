@@ -27,7 +27,8 @@ namespace HeroTown.Content
         [BoxGroup("Combat"), Range(0f, 1f), Tooltip("Chance per defeated enemy to pocket some loot (and want to sell it after).")]
         public float LootChance = 0.15f;
 
-        [Tooltip("Tunic colour for the placeholder model.")] public Color Colour = new Color(0.25f, 0.45f, 0.85f);
+        [Tooltip("Tunic colour for the placeholder model (and the hero's colour in battle).")] public Color Colour = new Color(0.25f, 0.45f, 0.85f);
+        [AssetsOnly, Tooltip("Model for heroes of this class (named heroes can set their own). Placeholder shapes are used when empty.")] public GameObject Prefab;
 
         public HeroClassDef ToSim() => new HeroClassDef
         {

@@ -17,4 +17,4 @@ MonoBehaviour:
   Yield: {fileID: 11400000, guid: bf1709fb98b51794faa59c7ecb0fb3a4, type: 2}
   YieldAmount: 1
   HarvestSeconds: 1
-  Prefab: {fileID: 0}
+  Prefab: {fileID: 8573236498897031428, guid: 12f89ac48b77b1f4a88b924d3d3b8a34, type: 3}

@@ -144,3 +144,10 @@ Next steps to consider:
 - In town, moving the mouse near the gate shows a bouncy yellow arrow pointing out through it (clicking the gate leaves town).
 - Heroes standing on the same tile spread out in a small circle instead of sharing one spot.
 - No stone around the starting town any more. The Shanty Fields are an old quarry (rocky ground and three outcrops), so stone, and with it Worker Homes, the Apothecary and the Trading Post, come once that area is won back. Stone has to be carried by hand for now: carting between areas isn't built yet.
+
+## Art: KayKit
+- Packs in `Assets/KayKit`: Adventurers, Skeletons, Medieval Hexagon, Forest Nature, Resource Bits, Fantasy Weapons Bits, plus the free samples. Their materials were switched to URP Lit using KayKit's URP conversion packages. The packages themselves aren't committed (`.gitignore`).
+- We never edit KayKit's own prefabs. Each building, node, hero class and enemy has a small wrapper prefab in `Assets/_Project/Art/Prefabs` that holds the KayKit model at our scale: hex-pack pieces at 0.866, because KayKit hexes are 2 units across and ours are 1.73. Characters are at 0.36 and hold their weapons in their hand slots. The content assets point at these wrappers through their Prefab field; anything without one still uses its placeholder.
+- Random heroes use their class's model (a new Prefab field on hero classes). Brannoc has his own (the Barbarian). Fighter = Knight, Rogue = hooded Rogue, Ranger = Ranger, Wizard = Mage, Cleric = Druid, Bard = Rogue with a mug. Skeleton = Skeleton Warrior, zombie = Skeleton Minion, wraith = Skeleton Rogue, necromancer = Necromancer.
+- Heroes and skeletons share two animator controllers (`Art/Animation`): idle, and walk while the bool Moving is set. The map view sets Moving for heroes as they walk around town.
+- Not done yet: the hex tiles themselves (still our flat-coloured prisms), carriers (still placeholders), building variety per level, and the battle screen (2D).
