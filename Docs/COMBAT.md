@@ -107,15 +107,21 @@ Agreed in discussion; built in this order. Status of each step is noted.
 - **Built as described.** Decks are 8 cards per class: the old cards doubled up, plus one one-shot card each (Whirlwind, Assassinate, Rain of Arrows, Meteor, Holy Nova) and the Cleric's *Renew*. The tutorial's first fight leaves stamina off.
 - **Balance finding:** in today's fights heroes run out of HP long before they run out of cards: exhaustion is 0-1% even against big groups, and a smaller hand only made fights harder. For stamina to matter, fights need to be longer and less lethal (more enemy HP, less damage per hit), or bigger enemy groups need waves that keep coming. To decide. Losing one card per hero didn't change that on its own (still 0-2%). A test with enemies on double HP and half damage stretched fights to 6-14 rounds and exhaustion rose to 8-17% in long fights, but win rates collapsed (regenerating zombies become walls), so a real retune is needed rather than a blunt multiplier. **Decision: lose 2 of 3 per hero, with today's enemies.** That makes exhaustion a real risk (4-7%) in mid-size and long fights while short fights end before the first rest; a solo hero's deck lasts about 6-7 rounds. (Both numbers are settings on the battle.) The bigger enemy retune waits for combos and the Hold slot.
 
-## 2. Combos and the Hold slot (next)
+## 2. Combos and the Hold slot (built)
 - Setup-and-payoff through statuses: e.g. Backstab +4 against a Vulnerable enemy, Fighter cards that double against a Stunned one, a Ranger card dealing damage based on Bleed.
 - Chain bonuses: "if you played a Blunt card this round, +2 Slash", "costs 0 if another hero played a card first".
 - New combo statuses, starting with **Staggered** (applied by Blunt, spent by Slash).
 - Combo text on cards and a glow on cards whose combo is live.
 - **One Hold slot for the whole party**: keep one card from this round's hand into the next. Later, a combat tech tree could unlock a second slot.
+- **Built:** combo parts on cards (condition, bonus damage, double, per-stack, free), shown as a "Combo:" line on the card. Cards whose combo is live glow purple, and so does the enemy it works on while you aim. The cost shows 0 in green when a free combo is live. **Blunt cards stagger** (purple chip); the next Slash on a Staggered enemy does +3 and uses it up. Combo cards: Backstab (+4 vs Vulnerable, set up by the Ranger's Mark Target), **Finishing Blow** (Fighter, double vs Stunned, set up by the Rogue's Cheap Shot), **Open Wound** (Ranger, +2 per Bleed, set up by the Rogue's Poisoned Blade), **Arcane Spark** (Wizard, free once another hero has acted). Hits that combo float "COMBO!". The "+2 Slash after a Blunt card" chain idea is covered by Staggered.
+- **Hold slot built:** right-click a card to set it aside; it sits in the HOLD box by the hand (click it to take it back) and starts next round's hand, with one fewer card drawn, so holding also stretches the deck a little. The number of slots is a setting, ready for a tech-tree upgrade. The auto-player holds its best leftover card.
+- Balance stayed about the same (Skeleton Pair 97%, Skeleton Patrol 85%). A lone Ranger now struggles against a zombie (48%): Pierce does nothing to stop regeneration, which fits.
 
-## 3. Support classes (after that)
+## 3. Support classes (built)
 - Healers heal HP and stamina (the discard pile, never lost cards). A Bard-type class for energy ("+1 energy now", "next card costs 1 less").
+- **Built:** two new card parts, **gain energy** and **Encore** (returns the last card played this round, never a one-shot card, to the hand to play again). The Cleric already covers HP and stamina (Bless, Renew, Holy Nova).
+- **The Bard** (new class, back row, Magic, 9 HP): Rousing Tune x2 (free, +1 energy), Encore x2 (free), Sour Note x2 (4-5 Magic + Weak), Lullaby (Stun, which sets up the Fighter's Finishing Blow), and the one-shot Ballad of Heroes (+2 energy, heal everyone 3, recover 2 cards). Random heroes can now be Bards.
+- Balance: a Bard is weak alone against a zombie (56%) but lifts partners: Fighter + Bard beats two skeletons 97% of the time with 82% HP left (the best HP of any pair tested), Rogue + Bard 91% (better than Rogue + Ranger, 88%). Random two-hero parties 92%, three-hero parties against four skeletons 80%.
 
 ## 4. Signature cards and species (later)
 - Each hero gets one *Lost* signature card: the **class gives the base effect**, the **species adds a twist**, so a few pieces of data make every combination different.

@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0920cbc7581fcb2459f468ac1b5b13f8, type: 3}
+  m_Name: Bard
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.HeroClassAsset
+  id: bard
+  displayName: Bard
+  MaxHp: 9
+  HpPerLevel: 2
+  Attack: 1
+  AttackPerLevel: 0.5
+  AttackInterval: 1
+  AttackType: 3
+  Speed: 2
+  Ranged: 1
+  PreferredRow: 1
+  Cards:
+  - {fileID: 11400000, guid: e952181e013ec5c429955599bcc9a070, type: 2}
+  - {fileID: 11400000, guid: e952181e013ec5c429955599bcc9a070, type: 2}
+  - {fileID: 11400000, guid: 94ff3246dc3cd694bbbebcf588daf08a, type: 2}
+  - {fileID: 11400000, guid: 94ff3246dc3cd694bbbebcf588daf08a, type: 2}
+  - {fileID: 11400000, guid: 76a8ff56f1ce8f04799b1d682f3963ff, type: 2}
+  - {fileID: 11400000, guid: 76a8ff56f1ce8f04799b1d682f3963ff, type: 2}
+  - {fileID: 11400000, guid: ac875320db01ad54992ba52f4d9a3fd6, type: 2}
+  - {fileID: 11400000, guid: 3f7f03cfd77d6d14eba26750544d822c, type: 2}
+  PatienceDrainPerHour: 0.4
+  LootChance: 0.15
+  Colour: {r: 0.8, g: 0.3, b: 0.6, a: 1}

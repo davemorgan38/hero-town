@@ -29,6 +29,7 @@ namespace HeroTown.Game.UI
         readonly Label hint = Text("", "battle__hint");
         readonly Label piles = Text("", "battle__piles");
         readonly Label restClock = Text("", "battle__rest-clock");
+        readonly VisualElement holdBox = El("battle__hold");
         readonly VisualElement restPanel = El("panel battle__rest");
         readonly VisualElement actions = El("battle__actions");
 
@@ -69,7 +70,7 @@ namespace HeroTown.Game.UI
                 order,
                 El("battle__field", heroesColumn, log, enemiesColumn),
                 hint,
-                El("battle__bottom", El("battle__energy-box", pips, piles, restClock), hand, actions),
+                El("battle__bottom", El("battle__energy-box", pips, piles, restClock), holdBox, hand, actions),
                 restPanel);
             UiKit.Show(restPanel, false);
             frame.RegisterCallback<MouseDownEvent>(e =>
@@ -113,8 +114,8 @@ namespace HeroTown.Game.UI
                     Lunge(e.Source);
                     Flash(e.Target, "unit--hit");
                     Float(e.Target, e.Amount == 0 && e.Blocked > 0 ? "Blocked" : e.Amount.ToString(),
-                        e.Crit ? "float--crit" : e.Effectiveness == Effectiveness.Effective ? "float--effective" : e.Amount == 0 ? "float--blocked" : "float--damage",
-                        e.Crit ? "CRIT!" : e.Effectiveness == Effectiveness.Effective ? "Weak spot!" : e.Effectiveness == Effectiveness.Resisted ? "Resisted" : e.Effectiveness == Effectiveness.Immune ? "Immune" : null);
+                        e.Crit ? "float--crit" : e.Combo ? "float--combo" : e.Effectiveness == Effectiveness.Effective ? "float--effective" : e.Amount == 0 ? "float--blocked" : "float--damage",
+                        e.Crit ? "CRIT!" : e.Combo ? "COMBO!" : e.Effectiveness == Effectiveness.Effective ? "Weak spot!" : e.Effectiveness == Effectiveness.Resisted ? "Resisted" : e.Effectiveness == Effectiveness.Immune ? "Immune" : null);
                     RefreshPlate(e.Target);
                     return e.Source != null && !e.Source.IsHero ? 0.55f : 0.4f;
                 case BattleEventType.Dodged:
@@ -167,6 +168,12 @@ namespace HeroTown.Game.UI
                     return 0.35f;
                 case BattleEventType.Recovered:
                     Float(e.Target, $"+{e.Amount} cards", "float--block");
+                    return 0.3f;
+                case BattleEventType.EnergyGained:
+                    Float(e.Target, $"+{e.Amount} energy", "float--block");
+                    return 0.25f;
+                case BattleEventType.Encored:
+                    Float(e.Target, "Encore!", "float--combo");
                     return 0.3f;
                 case BattleEventType.HeroExhausted:
                     Float(e.Target, "Exhausted", "float--status");
@@ -277,6 +284,7 @@ namespace HeroTown.Game.UI
             bool alive = hp > 0;
             plate.EnableInClassList("unit--dead", !alive);
             plate.EnableInClassList("unit--targetable", alive && !unit.IsHero && selected != null);
+            plate.EnableInClassList("unit--combo", alive && !unit.IsHero && selected != null && battle.ComboLive(selected, unit));
 
             var nameRow = El("row unit__top", Text(unit.Name, "unit__name"));
             if (unit.IsHero) nameRow.Add(Text($"Lv {unit.Hero.Level} {unit.Hero.Def.HeroClass}", "unit__sub"));
@@ -395,6 +403,7 @@ namespace HeroTown.Game.UI
             restClock.EnableInClassList("battle__rest-clock--soon", !battle.RestPending && rounds <= 1);
             restClock.tooltip = "When the deck runs out the party rests: you choose one card to lose for the rest of the battle, and the discard pile is shuffled into a new deck.";
             RebuildRest();
+            RebuildHold();
 
             hand.Clear();
             bool over = battle.Outcome != BattleOutcome.Ongoing && !PlayingBack;
@@ -419,11 +428,16 @@ namespace HeroTown.Game.UI
                         bool playable = battle.CanPlay(card) && !Busy;
                         el.EnableInClassList("card--disabled", !playable);
                         el.EnableInClassList("bcard--selected", card == selected);
-                        if (playable)
+                        el.EnableInClassList("bcard--combo-live", playable && battle.ComboLive(card));
+                        var captured = card;
+                        if (playable) el.RegisterCallback<ClickEvent>(_ => OnCardClicked(captured));
+                        // Right-click sets the card aside for next round.
+                        el.RegisterCallback<MouseDownEvent>(e =>
                         {
-                            var captured = card;
-                            el.RegisterCallback<ClickEvent>(_ => OnCardClicked(captured));
-                        }
+                            if (e.button != 1 || Busy) return;
+                            e.StopPropagation();
+                            HoldCard(captured);
+                        });
                         row.Add(el);
                     }
                     group.Add(row);
@@ -433,11 +447,50 @@ namespace HeroTown.Game.UI
             hint.text = battle.RestPending && !Busy ? "The party is resting: choose the cards each hero loses, then press Rest."
                 : selected != null ? $"Choose an enemy for {selected.Def.Name}  (right-click to cancel)"
                 : battle.Outcome != BattleOutcome.Ongoing || Busy ? string.Empty
-                : battle.Energy > 0 && battle.Hand.Any(battle.CanPlay) ? "Play cards, then press Fight! to play out the round."
+                : battle.Energy > 0 && battle.Hand.Any(battle.CanPlay) ? "Play cards, then press Fight! Right-click a card to hold it for next round."
                 : "Out of moves. Press Fight!";
             string advice = Busy ? null : coach?.Invoke(battle);
             if (!string.IsNullOrEmpty(advice)) tip.text = advice;
             UiKit.Show(tip, coach != null && battle.Outcome == BattleOutcome.Ongoing);
+        }
+
+        /// <summary>The Hold slot: a card set aside this round starts next round's hand. Click it to take it back.</summary>
+        void RebuildHold()
+        {
+            holdBox.Clear();
+            bool show = battle.Outcome == BattleOutcome.Ongoing && battle.HoldSlots > 0;
+            UiKit.Show(holdBox, show);
+            if (!show) return;
+            holdBox.Add(Text("HOLD", "battle__hold-label"));
+            foreach (var card in battle.Held)
+            {
+                var el = BuildCard(card);
+                el.AddToClassList("bcard--held");
+                el.tooltip = "Kept for next round. Click to put it back in your hand.";
+                el.RegisterCallback<ClickEvent>(_ => UnholdCard(card));
+                holdBox.Add(el);
+            }
+            for (int i = battle.Held.Count; i < battle.HoldSlots; i++)
+                holdBox.Add(Text("Right-click a card to keep it for next round", "battle__hold-empty"));
+        }
+
+        /// <summary>Same as right-clicking a card: sets it aside for next round.</summary>
+        public void HoldCard(CardInstance card)
+        {
+            if (Busy) return;
+            if (!battle.Hold(card))
+            {
+                if (battle.Held.Count >= battle.HoldSlots) hint.text = "The Hold slot is full: click the held card to take it back first.";
+                return;
+            }
+            if (selected == card) selected = null;
+            RebuildHand();
+        }
+
+        public void UnholdCard(CardInstance card)
+        {
+            if (Busy || !battle.Unhold(card)) return;
+            RebuildHand();
         }
 
         /// <summary>The rest: the deck has run out, and each hero chooses one of two cards to lose.</summary>
@@ -502,8 +555,11 @@ namespace HeroTown.Game.UI
             var def = card.Def;
             int power = card.Owner?.CardPower ?? 0;
             var el = El("bcard bcard--" + def.DamageType.ToString().ToLowerInvariant() + (def.DealsDamage ? string.Empty : " bcard--support"));
-            el.Add(El("bcard__head", Text(def.Cost.ToString(), "bcard__cost"), Text(def.Name, "bcard__name")));
+            int cost = battle.CostOf(card);
+            var costLabel = Text(cost.ToString(), "bcard__cost" + (cost < def.Cost ? " bcard__cost--free" : string.Empty));
+            el.Add(El("bcard__head", costLabel, Text(def.Name, "bcard__name")));
             el.Add(Text(Summary(def, power, card.Owner?.Name), "bcard__summary"));
+            if (def.ComboText != null) el.Add(Text("Combo: " + def.ComboText, "bcard__combo"));
             el.Add(Text(def.Text, "bcard__text"));
             if (def.Lost && battle.UsesStamina)
             {
@@ -529,6 +585,9 @@ namespace HeroTown.Game.UI
             if (def.Block > 0) parts.Add(def.WholeParty || owner == null ? $"Block all {def.Block + power}" : $"Block {owner} {def.Block + power}");
             if (def.Heal > 0) parts.Add(def.WholeParty || owner == null ? $"Heal all {def.Heal + power}" : $"Heal {owner} {def.Heal + power}");
             if (def.Recover > 0) parts.Add($"Recover {def.Recover}");
+            if (def.GainEnergy > 0) parts.Add($"+{def.GainEnergy} energy");
+            if (def.Encore) parts.Add("Encore");
+            if (def.DealsDamage && def.DamageType == DamageType.Blunt) parts.Add("Staggers");
             if (def.Status != StatusType.None) parts.Add(StatusLabel(def.Status, def.StatusAmount) + (!def.DealsDamage && def.Target == CardTarget.AllEnemies ? " (all)" : string.Empty));
             return string.Join("\n", parts);
         }

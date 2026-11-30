@@ -439,6 +439,166 @@ namespace HeroTown.Tests
             Assert.That(battle.Hand.All(c => c.Owner == battle.Heroes[1]), Is.True);
         }
 
+        // ---------- combos ----------
+
+        CardDef ComboCard(string id, int dmg, DamageType type, ComboCondition when, int bonus = 0, bool twice = false, bool perStack = false, bool free = false, int cost = 0)
+        {
+            var card = new CardDef
+            {
+                Id = "test_" + id, Name = id, Cost = cost, Text = id, DamageMin = dmg, DamageMax = dmg, DamageType = type,
+                Combo = when, ComboDamage = bonus, ComboDouble = twice, ComboPerStack = perStack, ComboFree = free,
+            };
+            content.Cards.Add(card);
+            return card;
+        }
+
+        [Test]
+        public void BluntHitsStagger_AndTheNextSlashCashesIn()
+        {
+            var bash = Card("bash", 4, 4, DamageType.Blunt, cost: 0);
+            var cut = Card("cut", 4, 4, DamageType.Slash, cost: 0);
+            var battle = Fight(new[] { MakeHero(cards: new[] { bash.Id, cut.Id }) }, Enemy("dummy"));
+            var enemy = battle.Enemies.Single();
+            Assert.That(battle.ComboLive(InHand(battle, cut)), Is.False);
+
+            battle.Play(InHand(battle, bash));
+            Assert.That(enemy.StatusOf(StatusType.Staggered), Is.EqualTo(1));
+            Assert.That(battle.ComboLive(InHand(battle, cut)), Is.True, "a Slash card lights up");
+            battle.Play(InHand(battle, cut));
+            Assert.That(enemy.Hp, Is.EqualTo(30 - 4 - 7));
+            Assert.That(enemy.StatusOf(StatusType.Staggered), Is.EqualTo(0), "the stagger is used up");
+            Assert.That(battle.Events.Last(e => e.Type == BattleEventType.Hit).Combo, Is.True);
+        }
+
+        [Test]
+        public void ComboBonus_KicksInAgainstAVulnerableEnemy()
+        {
+            var expose = Card("expose", status: StatusType.Vulnerable, statusAmount: 1, cost: 0);
+            var stab = ComboCard("stab", 4, DamageType.Pierce, ComboCondition.TargetVulnerable, bonus: 4);
+            var battle = Fight(new[] { MakeHero(cards: new[] { stab.Id, expose.Id, stab.Id }) }, Enemy("dummy"));
+            var enemy = battle.Enemies.Single();
+            battle.Play(InHand(battle, stab));
+            Assert.That(enemy.Hp, Is.EqualTo(26), "no combo yet");
+            battle.Play(InHand(battle, expose));
+            battle.Play(InHand(battle, stab));
+            Assert.That(enemy.Hp, Is.EqualTo(26 - 12), "(4 + 4) x 1.5 for Vulnerable");
+        }
+
+        [Test]
+        public void ComboDouble_AgainstAStunnedEnemy()
+        {
+            var daze = Card("daze", status: StatusType.Stun, statusAmount: 1, cost: 0);
+            var finish = ComboCard("finish", 3, DamageType.Pierce, ComboCondition.TargetStunned, twice: true);
+            var battle = Fight(new[] { MakeHero(cards: new[] { daze.Id, finish.Id }) }, Enemy("dummy"));
+            battle.Play(InHand(battle, daze));
+            battle.Play(InHand(battle, finish));
+            Assert.That(battle.Enemies.Single().Hp, Is.EqualTo(30 - 6));
+        }
+
+        [Test]
+        public void PerStackCombo_GrowsWithBleed()
+        {
+            var cut = Card("cut", status: StatusType.Bleed, statusAmount: 3, cost: 0);
+            var wound = ComboCard("wound", 2, DamageType.Pierce, ComboCondition.TargetBleeding, bonus: 2, perStack: true);
+            var battle = Fight(new[] { MakeHero(cards: new[] { cut.Id, wound.Id }) }, Enemy("dummy"));
+            battle.Play(InHand(battle, cut));
+            battle.Play(InHand(battle, wound));
+            Assert.That(battle.Enemies.Single().Hp, Is.EqualTo(30 - (2 + 2 * 3)));
+        }
+
+        [Test]
+        public void FreeCombo_CostsNothingOnceAnotherHeroHasActed()
+        {
+            var nudge = Card("nudge", block: 1, cost: 1);
+            var spark = ComboCard("spark", 3, DamageType.Magic, ComboCondition.AnotherHeroActedFirst, free: true, cost: 1);
+            var battle = Fight(new[] { MakeHero("A", cards: new[] { nudge.Id }), MakeHero("B", cards: new[] { spark.Id }) }, Enemy("dummy"));
+            var sparkCard = InHand(battle, spark);
+            Assert.That(battle.CostOf(sparkCard), Is.EqualTo(1));
+            battle.Play(InHand(battle, nudge));
+            Assert.That(battle.CostOf(sparkCard), Is.EqualTo(0));
+            int energy = battle.Energy;
+            battle.Play(sparkCard);
+            Assert.That(battle.Energy, Is.EqualTo(energy), "it was free");
+        }
+
+        // ---------- support: energy and Encore ----------
+
+        CardDef Tempo(string id, int cost, int energy = 0, bool encore = false)
+        {
+            var card = new CardDef { Id = "test_" + id, Name = id, Cost = cost, Text = id, GainEnergy = energy, Encore = encore };
+            content.Cards.Add(card);
+            return card;
+        }
+
+        [Test]
+        public void EnergyCards_LetThePartyPlayMoreThisRound()
+        {
+            var tune = Tempo("tune", 0, energy: 1);
+            var battle = Fight(new[] { MakeHero(cards: new[] { tune.Id }) }, Enemy("dummy"));
+            int before = battle.Energy;
+            battle.Play(InHand(battle, tune));
+            Assert.That(battle.Energy, Is.EqualTo(before + 1));
+        }
+
+        [Test]
+        public void Encore_BringsBackTheLastCardPlayed()
+        {
+            var stab = Card("stab", 4, 4, DamageType.Pierce, cost: 1);
+            var encore = Tempo("encore", 0, encore: true);
+            var battle = Fight(new[] { MakeHero(cards: new[] { encore.Id, stab.Id }) }, Enemy("dummy"));
+            var stabCard = InHand(battle, stab);
+            Assert.That(battle.LastPlayedAgain(InHand(battle, encore)), Is.Null, "nothing played yet");
+            battle.Play(stabCard);
+            battle.Play(InHand(battle, encore));
+            Assert.That(battle.Hand, Has.Member(stabCard), "back in hand");
+            battle.Play(stabCard);
+            Assert.That(battle.Enemies.Single().Hp, Is.EqualTo(30 - 8), "and played twice");
+        }
+
+        [Test]
+        public void Encore_CantBringBackAOneShotCard()
+        {
+            var boom = Raw("boom", cost: 0, min: 5, max: 5, lost: true);
+            var encore = Tempo("encore", 0, encore: true);
+            var battle = StaminaFight(new[] { MakeHero(cards: new[] { boom.Id, encore.Id }.Concat(Fillers(2)).ToArray()) }, Enemy("dummy"));
+            battle.Play(InHand(battle, boom));
+            battle.Play(InHand(battle, encore));
+            Assert.That(battle.Hand.Any(c => c.Def == boom), Is.False);
+        }
+
+        // ---------- the Hold slot ----------
+
+        [Test]
+        public void AHeldCard_StartsNextRoundsHand()
+        {
+            var hero = MakeHero(cards: Fillers(8));
+            var battle = StaminaFight(new[] { hero }, Enemy("dummy"));
+            var keep = battle.Hand[0];
+            Assert.That(battle.Hold(keep), Is.True);
+            Assert.That(battle.Hand, Has.No.Member(keep));
+            Assert.That(battle.Held, Has.Member(keep));
+            Assert.That(battle.CanHold(battle.Hand[0]), Is.False, "one slot for the whole party");
+            Assert.That(battle.CardsLeft(battle.Heroes[0]), Is.EqualTo(8), "held cards still count");
+
+            int deck = battle.DrawPileCount;
+            battle.Fight();
+            Assert.That(battle.Hand, Has.Member(keep));
+            Assert.That(battle.Held, Is.Empty);
+            Assert.That(battle.Hand.Count, Is.EqualTo(battle.HandSize));
+            Assert.That(battle.DrawPileCount, Is.EqualTo(deck - (battle.HandSize - 1)), "one fewer drawn: holding stretches the deck");
+        }
+
+        [Test]
+        public void AHeldCard_CanBeTakenBack()
+        {
+            var battle = Fight(new[] { MakeHero(cards: Fillers(4)) }, Enemy("dummy"));
+            var card = battle.Hand[0];
+            battle.Hold(card);
+            Assert.That(battle.Unhold(card), Is.True);
+            Assert.That(battle.Hand, Has.Member(card));
+            Assert.That(battle.Held, Is.Empty);
+        }
+
         // ---------- balance on the real content ----------
 
         /// <summary>Win rate over many seeds for a party (made by <paramref name="party"/>) against <paramref name="enemyIds"/>.</summary>

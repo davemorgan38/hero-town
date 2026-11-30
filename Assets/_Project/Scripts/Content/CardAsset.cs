@@ -26,7 +26,17 @@ namespace HeroTown.Content
 
         [BoxGroup("Stamina"), Tooltip("One use: lost for the rest of the battle once played. Make these strong.")] public bool Lost;
         [BoxGroup("Stamina"), MinValue(0), Tooltip("Cards put back from the discard pile into the draw pile (recovers stamina; never lost cards).")] public int Recover;
+        [BoxGroup("Tempo"), MinValue(0), Tooltip("Energy gained when played: lets the party play more of this round's hand.")] public int GainEnergy;
+        [BoxGroup("Tempo"), Tooltip("Returns the last card played this round (not one-shot cards) to the hand, to play again.")] public bool Encore;
 
+        [BoxGroup("Combo"), Tooltip("When the bonus kicks in. Blunt cards also stagger enemies, and any Slash hit on a Staggered enemy does +3, without needing a combo here.")]
+        public ComboCondition Combo;
+        [BoxGroup("Combo"), ShowIf(nameof(HasCombo)), MinValue(0), Tooltip("Extra damage when the combo holds.")] public int ComboDamage;
+        [BoxGroup("Combo"), ShowIf(nameof(HasCombo)), Tooltip("Double damage when the combo holds.")] public bool ComboDouble;
+        [BoxGroup("Combo"), ShowIf(nameof(HasCombo)), Tooltip("Combo damage is per stack of the status (Bleed).")] public bool ComboPerStack;
+        [BoxGroup("Combo"), ShowIf(nameof(HasCombo)), Tooltip("Costs nothing when the combo holds.")] public bool ComboFree;
+
+        bool HasCombo => Combo != ComboCondition.None;
         bool HasStatus => Status != StatusType.None;
 
         public CardDef ToSim() => new CardDef
@@ -46,13 +56,20 @@ namespace HeroTown.Content
             StatusAmount = HasStatus ? StatusAmount : 0,
             Lost = Lost,
             Recover = Recover,
+            GainEnergy = GainEnergy,
+            Encore = Encore,
+            Combo = Combo,
+            ComboDamage = HasCombo ? ComboDamage : 0,
+            ComboDouble = HasCombo && ComboDouble,
+            ComboPerStack = HasCombo && ComboPerStack,
+            ComboFree = HasCombo && ComboFree,
         };
 
         public override void Validate(List<string> errors)
         {
             base.Validate(errors);
             if (DamageMax < DamageMin) errors.Add($"{name}: damage max is below min");
-            if (DamageMax == 0 && Block == 0 && Heal == 0 && Recover == 0 && Status == StatusType.None) errors.Add($"{name}: does nothing");
+            if (DamageMax == 0 && Block == 0 && Heal == 0 && Recover == 0 && GainEnergy == 0 && !Encore && Status == StatusType.None) errors.Add($"{name}: does nothing");
             if (string.IsNullOrWhiteSpace(Text)) errors.Add($"{name}: has no card text");
         }
     }
