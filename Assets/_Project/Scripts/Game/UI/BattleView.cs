@@ -175,6 +175,10 @@ namespace HeroTown.Game.UI
                 case BattleEventType.Encored:
                     Float(e.Target, "Encore!", "float--combo");
                     return 0.3f;
+                case BattleEventType.Twist:
+                    Float(e.Target, e.Source?.Species != null ? e.Source.Species.TwistName + "!" : "Deathless!", "float--combo");
+                    RefreshPlate(e.Target);
+                    return 0.45f;
                 case BattleEventType.HeroExhausted:
                     Float(e.Target, "Exhausted", "float--status");
                     RefreshPlate(e.Target);
@@ -560,16 +564,20 @@ namespace HeroTown.Game.UI
             el.Add(El("bcard__head", costLabel, Text(def.Name, "bcard__name")));
             el.Add(Text(Summary(def, power, card.Owner?.Name), "bcard__summary"));
             if (def.ComboText != null) el.Add(Text("Combo: " + def.ComboText, "bcard__combo"));
-            el.Add(Text(def.Text, "bcard__text"));
+            // A signature card shows its species twist in place of the flavour text (which moves to the tooltip).
+            var twist = battle.TwistOf(card);
+            if (twist != null) el.Add(Text($"{twist.Name} {twist.TwistName}: {twist.TwistText}", "bcard__twist"));
+            else el.Add(Text(def.Text, "bcard__text"));
             if (def.Lost && battle.UsesStamina)
             {
                 el.AddToClassList("bcard--lost");
-                el.Add(Text("ONE USE", "bcard__lost-tag"));
+                el.Add(Text(card.IsCopy ? "COPY" : def.Signature ? "SIGNATURE" : "ONE USE", "bcard__lost-tag"));
             }
+            if (twist != null) el.AddToClassList("bcard--signature");
             var stripe = Text(card.OwnerName, "bcard__owner");
             stripe.style.backgroundColor = ColourOf(card.Owner);
             el.Add(stripe);
-            el.tooltip = def.Text;
+            el.tooltip = twist != null ? $"{def.Text}\n\n{twist.Name} signature: {twist.TwistText}" : def.Text;
             return el;
         }
 

@@ -120,6 +120,13 @@ namespace HeroTown.Game.UI
                 Text($"HP {def.MaxHp}   ·   {def.PreferredRow} row   ·   Speed {def.Speed}", "party__hero-stat"),
                 Text($"Own attack {def.Attack}-{def.Attack + 1} {def.AttackType}", "party__hero-stat"),
                 Text(deck, "party__hero-deck"));
+            var signature = Panels.SignatureText(session, def, brief: true);
+            if (signature != null)
+            {
+                var line = Text(signature, "party__hero-stat");
+                line.tooltip = Panels.SignatureText(session, def);
+                card.Add(line);
+            }
             var patience = Progress(hero.Patience, "party__patience");
             patience.tooltip = "Patience: they'll leave town if it runs out.";
             card.Add(patience);

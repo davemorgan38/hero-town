@@ -224,6 +224,8 @@ namespace HeroTown.Simulation
         public int GainEnergy { get; set; }
         /// <summary>Returns the last card played this round (not one-shot cards) to the hand, to play again.</summary>
         public bool Encore { get; set; }
+        /// <summary>The class's one-shot signature card: the hero's species adds a twist when it's played (see <see cref="SpeciesDef"/>).</summary>
+        public bool Signature { get; set; }
 
         /// <summary>The combo: when <see cref="Combo"/> holds, add <see cref="ComboDamage"/> (per stack of the status if
         /// <see cref="ComboPerStack"/>), double the damage if <see cref="ComboDouble"/>, and cost nothing if <see cref="ComboFree"/>.</summary>
@@ -410,10 +412,78 @@ namespace HeroTown.Simulation
         public readonly Registry<HeroClassDef> HeroClasses = new Registry<HeroClassDef>();
         /// <summary>Your own cards (the level 0 hero), shuffled into every battle deck.</summary>
         public string[] PlayerCardIds = Array.Empty<string>();
-        /// <summary>Species and first names random heroes are drawn from.</summary>
-        public List<string> Species = new List<string> { "Human" };
+        /// <summary>Species heroes can be (each twists the class signature card); some unlock as you play.</summary>
+        public readonly Registry<SpeciesDef> Species = new Registry<SpeciesDef>();
+
+        /// <summary>A species by its id or display name (heroes store the name), or null.</summary>
+        public SpeciesDef SpeciesNamed(string name) =>
+            name == null ? null : Species.All.FirstOrDefault(s => s.Id == name || string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+        /// <summary>First names random heroes are drawn from.</summary>
         public List<string> HeroNames = new List<string> { "Hero" };
 
         public string ItemName(string itemId) => Items.TryGet(itemId, out var def) ? def.Name : itemId;
+    }
+}
+
+namespace HeroTown.Simulation
+{
+    /// <summary>What a species adds when one of its heroes plays their class's signature card.</summary>
+    public enum SpeciesTwist
+    {
+        None,
+        /// <summary>Human: the first time it's played it goes to the discard pile instead of being lost.</summary>
+        Adaptable,
+        /// <summary>Dwarf: every hero still fighting gains Amount block.</summary>
+        Stubborn,
+        /// <summary>Halfling: costs 0, and its hits always crit.</summary>
+        Lucky,
+        /// <summary>Elf: Amount cards come back from the discard pile into the hand.</summary>
+        Graceful,
+        /// <summary>Gnome: a one-use copy (without the twist) goes into the discard pile.</summary>
+        Tinkerer,
+        /// <summary>Tiefling: every enemy is made Vulnerable and takes Amount Fire damage.</summary>
+        Infernal,
+        /// <summary>Catfolk: the hero acts first next round, attacking whatever their row, for Amount extra.</summary>
+        Pounce,
+        /// <summary>Sylvan: everyone gains Amount block and the enemies turn on this hero this round.</summary>
+        Rooted,
+        /// <summary>Lizardfolk: everyone heals Amount at the end of each of the next 3 rounds.</summary>
+        ColdBlooded,
+        /// <summary>Minotaur: stuns up to Amount enemies.</summary>
+        Trample,
+        /// <summary>Stoneborn: nobody in the party can drop below 1 HP for the rest of this round.</summary>
+        Unyielding,
+        /// <summary>Revenant: the next blow that would fell this hero this fight leaves them on 1 HP.</summary>
+        Deathless,
+    }
+
+    /// <summary>How a species becomes available for random heroes.</summary>
+    public enum SpeciesUnlock
+    {
+        /// <summary>From the start.</summary>
+        Start,
+        /// <summary>When the town's rating reaches <see cref="SpeciesDef.UnlockRating"/> (with a few reviews).</summary>
+        Rating,
+        /// <summary>The first time you go into an area of <see cref="SpeciesDef.UnlockBiome"/>.</summary>
+        Biome,
+        /// <summary>Through the tech tree (not built yet: these stay locked).</summary>
+        TechTree,
+    }
+
+    public sealed class SpeciesDef : IDef
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public string Description { get; set; }
+        public SpeciesTwist Twist { get; set; }
+        /// <summary>Short name of the twist, e.g. "Stubborn".</summary>
+        public string TwistName { get; set; }
+        /// <summary>What it does, e.g. "Everyone gains 4 block." (shown on the signature card).</summary>
+        public string TwistText { get; set; }
+        /// <summary>The twist's number (block, cards, damage...).</summary>
+        public int Amount { get; set; }
+        public SpeciesUnlock Unlock { get; set; }
+        public float UnlockRating { get; set; }
+        public Biome UnlockBiome { get; set; }
     }
 }

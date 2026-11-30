@@ -53,6 +53,22 @@ namespace HeroTown.Simulation
 
         static readonly EnemyMove DefaultMove = new EnemyMove { Name = "Attack", Kind = EnemyMoveKind.Attack, Amount = 2 };
 
+        // ---------- species twists (see SpeciesTwist) ----------
+
+        /// <summary>The hero's species (null for enemies, or a species the content doesn't know).</summary>
+        public SpeciesDef Species { get; internal set; }
+        /// <summary>Human: the signature card has already come back once this fight.</summary>
+        internal bool AdaptUsed;
+        /// <summary>Catfolk: acts first next round, attacking whatever their row, for this much extra.</summary>
+        public int PounceBonus { get; internal set; }
+        /// <summary>Sylvan: the enemies are turning on this hero this round.</summary>
+        public bool Taunting { get; internal set; }
+        /// <summary>Lizardfolk: heals <see cref="MendAmount"/> at the end of each of this many rounds.</summary>
+        public int MendRounds { get; internal set; }
+        internal int MendAmount;
+        /// <summary>Revenant: the next blow that would fell this hero leaves them on 1 HP instead.</summary>
+        public bool Deathless { get; internal set; }
+
         internal CombatUnit(Hero hero)
         {
             Hero = hero;
@@ -100,11 +116,14 @@ namespace HeroTown.Simulation
         /// <summary>The hero who plays it, or null for your own cards (the level 0 hero).</summary>
         public CombatUnit Owner { get; }
         public string OwnerName => Owner?.Name ?? "You";
+        /// <summary>A Gnome's one-use copy of a signature card: no twist of its own.</summary>
+        public bool IsCopy { get; }
 
-        internal CardInstance(CardDef def, CombatUnit owner)
+        internal CardInstance(CardDef def, CombatUnit owner, bool isCopy = false)
         {
             Def = def;
             Owner = owner;
+            IsCopy = isCopy;
         }
     }
 
@@ -137,6 +156,8 @@ namespace HeroTown.Simulation
         PartyRest,
         CardLost, Recovered, HeroExhausted, Exhausted,
         EnergyGained, Encored,
+        /// <summary>A species twist on a signature card (or a Revenant cheating death).</summary>
+        Twist,
     }
 
     /// <summary>How well a hit landed against the target's resistances.</summary>
@@ -237,7 +258,13 @@ namespace HeroTown.Simulation
         readonly List<CardInstance> playedThisRound = new List<CardInstance>();
 
         /// <summary>What a card costs right now (some combos make it free).</summary>
-        public int CostOf(CardInstance card) => card.Def.ComboFree && ComboLive(card) ? 0 : card.Def.Cost;
+        public int CostOf(CardInstance card) =>
+            (card.Def.ComboFree && ComboLive(card)) || TwistOf(card)?.Twist == SpeciesTwist.Lucky ? 0 : card.Def.Cost;
+
+        /// <summary>The species twist this card carries: a hero's own signature card (not a Gnome's copy). Null if none.</summary>
+        public SpeciesDef TwistOf(CardInstance card) =>
+            card.Def.Signature && !card.IsCopy && card.Owner?.Species != null && card.Owner.Species.Twist != SpeciesTwist.None
+                ? card.Owner.Species : null;
 
         /// <summary>
         /// Whether the card's combo would kick in: against <paramref name="target"/>, or (with no target) against any enemy
@@ -285,7 +312,7 @@ namespace HeroTown.Simulation
         /// <summary>Heroes can't drop below 1 HP (the tutorial's first fight can't be lost).</summary>
         public bool HeroesCannotFall { get; set; }
 
-        int Floor(CombatUnit unit) => unit.IsHero && HeroesCannotFall ? 1 : 0;
+        int Floor(CombatUnit unit) => unit.IsHero && (HeroesCannotFall || Unyielding) ? 1 : 0;
         public const int MaxEnemiesOnField = 5;
 
         readonly Random rng;
@@ -320,7 +347,7 @@ namespace HeroTown.Simulation
             Group = group;
             foreach (var hero in heroes)
             {
-                var unit = new CombatUnit(hero);
+                var unit = new CombatUnit(hero) { Species = content.SpeciesNamed(hero.Def.Species) };
                 Heroes.Add(unit);
                 foreach (var cardId in hero.Def.CardIds)
                     if (content.Cards.TryGet(cardId, out var card)) drawPile.Add(new CardInstance(card, unit));
@@ -354,11 +381,18 @@ namespace HeroTown.Simulation
             if (!CanPlay(card)) return false;
             var def = card.Def;
             var owner = card.Owner;
+            var twist = TwistOf(card);
             Energy -= CostOf(card);
             Hand.Remove(card);
-            if (def.Lost && UsesStamina) lost.Add(card);
+            // A Human's signature card comes back the first time instead of being used up.
+            bool adapts = twist?.Twist == SpeciesTwist.Adaptable && !owner.AdaptUsed;
+            if (adapts) owner.AdaptUsed = true;
+            bool usedUp = def.Lost && UsesStamina && !adapts;
+            if (usedUp) lost.Add(card);
+            else if (adapts) drawPile.Insert(rng.Next(drawPile.Count + 1), card); // a Human's signature: back into the deck
             else discard.Add(card);
-            Add(new BattleEvent { Type = BattleEventType.CardPlayed, Source = owner, Card = def, Text = $"{card.OwnerName}: {def.Name}." + (def.Lost && UsesStamina ? " (used up)" : string.Empty) });
+            Add(new BattleEvent { Type = BattleEventType.CardPlayed, Source = owner, Card = def, Text = $"{card.OwnerName}: {def.Name}." + (usedUp ? " (used up)" : string.Empty) });
+            bool lucky = twist?.Twist == SpeciesTwist.Lucky;
 
             int power = owner?.CardPower ?? 0;
             if (def.AffectsEnemies)
@@ -371,7 +405,7 @@ namespace HeroTown.Simulation
                     if (def.DealsDamage)
                     {
                         var (bonus, doubled) = ComboBonus(def, owner, t);
-                        DealDamage(owner, t, def.DamageMin + power + bonus, def.DamageMax + power + bonus, def.DamageType, doubled: doubled, combo: bonus > 0 || doubled);
+                        DealDamage(owner, t, def.DamageMin + power + bonus, def.DamageMax + power + bonus, def.DamageType, doubled: doubled, combo: bonus > 0 || doubled, forceCrit: lucky);
                         // Blunt cards knock enemies off balance, setting up a Slash.
                         if (def.DamageType == DamageType.Blunt && t.Alive && t.StatusOf(StatusType.Staggered) == 0) ApplyStatus(owner, t, StatusType.Staggered, 1);
                     }
@@ -385,6 +419,7 @@ namespace HeroTown.Simulation
             if (def.Heal > 0)
                 foreach (var hero in party) Heal(hero, def.Heal + power);
 
+            if (twist != null) ApplyTwist(card, twist, adapts);
             playedThisRound.Add(card);
             if (def.Recover > 0) Recover(owner, def.Recover);
             if (def.GainEnergy > 0)
@@ -405,6 +440,100 @@ namespace HeroTown.Simulation
             CheckExhaustion();
             CheckOutcome();
             return true;
+        }
+
+        // ---------- species twists ----------
+
+        /// <summary>Nobody in the party drops below 1 HP until the end of this round (Stoneborn).</summary>
+        public bool Unyielding { get; private set; }
+
+        /// <summary>What the hero's species adds on top of their signature card.</summary>
+        void ApplyTwist(CardInstance card, SpeciesDef species, bool adapted)
+        {
+            var owner = card.Owner;
+            int amount = species.Amount;
+            var party = Heroes.Where(h => h.Fighting).ToList();
+            void Say(string what) => Add(new BattleEvent
+            {
+                Type = BattleEventType.Twist, Source = owner, Target = owner, Card = card.Def, HpAfter = owner.Hp, BlockAfter = owner.Block,
+                Text = $"{species.Name} {species.TwistName}: {what}",
+            });
+
+            switch (species.Twist)
+            {
+                case SpeciesTwist.Adaptable:
+                    if (adapted) Say($"{owner.Name} isn't done yet. {card.Def.Name} is shuffled back into the deck.");
+                    break;
+                case SpeciesTwist.Stubborn:
+                    Say("everyone digs in.");
+                    foreach (var hero in party) GainBlock(hero, amount);
+                    break;
+                case SpeciesTwist.Lucky:
+                    Say("it cost nothing, and every hit was a critical!");
+                    break;
+                case SpeciesTwist.Graceful:
+                {
+                    var back = discard.Where(c => c != card).OrderBy(_ => rng.Next()).Take(amount).ToList();
+                    foreach (var c in back)
+                    {
+                        discard.Remove(c);
+                        Hand.Add(c);
+                    }
+                    Say(back.Count == 0 ? "nothing in the discard pile to take back." : $"{back.Count} card(s) back into your hand.");
+                    break;
+                }
+                case SpeciesTwist.Tinkerer:
+                    Hand.Add(new CardInstance(card.Def, owner, isCopy: true));
+                    Say($"a one-use copy of {card.Def.Name} goes into your hand.");
+                    break;
+                case SpeciesTwist.Infernal:
+                    Say("hellfire washes over the enemies.");
+                    foreach (var enemy in Enemies.Where(e => e.Alive).ToList())
+                    {
+                        DealDamage(owner, enemy, amount, amount, DamageType.Fire);
+                        ApplyStatus(owner, enemy, StatusType.Vulnerable, 1); // after the burn, so it sets up the next cards
+                    }
+                    break;
+                case SpeciesTwist.Pounce:
+                    owner.PounceBonus = amount;
+                    Say($"{owner.Name} crouches, ready to strike first next round (+{amount}).");
+                    break;
+                case SpeciesTwist.Rooted:
+                    Say($"{owner.Name} takes root and draws every attack.");
+                    foreach (var hero in party) GainBlock(hero, amount);
+                    foreach (var hero in Heroes) hero.Taunting = hero == owner;
+                    foreach (var enemy in Enemies.Where(e => e.Alive)) PickIntentTarget(enemy);
+                    break;
+                case SpeciesTwist.ColdBlooded:
+                    Say($"everyone heals {amount} at the end of each of the next 3 rounds.");
+                    foreach (var hero in party)
+                    {
+                        hero.MendRounds = 3;
+                        hero.MendAmount = Math.Max(hero.MendAmount, amount);
+                    }
+                    break;
+                case SpeciesTwist.Trample:
+                    Say("the charge flattens the front line.");
+                    foreach (var enemy in Enemies.Where(e => e.Alive).Take(amount).ToList()) ApplyStatus(owner, enemy, StatusType.Stun, 1);
+                    break;
+                case SpeciesTwist.Unyielding:
+                    Unyielding = true;
+                    Say("nobody falls this round.");
+                    break;
+                case SpeciesTwist.Deathless:
+                    owner.Deathless = true;
+                    Say($"the next blow that would fell {owner.Name} won't.");
+                    break;
+            }
+        }
+
+        /// <summary>A Revenant marked Deathless shrugs off one killing blow.</summary>
+        void CheatDeath(CombatUnit unit)
+        {
+            if (unit.Alive || !unit.IsHero || !unit.Deathless) return;
+            unit.Deathless = false;
+            unit.Hp = 1;
+            Add(new BattleEvent { Type = BattleEventType.Twist, Target = unit, HpAfter = unit.Hp, BlockAfter = unit.Block, Text = $"{unit.Name} should be dead. {unit.Name} gets back up." });
         }
 
         /// <summary>
@@ -525,7 +654,9 @@ namespace HeroTown.Simulation
         void PickIntentTarget(CombatUnit enemy)
         {
             var move = enemy.NextMove;
+            var taunting = Heroes.FirstOrDefault(h => h.Fighting && h.Taunting); // a Sylvan drawing every attack
             enemy.IntentTarget = move.Kind != EnemyMoveKind.Attack || move.Target == MoveTarget.AllHeroes ? null
+                : taunting != null ? taunting
                 : move.Target == MoveTarget.Back ? Heroes.FirstOrDefault(h => h.Fighting && h.Row == CombatRow.Back) ?? FrontTarget(Heroes)
                 : FrontTarget(Heroes);
         }
@@ -539,7 +670,7 @@ namespace HeroTown.Simulation
 
             var order = Heroes.Concat(Enemies).Where(u => u.Fighting)
                 .Select((u, i) => (u, i))
-                .OrderByDescending(x => x.u.Speed).ThenBy(x => x.u.IsHero ? 0 : 1).ThenBy(x => x.i)
+                .OrderByDescending(x => x.u.PounceBonus > 0).ThenByDescending(x => x.u.Speed).ThenBy(x => x.u.IsHero ? 0 : 1).ThenBy(x => x.i)
                 .Select(x => x.u).ToList();
 
             foreach (var unit in order)
@@ -749,6 +880,15 @@ namespace HeroTown.Simulation
 
         void HeroAct(CombatUnit hero)
         {
+            if (hero.PounceBonus > 0)
+            {
+                // Catfolk pounce: first in the round, from any row, whatever the attack timer says.
+                int bonus = hero.PounceBonus;
+                hero.PounceBonus = 0;
+                var prey = FrontTarget(Enemies);
+                if (prey != null) DealDamage(hero, prey, hero.Attack + bonus, hero.Attack + bonus + 1, hero.AttackType);
+                return;
+            }
             hero.Timer--;
             if (hero.Timer > 0) return;
             hero.Timer = hero.AttackInterval;
@@ -817,6 +957,7 @@ namespace HeroTown.Simulation
                         Type = BattleEventType.StatusDamage, Target = unit, Status = StatusType.Bleed, Amount = bleed, HpAfter = unit.Hp, BlockAfter = unit.Block,
                         Text = $"{unit.Name} bleeds for {bleed}.",
                     });
+                    CheatDeath(unit);
                     if (!unit.Alive) Died(unit);
                 }
                 if (!unit.Alive) continue;
@@ -837,12 +978,22 @@ namespace HeroTown.Simulation
                 unit.ReduceStatus(StatusType.Weak);
                 unit.ReduceStatus(StatusType.Staggered);
                 if (unit.StunImmune > 0) unit.StunImmune--;
+
+                // Lizardfolk mending: a little healing at the end of each of the next few rounds.
+                if (unit.MendRounds > 0)
+                {
+                    unit.MendRounds--;
+                    Heal(unit, unit.MendAmount);
+                    if (unit.MendRounds == 0) unit.MendAmount = 0;
+                }
+                unit.Taunting = false;
             }
+            Unyielding = false;
         }
 
         // ---------- effects ----------
 
-        void DealDamage(CombatUnit source, CombatUnit target, int min, int max, DamageType type, bool applyWeak = true, bool doubled = false, bool combo = false)
+        void DealDamage(CombatUnit source, CombatUnit target, int min, int max, DamageType type, bool applyWeak = true, bool doubled = false, bool combo = false, bool forceCrit = false)
         {
             if (target == null || !target.Alive) return;
             var enemyDef = target.Enemy?.Def;
@@ -864,7 +1015,7 @@ namespace HeroTown.Simulation
                 target.ReduceStatus(StatusType.Staggered, 99);
                 combo = true;
             }
-            bool crit = rng.NextDouble() < CritChance;
+            bool crit = forceCrit || rng.NextDouble() < CritChance;
             if (crit) amount *= 2f;
             if (applyWeak && source != null && source.StatusOf(StatusType.Weak) > 0) amount *= 0.75f;
 
@@ -892,6 +1043,7 @@ namespace HeroTown.Simulation
                 DamageType = type, Effectiveness = effectiveness, HpAfter = target.Hp, BlockAfter = target.Block,
                 Text = $"{from} {(source == null ? "hit" : "hits")} {target.Name} for {dealt} {type}.{note}",
             });
+            CheatDeath(target);
             if (!target.Alive) Died(target);
         }
 

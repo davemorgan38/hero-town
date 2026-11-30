@@ -26,6 +26,8 @@ namespace HeroTown.Simulation
         ScoutsReturned,
         EnemyGrew,
         Payday,
+        /// <summary>A new species of hero can now visit (subject: the SpeciesDef).</summary>
+        SpeciesUnlocked,
         /// <summary>A warning for the player (output full, not enough resources...).</summary>
         Notice,
     }

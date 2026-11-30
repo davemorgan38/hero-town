@@ -125,6 +125,16 @@ namespace HeroTown.Game.UI
                 });
         }
 
+        /// <summary>"Signature: Whirlwind. Dwarf Stubborn: everyone gains 4 block." (null if the hero has no signature card).</summary>
+        public static string SignatureText(GameSession session, HeroDef def, bool brief = false)
+        {
+            var card = def.CardIds.Select(id => session.Content.Cards.TryGet(id, out var c) ? c : null).FirstOrDefault(c => c != null && c.Signature);
+            if (card == null) return null;
+            var species = session.Content.SpeciesNamed(def.Species);
+            if (species == null) return $"Signature: {card.Name}";
+            return brief ? $"Signature: {card.Name} ({species.TwistName})" : $"Signature: {card.Name}. {species.Name} {species.TwistName}: {species.TwistText}";
+        }
+
         public static void OpenHero(ModalHost modal, GameSession session, Hero hero)
         {
             var needs = El();
@@ -135,6 +145,7 @@ namespace HeroTown.Game.UI
                     Text($"Level {hero.Level} {hero.Def.Species} {hero.Def.HeroClass}" + (hero.Visits > 1 ? $" (visit {hero.Visits})" : string.Empty), "subtle"),
                     Text($"HP {hero.Def.MaxHp}   Own attack {hero.Def.Attack}-{hero.Def.Attack + 1} {hero.Def.AttackType}   Speed {hero.Def.Speed}   Row: {hero.Def.PreferredRow}", "subtle"),
                     Text("Cards: " + DeckText(session, hero), "subtle"),
+                    Text(SignatureText(session, hero.Def) ?? string.Empty, "body-text"),
                     state, gold, Text("Patience", "subtle"), patience, Text("Their visit", "unit__name"), needs),
                 _ =>
                 {

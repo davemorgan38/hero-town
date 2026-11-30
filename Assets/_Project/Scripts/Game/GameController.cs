@@ -706,6 +706,7 @@ namespace HeroTown.Game
             }
             CurrentArea = area;
             tutorial?.OnAreaOpened(area);
+            Session.VisitArea(area);
             SwitchView(GameView.Area, instant);
         }
 
@@ -936,6 +937,9 @@ namespace HeroTown.Game
                 case GameEventType.WorkerArrived:
                 case GameEventType.Payday:
                     Hud.Toast(e.Message);
+                    break;
+                case GameEventType.SpeciesUnlocked:
+                    Hud.Toast(e.Message, seconds: 8f);
                     break;
             }
             tutorial?.OnGameEvent(e);

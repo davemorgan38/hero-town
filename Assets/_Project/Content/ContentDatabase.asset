@@ -104,15 +104,20 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a125a0eebe1b3df4a832b074ad0caa3a, type: 2}
   - {fileID: 11400000, guid: d52abf0b038ae7d4d81baa00d438aa62, type: 2}
   - {fileID: 11400000, guid: 490fd5a28af58cf43b096dd7576cb167, type: 2}
-  PlayerDeck: []
   Species:
-  - Human
-  - Elf
-  - Dwarf
-  - Halfling
-  - Half-Orc
-  - Gnome
-  - Tiefling
+  - {fileID: 11400000, guid: 1ac7cd56692ac7a49bd03104b1095343, type: 2}
+  - {fileID: 11400000, guid: fc2c6cc2bb0866b4885df5ac8f613692, type: 2}
+  - {fileID: 11400000, guid: c29e4877df36f174198a6841564ff93e, type: 2}
+  - {fileID: 11400000, guid: af48d5fed0dc7204b89692ae63c2d35e, type: 2}
+  - {fileID: 11400000, guid: 5c626405fd9a0d34eac4fd0dfc6c8b47, type: 2}
+  - {fileID: 11400000, guid: c315af32362a6c042810594f3409e432, type: 2}
+  - {fileID: 11400000, guid: edb6a08fbfb87c9489e84cea89e06634, type: 2}
+  - {fileID: 11400000, guid: 54e14174230166b489411f6ffdf2c5d1, type: 2}
+  - {fileID: 11400000, guid: 26b0e438c0983fc4fa8bf5344723bd2d, type: 2}
+  - {fileID: 11400000, guid: 20842e1e4bafafb49820a3f52d6ce464, type: 2}
+  - {fileID: 11400000, guid: 99d0a38616807dc4186cfdb993bfd88c, type: 2}
+  - {fileID: 11400000, guid: 3d2f324ced16b5e48a520b3c061be613, type: 2}
+  PlayerDeck: []
   HeroNames:
   - Aldric
   - Bryn
