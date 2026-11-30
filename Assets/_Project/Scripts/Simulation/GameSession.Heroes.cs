@@ -55,6 +55,7 @@ namespace HeroTown.Simulation
         {
             Reviews.Add(review);
             Raise(GameEventType.ReviewPosted, review, $"{review.HeroName} left a {review.Stars}-star review: \"{review.Text}\"");
+            CheckRatingUnlocks();
         }
 
         void UpdateArrivals(float gameHours)
@@ -68,7 +69,7 @@ namespace HeroTown.Simulation
 
             var returning = PickReturningHero();
             if (returning != null) ReturnHero(returning);
-            else SpawnHero(HeroGenerator.Generate(Content, rng, Rating, Reviews.Count, $"visitor_{nextGeneratedHero++}", IsUnlocked));
+            else SpawnHero(HeroGenerator.Generate(Content, rng, Rating, Reviews.Count, $"visitor_{nextGeneratedHero++}", IsUnlocked, IsSpeciesUnlocked));
         }
 
         /// <summary>A hero who left alive at least MinDaysAway ago, if the dice say someone returns.</summary>

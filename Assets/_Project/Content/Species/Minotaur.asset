@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbdc1633b6faad047b4a2c8c617f1f8c, type: 3}
+  m_Name: Minotaur
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.SpeciesAsset
+  id: minotaur
+  displayName: Minotaur
+  Description: From the hills, where the gates are wide for a reason.
+  Twist: 10
+  TwistName: Trample
+  TwistText: Stuns up to 2 enemies.
+  Amount: 2
+  Unlock: 2
+  UnlockRating: 3
+  UnlockBiome: 3

@@ -42,7 +42,7 @@ namespace HeroTown.Tests
                 var hero = HeroGenerator.Generate(content, rng, rating: 3f, reviewCount: 0, id: $"test_{i}");
                 Assert.That(hero.Level, Is.EqualTo(1), "a new town only attracts level 1 heroes");
                 Assert.That(classNames, Has.Member(hero.HeroClass));
-                Assert.That(content.Species, Has.Member(hero.Species));
+                Assert.That(content.Species.All.Select(s => s.Name), Has.Member(hero.Species));
                 Assert.That(content.HeroNames, Has.Member(hero.Name));
                 Assert.That(hero.Needs, Has.Length.EqualTo(1));
                 Assert.That(pool, Is.SupersetOf(hero.Needs));

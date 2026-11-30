@@ -25,6 +25,7 @@ namespace HeroTown.Content
         [BoxGroup("Status"), MinValue(0), ShowIf(nameof(HasStatus)), Tooltip("Rounds (or bleed damage per round).")] public int StatusAmount = 1;
 
         [BoxGroup("Stamina"), Tooltip("One use: lost for the rest of the battle once played. Make these strong.")] public bool Lost;
+        [BoxGroup("Stamina"), ShowIf(nameof(Lost)), Tooltip("The class's signature card: the hero's species adds its twist when it's played.")] public bool Signature;
         [BoxGroup("Stamina"), MinValue(0), Tooltip("Cards put back from the discard pile into the draw pile (recovers stamina; never lost cards).")] public int Recover;
         [BoxGroup("Tempo"), MinValue(0), Tooltip("Energy gained when played: lets the party play more of this round's hand.")] public int GainEnergy;
         [BoxGroup("Tempo"), Tooltip("Returns the last card played this round (not one-shot cards) to the hand, to play again.")] public bool Encore;
@@ -55,6 +56,7 @@ namespace HeroTown.Content
             Status = Status,
             StatusAmount = HasStatus ? StatusAmount : 0,
             Lost = Lost,
+            Signature = Lost && Signature,
             Recover = Recover,
             GainEnergy = GainEnergy,
             Encore = Encore,

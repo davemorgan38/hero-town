@@ -22,11 +22,10 @@ namespace HeroTown.Content
         [Searchable] public List<HeroAsset> Heroes = new List<HeroAsset>();
         [Searchable] public List<EnemyAsset> Enemies = new List<EnemyAsset>();
         [Searchable] public List<HeroClassAsset> HeroClasses = new List<HeroClassAsset>();
+        [Searchable] public List<SpeciesAsset> Species = new List<SpeciesAsset>();
         [Tooltip("Your own cards (the level 0 hero), shuffled into every battle deck.")]
         public List<CardAsset> PlayerDeck = new List<CardAsset>();
 
-        [BoxGroup("Hero Generation"), Tooltip("Species random heroes are drawn from.")]
-        public List<string> Species = new List<string>();
         [BoxGroup("Hero Generation"), Tooltip("First names random heroes are drawn from.")]
         public List<string> HeroNames = new List<string>();
         [BoxGroup("Hero Generation"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("Tutorial pace: time between arrivals at a 3-star rating (faster when rated higher).")]
@@ -79,7 +78,7 @@ namespace HeroTown.Content
 
         public IEnumerable<ContentAsset> All =>
             Items.Cast<ContentAsset>().Concat(Nodes).Concat(Recipes).Concat(Buildings)
-                 .Concat(Cards).Concat(Heroes).Concat(Enemies).Concat(HeroClasses);
+                 .Concat(Cards).Concat(Heroes).Concat(Enemies).Concat(HeroClasses).Concat(Species);
 
         /// <summary>Converts the assets into the simulation's plain C# definitions.</summary>
         public ContentDb Build()
@@ -93,7 +92,7 @@ namespace HeroTown.Content
             foreach (var a in Heroes.Where(a => a != null)) db.Heroes.Add(a.ToSim());
             foreach (var a in Enemies.Where(a => a != null)) db.Enemies.Add(a.ToSim());
             foreach (var a in HeroClasses.Where(a => a != null)) db.HeroClasses.Add(a.ToSim());
-            db.Species = Species.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+            foreach (var a in Species.Where(a => a != null)) db.Species.Add(a.ToSim());
             db.HeroNames = HeroNames.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
             db.PlayerCardIds = PlayerDeck.Where(c => c != null).Select(c => c.Id).ToArray();
             db.Rules = new GameRules
@@ -196,8 +195,8 @@ namespace HeroTown.Content
             if (Buildings.Count(b => b != null && b.IsTown) > 1) errors.Add("Database: more than one building is marked as the town");
             foreach (var c in HeroClasses.Where(a => a != null))
                 foreach (var card in c.Cards) MustBeRegistered(c, card);
-            if (HeroClasses.Count > 0 && (Species.Count == 0 || HeroNames.Count == 0))
-                errors.Add("Database: Hero Generation needs at least one species and one name");
+            if (HeroClasses.Count > 0 && (!Species.Any(s => s != null && s.Unlock == SpeciesUnlock.Start) || HeroNames.Count == 0))
+                errors.Add("Database: heroes need at least one starting species and one name");
             foreach (var h in Heroes.Where(a => a != null))
             {
                 foreach (var c in h.Cards) MustBeRegistered(h, c);
@@ -224,6 +223,7 @@ namespace HeroTown.Content
             Heroes = Find<HeroAsset>();
             Enemies = Find<EnemyAsset>();
             HeroClasses = Find<HeroClassAsset>();
+            Species = Find<SpeciesAsset>();
             UnityEditor.EditorUtility.SetDirty(this);
         }
 

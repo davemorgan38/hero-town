@@ -41,7 +41,9 @@ namespace HeroTown.Simulation
             return pool;
         }
 
-        public static HeroDef Generate(ContentDb content, Random rng, float rating, int reviewCount, string id, Func<BuildingDef, bool> available = null)
+        /// <param name="speciesAvailable">Which species can turn up (unlocked ones); null allows the starting species.</param>
+        public static HeroDef Generate(ContentDb content, Random rng, float rating, int reviewCount, string id, Func<BuildingDef, bool> available = null,
+            Func<SpeciesDef, bool> speciesAvailable = null)
         {
             var classes = content.HeroClasses.All;
             if (classes.Count == 0) throw new InvalidOperationException("No hero classes in the content");
@@ -61,7 +63,7 @@ namespace HeroTown.Simulation
             {
                 Id = id,
                 Name = Pick(content.HeroNames, rng),
-                Species = Pick(content.Species, rng),
+                Species = PickSpecies(content, rng, speciesAvailable),
                 HeroClass = heroClass.Name,
                 Level = level,
                 MaxHp = heroClass.MaxHp + heroClass.HpPerLevel * (level - 1),
@@ -91,6 +93,12 @@ namespace HeroTown.Simulation
         }
 
         static string Pick(List<string> list, Random rng) => list.Count == 0 ? "Hero" : list[rng.Next(list.Count)];
+
+        static string PickSpecies(ContentDb content, Random rng, Func<SpeciesDef, bool> available)
+        {
+            var pool = content.Species.All.Where(s => available?.Invoke(s) ?? s.Unlock == SpeciesUnlock.Start).ToList();
+            return pool.Count == 0 ? "Human" : pool[rng.Next(pool.Count)].Name;
+        }
 
         static readonly string[] FiveStar =
         {

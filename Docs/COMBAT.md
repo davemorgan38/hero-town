@@ -123,11 +123,39 @@ Agreed in discussion; built in this order. Status of each step is noted.
 - **The Bard** (new class, back row, Magic, 9 HP): Rousing Tune x2 (free, +1 energy), Encore x2 (free), Sour Note x2 (4-5 Magic + Weak), Lullaby (Stun, which sets up the Fighter's Finishing Blow), and the one-shot Ballad of Heroes (+2 energy, heal everyone 3, recover 2 cards). Random heroes can now be Bards.
 - Balance: a Bard is weak alone against a zombie (56%) but lifts partners: Fighter + Bard beats two skeletons 97% of the time with 82% HP left (the best HP of any pair tested), Rogue + Bard 91% (better than Rogue + Ranger, 88%). Random two-hero parties 92%, three-hero parties against four skeletons 80%.
 
-## 4. Signature cards and species (later)
-- Each hero gets one *Lost* signature card: the **class gives the base effect**, the **species adds a twist**, so a few pieces of data make every combination different.
-- New species unlock by visiting a new biome for the first time, by the town's rating, or (later) through the tech tree. Start with about 3; roughly double by mid-game.
+## 4. Signature cards and species (built)
+- Each hero's **signature card is their class's one-shot card** (Fighter Whirlwind, Rogue Assassinate, Ranger Rain of Arrows, Wizard Meteor, Cleric Holy Nova, Bard Ballad of Heroes). The **class gives the base effect** and the **hero's species adds a twist** on top, so 6 classes x 12 species give 72 different signature cards from 18 pieces of data. Decks stay at 8 cards.
+- Signature cards have a gold border, a SIGNATURE tag and the twist in place of the flavour text (the flavour moves to the tooltip). The hero panel and the party picker show each hero's signature and twist.
+- Species are content assets (Content/Species): twist, its number, card text and how the species unlocks.
+- **Unlocks:** Human, Dwarf and Halfling from the start. Rating unlocks need at least 3 reviews. Biome unlocks happen the first time you go into an area of that biome. A toast announces each new species. Orc, Ratfolk and Owlfolk wait for the tech tree.
 
-### Species list (draft, to review)
+| Species | Twist on the signature card | Unlock |
+|---|---|---|
+| Human | *Adaptable*: the first time it's played it's shuffled back into the deck instead of being used up | Start |
+| Dwarf | *Stubborn*: everyone gains 4 block | Start |
+| Halfling | *Lucky*: costs 0 and every hit is a critical | Start |
+| Elf | *Graceful*: 2 cards come back from the discard pile into the hand | 3★ |
+| Gnome | *Tinkerer*: a one-use copy (without the twist) goes into the hand | 3★ |
+| Tiefling | *Infernal*: every enemy takes 3 Fire, then is made Vulnerable | 4★ |
+| Catfolk | *Pounce*: this hero strikes first when you press Fight, from any row, for +5 | 4★ |
+| Sylvan | *Rooted*: everyone gains 5 block and the enemies attack this hero this round | First Forest visit |
+| Lizardfolk | *Cold-blooded*: everyone heals 2 at the end of each of the next 3 rounds | First Marsh visit |
+| Minotaur | *Trample*: stuns up to 2 enemies (the stun rules still apply) | First Hills visit |
+| Stoneborn | *Unyielding*: nobody in the party can drop below 1 HP this round | First Mountains visit |
+| Revenant | *Deathless*: the next blow that would fell this hero this fight leaves them on 1 HP | First Necropolis visit |
+| Orc / Ratfolk / Owlfolk | *Brutal* / *Scavenger* / *Foresight* (see the draft below) | Tech tree, not built |
+
+- Changes from the draft: Minotaur stuns up to 2 rather than the whole front row, because every enemy stands in the front row. Revenant cheats death once rather than scaling with missing HP, because that did nothing for signatures without damage (Ballad of Heroes). Human and Gnome were the weakest in testing, so the Human card goes back into the deck rather than the discard pile, and the Gnome copy goes straight into the hand.
+- **Balance** (auto-play, 300 fights each, random classes, everyone in the party the same species). Win rates for two heroes against three skeletons, and three heroes against four skeletons and a zombie:
+  - No twist: 36% / 42%.
+  - Start species: Human 46 / 52, Dwarf 53 / 66, Halfling 61 / 61.
+  - Unlocked by rating: Elf 46 / 54, Gnome 57 / 61, Tiefling 65 / 71, Catfolk 47 / 58.
+  - Unlocked by biome: Sylvan 60 / 77, Lizardfolk 44 / 55 (but the most HP left), Minotaur 63 / 74, Stoneborn 58 / 66, Revenant 53 / 61.
+  - Later species are a little stronger, which fits them being rewards.
+  - Story fights with random parties: Skeleton Pair 94%, Patrol (four skeletons) 88%.
+  - The auto-player doesn't value twists, so a real player should do better.
+
+### Species list (first draft, kept for the tech-tree species)
 | Species | Signature twist | Suggested unlock |
 |---|---|---|
 | Human | *Adaptable*: the first time it's played it returns to the discard pile instead of being lost | Start |

@@ -26,6 +26,7 @@ MonoBehaviour:
   Status: 0
   StatusAmount: 1
   Lost: 0
+  Signature: 0
   Recover: 0
   GainEnergy: 0
   Encore: 1

@@ -1510,7 +1510,7 @@
 
 .bcard__lost-tag {
     position: absolute;
-    top: 42px;
+    bottom: 24px; /* just above the owner stripe, clear of the numbers */
     right: 4px;
     font-size: 9px;
     -unity-font-style: bold;
@@ -1684,4 +1684,22 @@
 
 .bcard--held {
     border-color: rgb(110, 170, 230);
+}
+
+/* Signature cards: the hero's species twist replaces the flavour text. */
+.bcard__twist {
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: rgb(150, 90, 20);
+    -unity-text-align: upper-center;
+    white-space: normal;
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    margin: 0 5px;
+}
+
+.bcard--signature {
+    border-color: rgb(220, 160, 40);
+    background-color: rgb(250, 238, 200);
 }
