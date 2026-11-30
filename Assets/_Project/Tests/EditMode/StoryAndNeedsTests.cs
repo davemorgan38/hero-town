@@ -84,9 +84,11 @@ namespace HeroTown.Tests
         }
 
         [Test]
-        public void WildSugarCane_GrowsNearTown_SoLemonadeCanBeMadeByHand()
+        public void NoWildSugarCane_TheFarmIsWorkedByHandInstead()
         {
-            Assert.That(session.Nodes.Any(n => n.Def.Id == Ids.SugarCanePatch && n.Map == session.AreaMap && !n.Map.Get(n.Coord).Fogged), Is.True);
+            Assert.That(session.Nodes.Any(n => n.Def.YieldItemId == Ids.SugarCane), Is.False, "sugar cane only comes from farms");
+            session.WorkersUnlocked = false;
+            Assert.That(session.IsUnlocked(content.Buildings.Get(Ids.SugarCaneFarm)), Is.True, "a farm can be right-clicked before there are workers");
         }
 
         [Test]

@@ -3,6 +3,7 @@ using System.Linq;
 using HeroTown.Simulation;
 using Sirenix.OdinInspector;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace HeroTown.Content
 {
@@ -57,10 +58,14 @@ namespace HeroTown.Content
 
         [BoxGroup("Rules"), Tooltip("Paid per path tile; refunded when removed.")]
         public ItemStack PathCost;
-        [BoxGroup("Rules"), MinValue(1), Tooltip("Items a carter carries per trip.")]
-        public int CarterCapacity = 5;
-        [BoxGroup("Rules"), MinValue(0.1f), SuffixLabel("tiles/sec")]
-        public float CarterSpeed = 1.5f;
+        [BoxGroup("Rules"), MinValue(1), Tooltip("Items a carrier takes per trip.")]
+        [FormerlySerializedAs("CarterCapacity")] public int CarrierCapacity = 5;
+        [BoxGroup("Rules"), MinValue(0.05f), SuffixLabel("sec/tile"), Tooltip("Carrier walking time per tile off the paths.")]
+        public float CarrierSecondsPerTile = 2f;
+        [BoxGroup("Rules"), MinValue(0.05f), SuffixLabel("sec/tile"), Tooltip("Carrier walking time per tile along a path.")]
+        public float CarrierSecondsPerPathTile = 0.6f;
+        [BoxGroup("Rules"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("How long a prioritised resource stays first for the carriers.")]
+        public float PriorityHours = 2f;
         [BoxGroup("Rules"), MinValue(1), SuffixLabel("game hours"), Tooltip("Workers are fed and paid this often.")]
         public float PaydayHours = 12f;
         [BoxGroup("Rules"), MinValue(0), Tooltip("Food each worker eats per payday, from the town.")]
@@ -94,8 +99,10 @@ namespace HeroTown.Content
             db.Rules = new GameRules
             {
                 PathCost = PathCost.ToSim(),
-                CarterCapacity = CarterCapacity,
-                CarterSpeed = CarterSpeed,
+                CarrierCapacity = CarrierCapacity,
+                CarrierSecondsPerTile = CarrierSecondsPerTile,
+                CarrierSecondsPerPathTile = CarrierSecondsPerPathTile,
+                PriorityHours = PriorityHours,
                 PaydayHours = PaydayHours,
                 WorkerFoodPerPayday = WorkerFoodPerPayday,
                 WorkerGoldPerPayday = WorkerGoldPerPayday,
@@ -181,7 +188,6 @@ namespace HeroTown.Content
             foreach (var b in Buildings.Where(a => a != null))
             {
                 foreach (var c in b.Cost) MustBeRegistered(b, c.Item);
-                foreach (var r in b.Recipes) MustBeRegistered(b, r);
                 MustBeRegistered(b, b.AutoRecipe);
                 MustBeRegistered(b, b.RequiredNode);
             }

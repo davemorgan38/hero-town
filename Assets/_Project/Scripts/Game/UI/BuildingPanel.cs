@@ -8,7 +8,7 @@ namespace HeroTown.Game.UI
     public static partial class Panels
     {
         /// <summary>
-        /// Everything about one building: status, production, workers, carters, stock, hand recipes,
+        /// Everything about one building: status, production, workers, carriers, stock, working it by hand,
         /// and the town / Worker Home extras. Rebuilds when the game changes; bars update every frame.
         /// </summary>
         public static void OpenBuilding(ModalHost modal, GameSession session, Building building)
@@ -61,76 +61,57 @@ namespace HeroTown.Game.UI
                     minus.SetEnabled(building.Workers > 0);
                     plus.SetEnabled(building.Workers < def.WorkerSlots && session.FreeWorkers > 0);
                     var row = El("row", Text($"Workers {building.Workers}/{def.WorkerSlots}   ", "body-text"), minus, plus,
-                        Text($"   {session.FreeWorkers} free in town", "subtle"));
+                        Text($"   {session.FreeWorkers} free in town (free workers carry goods)", "subtle"));
                     var section = Section("Workers");
                     section.Add(row);
                     if (session.WorkerCapacity == 0) section.Add(Text("Build a Worker Home in the Town view to get workers.", "missing"));
                     body.Add(section);
                 }
 
-                // --- Carters
-                if (def.CarterSlots > 0)
+                // --- Carriers (free workers fetch output from area buildings)
+                if (def.AutoRecipeId != null && def.Placement == MapKind.Area && !def.IsTown)
                 {
-                    var section = Section($"Carters {building.Carters}/{def.CarterSlots}");
-                    foreach (var delivery in building.Deliveries.ToList())
-                    {
-                        string doing = delivery.State == CarterState.Blocked ? "blocked: the path is broken!"
-                            : delivery.State == CarterState.Delivering ? $"carrying {delivery.CargoAmount} {Name(delivery.CargoItemId)}"
-                            : delivery.State == CarterState.Returning ? "walking back"
-                            : "waiting for goods";
-                        var captured = delivery;
-                        section.Add(El("list-item",
-                            Text($"To {delivery.Destination.Def.Name} ({delivery.Length} tiles): {doing}", delivery.State == CarterState.Blocked ? "missing" : "body-text"),
-                            Btn("Stop", () => session.RemoveDelivery(captured), "btn btn--secondary")));
-                    }
-                    if (building.Carters < def.CarterSlots)
-                    {
-                        var options = session.DeliveryOptions(building);
-                        if (options.Count == 0)
-                        {
-                            section.Add(Text("Nowhere to deliver yet. Lay paths (Paths button) to connect this to a building that uses its output, like the town.", "subtle"));
-                        }
-                        else
-                        {
-                            var row = El("row", Text("Send a carter to: ", "body-text"));
-                            foreach (var (destination, length) in options)
-                            {
-                                var button = Btn($"{destination.Def.Name} ({length} tiles)", () => session.AddDelivery(building, destination));
-                                button.SetEnabled(session.FreeWorkers > 0);
-                                row.Add(button);
-                            }
-                            section.Add(row);
-                            if (session.FreeWorkers == 0) section.Add(Text("Carters are workers too: you need a free worker.", "missing"));
-                        }
-                    }
+                    var recipe = content.Recipes.Get(def.AutoRecipeId);
+                    string item = recipe.Output.ItemId;
+                    var section = Section("Carriers");
+                    var coming = session.Carriers.Where(c => c.Source == building || c.Destination == building).ToList();
+                    if (session.Carriers.Count == 0)
+                        section.Add(Text(session.WorkerCapacity == 0
+                            ? "Free workers carry goods home. Build a Worker Home to get workers."
+                            : "Every worker has a job, so nobody is free to carry goods. Take one off a job to free them up.", "missing"));
+                    else
+                        section.Add(Text($"Free workers carry goods home: {session.IdleCarriers} of {session.Carriers.Count} waiting for a job. " +
+                                         "The biggest pile goes first; paths make them quicker.", "subtle"));
+                    foreach (var c in coming)
+                        section.Add(Text(c.State == CarrierState.Fetching ? $"A carrier is on the way for {c.Reserved} {Name(c.ItemId)}."
+                            : $"A carrier is taking {c.Carrying} {Name(c.ItemId)} to the {c.Destination.Def.Name}.", "ok"));
+                    bool first = session.PriorityItemId == item;
+                    var prioritise = Btn(first ? $"{Name(item)} first ({session.PriorityMinutesLeft / 60f:0.#}h left): stop" : $"Carry {Name(item)} first",
+                        () => session.Prioritise(item), first ? "btn btn--secondary" : "btn");
+                    prioritise.tooltip = $"Carriers fetch {Name(item)} before anything else for {content.Rules.PriorityHours:0.#} game hours.";
+                    section.Add(prioritise);
                     body.Add(section);
                 }
 
                 // --- Output
-                if (def.AutoRecipeId != null || def.RecipeIds.Length > 0)
+                if (def.AutoRecipeId != null)
                 {
                     var take = Btn("Take all", () => session.TakeOutput(building), "btn btn--secondary");
                     take.SetEnabled(!building.Output.IsEmpty);
                     body.Add(El("row", Text($"Output ({def.OutputCapacity} max each): {Stock(building.Output)}   ", "body-text"), take));
                 }
 
-                // --- Hand recipes (town buildings the player can work themselves)
-                foreach (var id in def.RecipeIds)
+                // --- Working it yourself (simple buildings only: right-click on the map)
+                var handRecipe = session.HandRecipe(building);
+                if (handRecipe != null)
                 {
-                    var recipe = content.Recipes.Get(id);
-                    var inputs = El("row");
-                    foreach (var input in recipe.Inputs)
-                    {
-                        bool have = session.Spendable(input.ItemId) >= input.Amount;
-                        inputs.Add(Text($"{input.Amount} {Name(input.ItemId)} ({session.Spendable(input.ItemId)})  ", have ? "ok" : "missing"));
-                    }
-                    var info = El(null, Text($"Make {recipe.Name} by hand", "unit__name"), inputs,
-                        Text($"Takes {recipe.CraftSeconds:0} seconds. Uses ingredients from your cards first, then the town's stock.", "subtle"));
-                    var make = Btn("Make", () => session.StartCraft(building, recipe));
-                    make.SetEnabled(session.CanCraft(building, recipe));
-                    body.Add(El("list-item", info, make));
+                    string where = def.Placement == MapKind.Area ? "It goes into your cards." : "It goes on the counter for heroes.";
+                    string inputs = handRecipe.Inputs.Length == 0 ? string.Empty
+                        : " Uses " + string.Join(" + ", handRecipe.Inputs.Select(i => $"{i.Amount} {Name(i.ItemId)}")) + " from your cards first, then the town.";
+                    body.Add(El(null, Text("By hand", "unit__name"),
+                        Text($"Right-click the {def.Name} on the map to make {handRecipe.Output.Amount} {Name(handRecipe.Output.ItemId)} yourself ({handRecipe.CraftSeconds:0.#}s).{inputs} {where}", "subtle"),
+                        craftProgress));
                 }
-                if (def.RecipeIds.Length > 0) body.Add(craftProgress);
 
                 // --- The town itself (its shared stock)
                 if (def.IsTown)
@@ -146,7 +127,7 @@ namespace HeroTown.Game.UI
                                 if (session.TownStock.Remove(itemId, 1)) session.PlayerInventory.Add(itemId, 1);
                             }, "btn btn--secondary")));
                     }
-                    if (session.TownStock.IsEmpty) section.Add(Text("Empty. Send carters here, or drop off your own items.", "subtle"));
+                    if (session.TownStock.IsEmpty) section.Add(Text("Empty. Free workers carry goods here, or drop off your own items.", "subtle"));
                     var deposit = Btn("Drop off all my items", () => session.DepositToTown());
                     deposit.SetEnabled(!session.PlayerInventory.IsEmpty);
                     section.Add(deposit);
@@ -167,7 +148,7 @@ namespace HeroTown.Game.UI
                 if (def.Housing > 0)
                 {
                     var section = Section("Residents");
-                    section.Add(Text($"Houses {def.Housing}. Town total: {session.Workers}/{session.WorkerCapacity} workers ({session.FreeWorkers} free).", "body-text"));
+                    section.Add(Text($"Houses {def.Housing}. Town total: {session.Workers}/{session.WorkerCapacity} workers ({session.FreeWorkers} free to carry goods).", "body-text"));
                     var rules = content.Rules;
                     var day = (int)(session.NextPaydayMinutes / GameClock.MinutesPerDay) + 1;
                     var hour = (int)(session.NextPaydayMinutes % GameClock.MinutesPerDay) / 60;

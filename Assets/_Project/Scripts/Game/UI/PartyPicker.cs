@@ -103,7 +103,7 @@ namespace HeroTown.Game.UI
 
             int count = Team().Length;
             fightButton.SetEnabled(count > 0);
-            fightButton.text = count == 0 ? "Choose heroes" : count == 1 ? "Fight!" : $"Fight! ({count} heroes)";
+            fightButton.text = count == 0 ? "Choose heroes" : "Fight!";
             partyInfo.text = count == 0
                 ? "Each hero brings their cards and an extra point of energy."
                 : $"Each round: {Math.Min(5, 2 + count)} energy and {Math.Min(7, 3 + count)} cards, from a deck of {Team().Sum(h => h.Def.CardIds.Length)}.";

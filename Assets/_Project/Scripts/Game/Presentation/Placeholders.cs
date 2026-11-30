@@ -133,11 +133,6 @@ namespace HeroTown.Game
                     Part(t, PrimitiveType.Cube, Stone, new Vector3(0, 0.2f, 0), new Vector3(0.6f, 0.45f, 0.5f), new Vector3(0, 20, 8));
                     Part(t, PrimitiveType.Cube, Stone * 0.9f, new Vector3(0.3f, 0.15f, 0.25f), new Vector3(0.35f, 0.3f, 0.35f), new Vector3(10, 40, 0));
                     break;
-                case Ids.SugarCanePatch:
-                    var wildCane = new Color(0.55f, 0.75f, 0.35f);
-                    foreach (var p in new[] { new Vector3(-0.2f, 0, 0.1f), new Vector3(0.15f, 0, -0.15f), new Vector3(0.05f, 0, 0.3f), new Vector3(-0.25f, 0, -0.25f), new Vector3(0.3f, 0, 0.15f) })
-                        Part(t, PrimitiveType.Cylinder, wildCane, p + new Vector3(0, 0.35f, 0), new Vector3(0.07f, 0.35f, 0.07f), new Vector3(8, 0, -6));
-                    break;
                 case Ids.HerbPatch:
                     var herb = new Color(0.35f, 0.65f, 0.4f);
                     foreach (var p in new[] { new Vector3(-0.2f, 0, 0.1f), new Vector3(0.2f, 0, -0.1f), new Vector3(0f, 0, 0.3f), new Vector3(0.1f, 0, -0.35f) })
@@ -329,7 +324,7 @@ namespace HeroTown.Game
             return root;
         }
 
-        /// <summary>A worker walking the paths with goods.</summary>
+        /// <summary>A carrier: a free worker fetching and carrying goods.</summary>
         public static GameObject Carter(Transform parent)
         {
             var root = Root("Carter", parent);
@@ -545,13 +540,14 @@ namespace HeroTown.Game
     /// <summary>Bounces forward and back along local +Z, snappy on the way out like a ball off the floor.</summary>
     public sealed class BounceForward : MonoBehaviour
     {
-        public float Distance = 0.45f;
+        public float Distance = 0.4f;
         public float Speed = 4.5f;
 
         void Update()
         {
+            // Straight along the ground: any lift reads as climbing over the gate from the town camera.
             float t = Mathf.Abs(Mathf.Sin(Time.time * Speed));
-            transform.localPosition = new Vector3(0f, t * 0.12f, t * Distance);
+            transform.localPosition = new Vector3(0f, 0f, t * Distance);
         }
     }
 
@@ -581,6 +577,7 @@ namespace HeroTown.Game
 
         public static void On(GameObject go)
         {
+            if (go == null) return;
             var p = go.GetComponent<Punch>();
             if (p == null) p = go.AddComponent<Punch>();
             p.t = 0f;

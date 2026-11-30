@@ -41,8 +41,7 @@ namespace HeroTown.Tests
             var stand = session.PlaceBuildingCard(standDef, session.TownMap, new HexCoord(2, -1));
             Assert.That(stand, Is.Not.Null);
 
-            var recipe = session.Content.Recipes.Get(Ids.LemonadeRecipe);
-            Assert.That(session.StartCraft(stand, recipe), Is.True);
+            Assert.That(session.WorkByHand(stand), Is.True);
             Run(30f);
             return hero;
         }
@@ -172,12 +171,11 @@ namespace HeroTown.Tests
             stand.Output.Add(Ids.Lemonade, 4);
             session.PlayerInventory.Add(Ids.Lemon, 2);
             session.PlayerInventory.Add(Ids.SugarCane, 2);
-            var recipe = session.Content.Recipes.Get(Ids.LemonadeRecipe);
 
-            Assert.That(session.StartCraft(stand, recipe), Is.True);
+            Assert.That(session.WorkByHand(stand), Is.True);
             Run(4f);
             Assert.That(stand.Output.Count(Ids.Lemonade), Is.EqualTo(5));
-            Assert.That(session.CanCraft(stand, recipe), Is.False, "output store is full");
+            Assert.That(session.CanWorkByHand(stand), Is.False, "output store is full");
         }
 
         [Test]

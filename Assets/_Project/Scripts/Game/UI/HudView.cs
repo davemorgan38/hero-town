@@ -33,7 +33,7 @@ namespace HeroTown.Game.UI
         bool pathToolOn;
         const string PathHint = "Path tool: click or drag to lay paths (1 wood each, from your cards or the town). Right-click to remove. Esc or R to finish.";
         readonly Label workers;
-        readonly Label store;
+        readonly TownStockBar stockBar;
         readonly Label toolHint;
         readonly VisualElement objective;
         readonly Label objectiveTitle;
@@ -65,15 +65,13 @@ namespace HeroTown.Game.UI
         public event Action<Hero> HeroCardClicked;
         public event Action<BuildingDef, Vector2> BuildingCardDragged;
         public event Action<BuildingDef, Vector2> BuildingCardDropped;
-        /// <summary>Blueprint bar: turn the building (-1 / +1), build it, or put the card back.</summary>
+        /// <summary>Blueprint bar: turn the building (-1 / +1) or put the card back. Clicking the map builds it.</summary>
         public event Action<int> BlueprintTurned;
-        public event Action BlueprintDone;
         public event Action BlueprintCancelled;
 
         readonly VisualElement blueprintBar;
         readonly Label blueprintTitle = Text("", "blueprint__title");
         readonly Label blueprintProblem = Text("", "blueprint__problem");
-        readonly Button blueprintDoneButton;
 
         /// <summary>The heroes panel down the right of the screen.</summary>
         public HeroRoster Roster { get; }
@@ -100,13 +98,11 @@ namespace HeroTown.Game.UI
             pathsButton = Btn("Paths", () => PathToolToggled?.Invoke(), "btn btn--secondary");
             reviewsButton = Btn("Reviews", () => ReviewsClicked?.Invoke(), "btn btn--secondary");
             workers = Text("", "top-bar__item");
-            root.Add(El("top-bar", Text("HERO TOWN", "top-bar__item title"), clock, gold, workers, status,
+            stockBar = new TownStockBar(session);
+            stockBar.OpenTownClicked += () => TownStockClicked?.Invoke();
+            // No title text: the town stock needs the room.
+            root.Add(El("top-bar", clock, gold, workers, stockBar.Root, status,
                 El("top-bar__spacer"), locationLabel, areaInfoButton, scoutButton, reviewsButton, pathsButton, worldButton, viewButton, pauseButton));
-
-            store = Text("", "store-strip");
-            store.tooltip = "Click to see the town's stock";
-            store.RegisterCallback<ClickEvent>(_ => TownStockClicked?.Invoke());
-            root.Add(store);
 
             Button ViewBtn(string label, string tip, Action click)
             {
@@ -132,17 +128,15 @@ namespace HeroTown.Game.UI
             root.Add(toolHint);
             Show(toolHint, false);
 
-            blueprintDoneButton = Btn("Done", () => BlueprintDone?.Invoke(), "btn blueprint__done");
             blueprintBar = El("panel blueprint",
                 El("row", Text("BLUEPRINT", "objective__label blueprint__label"), blueprintTitle),
                 El("row blueprint__buttons",
                     Btn("< Turn", () => BlueprintTurned?.Invoke(-1), "btn btn--secondary"),
                     Btn("Turn >", () => BlueprintTurned?.Invoke(1), "btn btn--secondary"),
                     El("top-bar__spacer"),
-                    Btn("Cancel", () => BlueprintCancelled?.Invoke(), "btn btn--secondary"),
-                    blueprintDoneButton),
+                    Btn("Cancel", () => BlueprintCancelled?.Invoke(), "btn btn--secondary")),
                 blueprintProblem,
-                Text("Q / E or right-click turns it. Click another tile to move it. Enter builds it, Esc cancels.", "subtle blueprint__hint"));
+                Text("Q / E or right-click turns it. Move the mouse to move it, left-click to build it. Esc cancels.", "subtle blueprint__hint"));
             root.Add(blueprintBar);
             Show(blueprintBar, false);
 
@@ -205,7 +199,7 @@ namespace HeroTown.Game.UI
             scoutButton.text = scoutLabel;
         }
 
-        /// <summary>Shows the blueprint bar for a building being placed (null hides it). A problem disables Done.</summary>
+        /// <summary>Shows the blueprint bar for a building being placed (null hides it), with any reason it can't go there.</summary>
         public void ShowBlueprint(string buildingName, string problem)
         {
             Show(blueprintBar, buildingName != null);
@@ -213,7 +207,6 @@ namespace HeroTown.Game.UI
             blueprintTitle.text = buildingName;
             blueprintProblem.text = problem ?? string.Empty;
             Show(blueprintProblem, problem != null);
-            blueprintDoneButton.SetEnabled(problem == null);
         }
 
         public void SetPathTool(bool on, bool available)
@@ -314,14 +307,10 @@ namespace HeroTown.Game.UI
             gold.text = $"{session.Gold} gold";
             status.text = session.AreaCleared ? $"Areas held: {session.World?.Areas.Count(a => a.Claimed) ?? 1}" : $"Undead nearby: {session.EnemyGroups.Count(g => g.Map == session.AreaMap)}";
             pauseButton.text = session.Clock.Paused ? "Resume" : "Pause";
-            workers.text = session.WorkerCapacity == 0 ? string.Empty : $"Workers {session.FreeWorkers} free / {session.Workers}";
+            workers.text = session.WorkerCapacity == 0 ? string.Empty : $"Workers {session.Workers} ({session.FreeWorkers} carrying)";
             reviewsButton.text = session.Reviews.Count == 0 ? "Reviews" : $"Reviews {session.Rating:0.0}/5";
             workers.EnableInClassList("missing", session.UnpaidStrikes > 0);
-            store.text = session.HasTown
-                ? "In town: " + (session.TownStock.IsEmpty ? "nothing yet"
-                    : string.Join("   ", session.TownStock.Items.Select(s => $"{s.Amount} {session.Content.ItemName(s.ItemId)}")))
-                : string.Empty;
-            Show(store, session.HasTown);
+            stockBar.Update();
 
             for (int i = activeFloaters.Count - 1; i >= 0; i--)
             {

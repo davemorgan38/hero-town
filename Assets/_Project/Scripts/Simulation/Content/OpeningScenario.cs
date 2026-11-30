@@ -31,7 +31,6 @@ namespace HeroTown.Simulation
         public const string TownStatue = "town_statue";
         public const string TownGate = "town_gate";
         public const string ShantyCamp = "shanty_camp";
-        public const string SugarCanePatch = "sugar_cane_patch";
 
         public const string Herbs = "herbs";
         public const string HealingPotion = "healing_potion";
@@ -74,7 +73,7 @@ namespace HeroTown.Simulation
             // The town sits at the centre of its own area: carters bring goods home to it.
             session.AddBuilding(Ids.Town, session.AreaMap, HexCoord.Zero);
 
-            // Fertile land: farms can only go here. A little near the start, more once the mist clears.
+            // Fertile land: farms can only go here. A little near the start (right-click a farm to grow sugar cane by hand), more once the mist clears.
             foreach (var c in new[] { new HexCoord(1, 1), new HexCoord(0, 2), new HexCoord(2, 1), new HexCoord(3, 0), new HexCoord(2, 2) })
                 session.AreaMap.Get(c).Terrain = Terrain.Fertile;
 
@@ -83,9 +82,6 @@ namespace HeroTown.Simulation
             session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-2, 1));
             session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, 2));
             session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(0, -2));
-            // Wild sugar cane: so lemonade can be made by hand before there are farms (and workers to run them).
-            if (session.Content.Nodes.TryGet(Ids.SugarCanePatch, out _))
-                session.AddNode(Ids.SugarCanePatch, session.AreaMap, new HexCoord(-2, 2));
 
             // Hidden in the mist: rewards for clearing the area. (No stone here: that comes from the quarry in The Shanty Fields.)
             session.AddNode(Ids.BerryBush, session.AreaMap, new HexCoord(1, 3));

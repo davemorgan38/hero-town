@@ -13,7 +13,7 @@ namespace HeroTown.Simulation
         public ResourceNode Node { get; set; }
         public Building Building { get; set; }
         public EnemyGroup Enemy { get; set; }
-        /// <summary>Carters travel only along path tiles (factory areas).</summary>
+        /// <summary>Paths make carriers much quicker, and link extractors to the nodes they work.</summary>
         public bool HasPath { get; set; }
         /// <summary>Scouts have seen what's here, even though it's still in the mist.</summary>
         public bool Scouted { get; set; }

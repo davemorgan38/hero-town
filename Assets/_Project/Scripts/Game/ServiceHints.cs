@@ -29,7 +29,7 @@ namespace HeroTown.Game
             {
                 bool built = session.Buildings.Any(b => b.Def == def);
                 if (!built && !session.IsUnlocked(def)) continue;
-                foreach (var recipe in def.RecipeIds.Concat(new[] { def.AutoRecipeId }).Where(id => id != null)
+                foreach (var recipe in new[] { def.AutoRecipeId }.Where(id => id != null)
                              .Select(id => content.Recipes.Get(id)))
                 {
                     if (!content.Items.TryGet(recipe.Output.ItemId, out var item) || item.Satisfies != need) continue;

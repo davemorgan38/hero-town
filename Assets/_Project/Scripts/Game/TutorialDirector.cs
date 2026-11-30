@@ -234,16 +234,16 @@ namespace HeroTown.Game
                     if (Find(Ids.LemonPicker).Any(b => b.Workers > 0 && b.LinkedNode != null)) GoTo(Step.CartLemons);
                     break;
                 case Step.CartLemons:
-                    if (DeliversToTown(Ids.LemonPicker)) GoTo(Step.BuildFarm);
+                    if (Session.CarriedHome(Ids.Lemon) > 0) GoTo(Step.BuildFarm);
                     break;
                 case Step.BuildFarm:
-                    if (Find(Ids.SugarCaneFarm).Any(b => b.Workers > 0) && DeliversToTown(Ids.SugarCaneFarm)) GoTo(Step.StaffStand);
+                    if (Find(Ids.SugarCaneFarm).Any(b => b.Workers > 0) && Session.CarriedHome(Ids.SugarCane) > 0) GoTo(Step.StaffStand);
                     break;
                 case Step.StaffStand:
                     if (stand != null && stand.Workers > 0) GoTo(Step.FeedWorkers);
                     break;
                 case Step.FeedWorkers:
-                    if (Find(Ids.Forager).Any(b => b.Workers > 0) && DeliversToTown(Ids.Forager)) GoTo(Step.StaffFruitStall);
+                    if (Find(Ids.Forager).Any(b => b.Workers > 0) && Session.CarriedHome(Ids.Berries) > 0) GoTo(Step.StaffFruitStall);
                     break;
                 case Step.StaffFruitStall:
                     if (Find(Ids.FruitStall).Any(b => b.Workers > 0)) GoTo(Step.Done);
@@ -273,7 +273,6 @@ namespace HeroTown.Game
 
         bool HasCard(string buildingId) => Session.BuildingCards.Any(d => d.Id == buildingId);
 
-        bool DeliversToTown(string buildingId) => Find(buildingId).Any(b => b.Deliveries.Any(d => d.Destination.Def.IsTown));
 
         bool HasStandCardOrBuilding() => HasCard(Ids.LemonadeStand) || Stand() != null;
 
@@ -336,10 +335,41 @@ namespace HeroTown.Game
                         foreach (var line in BuildAndPlace(plan.Building.Id, "in town", 2)) yield return line;
                     bool made = building != null && (building.IsCrafting || Session.BestItemFor(building, need.Type) != null);
                     foreach (var input in plan.Recipe.Inputs)
-                        yield return Gather($"Gather {Name(input.ItemId)}", input.ItemId, input.Amount, made, 2);
-                    yield return Task($"Make {Name(plan.Recipe.Output.ItemId)} at the {plan.Building.Name}", made, 2);
+                        foreach (var line in GatherSteps(input.ItemId, input.Amount, made, 2, buildingsListed)) yield return line;
+                    yield return Task($"Right-click the {plan.Building.Name} to make {Name(plan.Recipe.Output.ItemId)}", made, 2);
                 }
             }
+        }
+
+        /// <summary>
+        /// A "gather" line that says where it comes from: right-click a node, or a simple building you work by
+        /// hand (sugar cane from a farm). If that building isn't built yet, the steps to build it come first.
+        /// </summary>
+        IEnumerable<ChecklistItem> GatherSteps(string itemId, int amount, bool made, int indent, HashSet<string> buildingsListed)
+        {
+            var content = Session.Content;
+            string hint = string.Empty;
+            var node = content.Nodes.All.FirstOrDefault(n => n.YieldItemId == itemId);
+            if (node != null)
+            {
+                hint = $" (right-click a {node.Name})";
+            }
+            else
+            {
+                var maker = content.Buildings.All.FirstOrDefault(b => b.HandWorkable && b.Placement == MapKind.Area && b.AutoRecipeId != null
+                                                                      && content.Recipes.Get(b.AutoRecipeId).Output.ItemId == itemId);
+                if (maker != null)
+                {
+                    hint = $" (right-click the {maker.Name})";
+                    bool needed = !made && Session.Spendable(itemId) < amount;
+                    if (needed && !Find(maker.Id).Any() && buildingsListed.Add(maker.Id))
+                    {
+                        string where = maker.RequiredTerrain != null ? $"on {maker.RequiredTerrain.Value.ToString().ToLowerInvariant()} land" : "out in the area";
+                        foreach (var line in BuildAndPlace(maker.Id, where, indent)) yield return line;
+                    }
+                }
+            }
+            yield return Gather($"Gather {Name(itemId)}{hint}", itemId, amount, made, indent);
         }
 
         // ------------------------------------------------------------------ steps
@@ -355,12 +385,12 @@ namespace HeroTown.Game
             {
                 case Step.GetLemon:
                     hud.SetObjective("Pick a lemon",
-                        "Press Leave Town (top right, or Tab), then click the Lemon Tree. You can gather any resource yourself; it takes a moment.",
+                        "Press Leave Town (top right, or Tab), then right-click the Lemon Tree. You can gather any resource yourself with a right-click; it takes a moment.",
                         () => new[] { Count("Pick a lemon", Session.PlayerInventory.Count(Ids.Lemon), 1) });
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.LemonTree));
                     break;
                 case Step.GetWood:
-                    hud.SetObjective("Gather wood", "Click the oak trees to collect wood for a lemonade stand.",
+                    hud.SetObjective("Gather wood", "Right-click the oak trees to collect wood for a lemonade stand.",
                         () => new[] { Count("Gather wood", Session.PlayerInventory.Count(Ids.Wood), 3) });
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.OakTree && !n.Map.Get(n.Coord).Fogged));
                     break;
@@ -374,16 +404,16 @@ namespace HeroTown.Game
                     game.PointAt(Session.Buildings.FirstOrDefault(b => b.Def.IsTown));
                     break;
                 case Step.PlaceStand:
-                    hud.SetObjective("Place the stand", "Drag the Lemonade Stand card from your tray onto an empty tile in town. It shows as a blueprint: turn it if you like, then press Done.",
+                    hud.SetObjective("Place the stand", "Drag the Lemonade Stand card from your tray onto an empty tile in town. It shows as a blueprint: turn it with Q / E if you like, then left-click to build it.",
                         () => new[]
                         {
                             Task("Go into town", game.CurrentView == GameView.Town || Stand() != null),
-                            Task("Drag the Lemonade Stand card onto a tile, then press Done", Stand() != null),
+                            Task("Drag the Lemonade Stand card onto a tile, then click to build it", Stand() != null),
                         });
                     game.PointAt(null);
                     break;
                 case Step.MakeLemonade:
-                    hud.SetObjective("Make lemonade", "Click the Lemonade Stand and make a Lemonade. Brannoc will walk over and drink it; heroes pay for what they use.",
+                    hud.SetObjective("Make lemonade", "Right-click the Lemonade Stand to make a Lemonade (left-click it to manage it). Brannoc will walk over and drink it; heroes pay for what they use.",
                         () =>
                         {
                             bool made = Stand() != null && (Stand().IsCrafting || Stand().Output.Has(Ids.Lemonade, 1)) || (brannoc != null && brannoc.AllNeedsMet);
@@ -391,7 +421,7 @@ namespace HeroTown.Game
                             {
                                 Gather("Lemon", Ids.Lemon, 1, made),
                                 Gather("Sugar Cane", Ids.SugarCane, 1, made),
-                                Task("Make a Lemonade at the stand", made),
+                                Task("Right-click the stand to make a Lemonade", made),
                             };
                         });
                     game.PointAt(Stand());
@@ -462,11 +492,12 @@ namespace HeroTown.Game
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.LemonTree));
                     break;
                 case Step.CartLemons:
-                    hud.SetObjective("Lay some paths", "Carters carry goods home along paths. Longer paths mean slower deliveries.",
+                    hud.SetObjective("Carry the lemons home",
+                        "Workers without a job carry goods: the nearest free one fetches whatever is piling up. Paths make them much quicker.",
                         () => new[]
                         {
-                            Task("Press Paths (or R) and link the hut to the town", Find(Ids.LemonPicker).Any(b => Session.DeliveryOptions(b).Any(o => o.destination.Def.IsTown) || DeliversToTown(Ids.LemonPicker))),
-                            Task("Click the hut and send a carter to the town", DeliversToTown(Ids.LemonPicker)),
+                            Task("Keep a worker free to carry", Session.FreeWorkers > 0 || Session.CarriedHome(Ids.Lemon) > 0),
+                            Task("Wait for a carrier to bring lemons home", Session.CarriedHome(Ids.Lemon) > 0),
                         });
                     game.PointAt(null);
                     break;
@@ -475,7 +506,7 @@ namespace HeroTown.Game
                         () => BuildAndPlace(Ids.SugarCaneFarm, "on fertile land").Concat(new[]
                         {
                             Task("Give it a worker", Find(Ids.SugarCaneFarm).Any(b => b.Workers > 0)),
-                            Task("Send a carter to the town", DeliversToTown(Ids.SugarCaneFarm)),
+                            Task("Wait for a carrier to bring sugar cane home", Session.CarriedHome(Ids.SugarCane) > 0),
                         }));
                     break;
                 case Step.StaffStand:
@@ -488,7 +519,7 @@ namespace HeroTown.Game
                         () => BuildAndPlace(Ids.Forager, "by the Berry Bush").Concat(new[]
                         {
                             Task("Give it a worker", Find(Ids.Forager).Any(b => b.Workers > 0)),
-                            Task("Send a carter to the town", DeliversToTown(Ids.Forager)),
+                            Task("Wait for a carrier to bring berries home", Session.CarriedHome(Ids.Berries) > 0),
                         }));
                     game.PointAt(Session.Nodes.FirstOrDefault(n => n.Def.Id == Ids.BerryBush));
                     break;

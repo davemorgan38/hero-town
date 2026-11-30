@@ -31,7 +31,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1c62e0434bcaa054abbcb79f588065eb, type: 2}
   - {fileID: 11400000, guid: 7bd844e81b60f1244b9815f580614b1d, type: 2}
   - {fileID: 11400000, guid: dd4e7bc056a5e25448b657ff6c2d0323, type: 2}
-  - {fileID: 11400000, guid: 67dfb6e5c04bff84ab26f1fabfc99030, type: 2}
   Recipes:
   - {fileID: 11400000, guid: 2eaeef6e1f254944786830b18763de1a, type: 2}
   - {fileID: 11400000, guid: 65ec5d3efa712114291f8d60b0bb5056, type: 2}
@@ -161,8 +160,10 @@ MonoBehaviour:
   PathCost:
     Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
     Amount: 1
-  CarterCapacity: 5
-  CarterSpeed: 1.5
+  CarrierCapacity: 5
+  CarrierSecondsPerTile: 2
+  CarrierSecondsPerPathTile: 0.6
+  PriorityHours: 2
   PaydayHours: 12
   WorkerFoodPerPayday: 1
   WorkerGoldPerPayday: 1

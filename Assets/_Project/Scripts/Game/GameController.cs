@@ -166,7 +166,6 @@ namespace HeroTown.Game
             Hud.BuildingCardDragged += (def, screen) => ShowPlacementPreview(def, screen);
             Hud.BuildingCardDropped += DropBuildingCard;
             Hud.BlueprintTurned += TurnPlacement;
-            Hud.BlueprintDone += ConfirmBlueprint;
             Hud.BlueprintCancelled += CancelBlueprint;
 
             Modal = new ModalHost(uiRoot);
@@ -346,6 +345,18 @@ namespace HeroTown.Game
                 HandlePathTool(mouse);
                 return;
             }
+            // Right-click (a press and release without dragging the view round) works things by hand.
+            if (mouse.rightButton.wasPressedThisFrame) rightPressedAt = mouse.position.ReadValue();
+            if (mouse.rightButton.wasReleasedThisFrame)
+            {
+                var pressedAt = rightPressedAt;
+                rightPressedAt = null;
+                if (pressedAt.HasValue && (mouse.position.ReadValue() - pressedAt.Value).sqrMagnitude < RightClickSlop * RightClickSlop)
+                {
+                    HandleRightClick(mouse.position.ReadValue());
+                    return;
+                }
+            }
             if (!mouse.leftButton.wasPressedThisFrame) return;
             if (Modal.IsOpen || Dialogue.IsOpen) return;
             var screen = mouse.position.ReadValue();
@@ -371,6 +382,31 @@ namespace HeroTown.Game
             if (tile != null) OnTileClicked(tile);
         }
 
+        const float RightClickSlop = 8f;
+        Vector2? rightPressedAt;
+
+        /// <summary>Right-click: gather from a resource, or make one batch at a simple building (lemonade stand, farm...).</summary>
+        void HandleRightClick(Vector2 screen)
+        {
+            if (Modal.IsOpen || Dialogue.IsOpen || IsOverUi(screen) || !Raycast(screen, out var hit)) return;
+            var entity = hit.collider.GetComponentInParent<EntityRef>();
+            switch (entity?.Entity)
+            {
+                case ResourceNode node:
+                    Session.Harvest(node); // takes a moment; a bar shows progress and "+1" floats up when done
+                    break;
+                case Building building when building.Def.AutoRecipeId != null && !building.Def.IsTown:
+                    var problem = Session.HandWorkProblem(building);
+                    if (problem != null) Hud.Toast(problem, warning: true);
+                    else
+                    {
+                        Session.WorkByHand(building);
+                        Punch.On(ViewOfEntity(building));
+                    }
+                    break;
+            }
+        }
+
         bool Raycast(Vector2 screen, out RaycastHit hit) =>
             Physics.Raycast(cameraRig.Camera.ScreenPointToRay(screen), out hit, 500f);
 
@@ -387,7 +423,7 @@ namespace HeroTown.Game
             switch (entity.Entity)
             {
                 case ResourceNode node:
-                    Session.Harvest(node); // takes a moment; a bar shows progress and "+1" floats up when done
+                    Hud.Toast($"Right-click the {node.Def.Name} to gather from it.");
                     break;
                 case Building building when building.Def.IsTown:
                     EnterTown(); // clicking the town zooms you into it
@@ -457,8 +493,8 @@ namespace HeroTown.Game
         // ------------------------------------------------------------------ building placement
 
         // Placing a building: while you drag its card a see-through ghost follows the cursor. Dropping it leaves a
-        // blueprint on the tile: turn it (Q / E, right-click or the buttons), click another tile to move it, then
-        // press Done to build it there (or Cancel to keep the card).
+        // blueprint that follows the mouse: turn it (Q / E, right-click or the buttons), then left-click to build it
+        // where it is (Esc or Cancel keeps the card).
         int placeRotation;
         GameObject placementGhost;
         BuildingDef ghostDef;
@@ -473,7 +509,7 @@ namespace HeroTown.Game
 
         Blueprint blueprint;
 
-        /// <summary>True while a building is being dragged or sits as a blueprint waiting for Done.</summary>
+        /// <summary>True while a building is being dragged or sits as a blueprint waiting to be clicked into place.</summary>
         public bool IsPlacing => Hud.IsDragging || blueprint != null;
 
         void EnsureGhost(BuildingDef def)
@@ -540,17 +576,21 @@ namespace HeroTown.Game
             if (keyboard != null && keyboard.qKey.wasPressedThisFrame) turn--;
             if (turn != 0) TurnPlacement(turn);
 
-            if (blueprint == null) return;
-            if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)) ConfirmBlueprint();
-            else if (mouse != null && mouse.leftButton.wasPressedThisFrame && !overUi && !Modal.IsOpen && !Dialogue.IsOpen)
+            if (blueprint == null || Modal.IsOpen || Dialogue.IsOpen) return;
+            if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
             {
-                var tile = TileUnder(mouse.position.ReadValue());
-                if (tile != null && tile.Map == blueprint.Map)
-                {
-                    blueprint.Coord = tile.Coord;
-                    RefreshBlueprint();
-                }
+                ConfirmBlueprint();
+                return;
             }
+            if (mouse == null || overUi) return;
+            // The blueprint follows the mouse around the map; a left click builds it where it is.
+            var tile = TileUnder(mouse.position.ReadValue());
+            if (tile != null && tile.Map == blueprint.Map && tile.Coord != blueprint.Coord)
+            {
+                blueprint.Coord = tile.Coord;
+                RefreshBlueprint();
+            }
+            if (mouse.leftButton.wasPressedThisFrame) ConfirmBlueprint();
         }
 
         void TurnPlacement(int turn)
@@ -623,8 +663,9 @@ namespace HeroTown.Game
                     var outward = gatePos - HexLayout.ToWorld(HexCoord.Zero, TownOrigin);
                     outward.y = 0f;
                     outward.Normalize();
-                    gateArrow.transform.position = gatePos - outward * 0.5f + Vector3.up * 0.8f;
-                    gateArrow.transform.localScale = Vector3.one * 1.4f;
+                    // Low along the road, so the whole bounce stays under the arch.
+                    gateArrow.transform.position = gatePos - outward * 0.55f + Vector3.up * 0.3f;
+                    gateArrow.transform.localScale = Vector3.one * 1.15f;
                     gateArrow.transform.rotation = Quaternion.LookRotation(outward);
                 }
             }
@@ -816,10 +857,17 @@ namespace HeroTown.Game
             if (pointer.activeSelf != show) pointer.SetActive(show);
             if (show) pointer.transform.position = pointerTarget.position + Vector3.up * 2.2f;
 
-            var gathering = Session.HarvestingNode;
-            var nodeView = gathering == null ? null : ViewOfEntity(gathering);
-            Hud.ShowHarvest(nodeView != null ? nodeView.transform.position + Vector3.up * 1.7f : (Vector3?)null,
-                Session.HarvestProgress, cameraRig.Camera);
+            // One progress bar: over the resource being gathered, or else a building being worked by hand.
+            object working = Session.HarvestingNode;
+            float progress = Session.HarvestProgress;
+            if (working == null)
+            {
+                var crafting = Session.Buildings.FirstOrDefault(b => b.IsCrafting && ViewOfEntity(b) is GameObject v && v.activeInHierarchy);
+                working = crafting;
+                progress = crafting?.CraftProgress ?? 0f;
+            }
+            var workView = working == null ? null : ViewOfEntity(working);
+            Hud.ShowHarvest(workView != null ? workView.transform.position + Vector3.up * 1.7f : (Vector3?)null, progress, cameraRig.Camera);
         }
 
         GameObject ViewOfEntity(object entity)
@@ -870,8 +918,8 @@ namespace HeroTown.Game
                 case GameEventType.Notice:
                     Hud.Toast(e.Message, warning: true);
                     break;
-                case GameEventType.Harvested when e.Subject is ResourceNode node:
-                    var view = ViewOfEntity(node);
+                case GameEventType.Harvested when e.Subject is ResourceNode || e.Subject is Building:
+                    var view = ViewOfEntity(e.Subject);
                     if (view != null)
                     {
                         Punch.On(view);

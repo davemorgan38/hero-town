@@ -18,8 +18,8 @@ Living record of decisions made on top of the original concept notes
 - Separate stores: personal inventory (card tray), town store (shown at top of screen like a city builder), and each building's own input/output storage.
 
 ## Paths
-- Path length matters via carter capacity per trip: throughput = capacity / round-trip time.
-- Long links are slower but fixable with more carters. Building UI should show link throughput vs. demand.
+- Carrying is done by free workers (no per-building carters): throughput depends on how many workers are left without a job and how far they walk.
+- Long walks are slower but fixable with paths or more free workers.
 
 ## Heroes
 - Level cap 20.
@@ -54,7 +54,7 @@ Code layout:
 - Content (items, nodes, recipes, buildings, cards, heroes, enemies) is ScriptableObject assets in `Assets/_Project/Content`, edited with Odin. `ContentDatabase.asset` lists them all; the GameController points at it. New asset: right-click > Create > Hero Town, then press "Collect all content assets" on the database. "Validate" checks for mistakes, and the Edit Mode tests run the same checks. Optional `Prefab` fields swap placeholders for real models.
 - `Ids.cs`/`OpeningScenario.cs` in the simulation hold the ids code relies on and the opening map layout.
 
-Controls: click to harvest/build/interact, drag building cards onto tiles, Build (in the card tray) opens the Build menu, Leave Town / Enter Town (or Tab, or click the town) switch views, M (or World Map) opens the world map, Q / E rotate the view (also on-screen on the world map), mouse wheel or the map +/- buttons zoom, R (or Paths) toggles the path tool (drag to lay, right-click to remove), WASD pans, wheel zooms, P pauses, Space advances dialogue, Esc closes panels.
+Controls: right-click a resource to gather it, right-click a simple building (lemonade stand, fruit stall, apothecary, sugar cane farm) to make one batch by hand, left-click to manage/interact, drag building cards onto tiles, Build (in the card tray) opens the Build menu, Leave Town / Enter Town (or Tab, or click the town) switch views, M (or World Map) opens the world map, Q / E rotate the view (also on-screen on the world map), mouse wheel or the map +/- buttons zoom, R (or Paths) toggles the path tool (drag to lay, right-click to remove), WASD pans, wheel zooms, P pauses, Space advances dialogue, Esc closes panels.
 
 Not built yet (deliberately left out of the slice):
 - Storage buildings, stables, cart routes between areas, worker levels, paths in town (hero speed).
@@ -70,14 +70,14 @@ Next steps to consider:
 - A multi-step chain with processing (e.g. mining camp -> smelter) and plain storage buildings.
 
 ## Areas, workers and paths: how it works now
-- Paths: painted tile by tile in areas outside town (1 wood each, refunded on removal). Carters only walk on paths; neighbouring tiles connect directly.
+- Paths: painted tile by tile in areas outside town (1 wood each, refunded on removal). Carriers walk over any open land (not water, mist or undead) at 2 s a tile, but only 0.6 s a tile from path to path; paths still link extractors to their nodes.
 - Gatherers (Lemon Picker, Forager, Woodcutter) need a worker and a connection (adjacent or by path) to their node type. Farms need fertile land, which is a terrain type: some areas will have lots, others none.
-- Each carter slot is a worker who carries up to 5 items per trip to one destination and walks back, so longer paths mean lower throughput; add carters or shorten paths to fix it.
-- The town sits at the centre of its first area (click it, or Enter Town, to go back in; Leave Town to head out). Carters bring goods home to it, into the town's shared stock (shown under the top bar; click it to drop off or take items). Town buildings with "Uses Town Stock" (the Lemonade Stand) cook from it when staffed; workers eat from it; building and path costs come from your cards first, then the town.
+- Carriers: every worker without a production job carries goods. They wait wherever they last dropped something off. When a building in the town's area has output wanted somewhere (the town takes anything; producers take their ingredients), the nearest idle carrier walks over, takes up to 5 and delivers it. The biggest pile goes first, unless the player prioritises a resource ("Carry first", in the building panel or the top-bar stock panel) for 2 game hours. Carriers only work the town's own area for now.
+- The town sits at the centre of its first area (click it, or Enter Town, to go back in; Leave Town to head out). Carriers bring goods home to it, into the town's shared stock. The top bar shows the four biggest piles of one category (Materials, Food & Drink, Potions & Gear, Loot); hover for everything, pick which category the bar shows, or prioritise a resource; click to open the town and drop off or take items. Town buildings with "Uses Town Stock" (the Lemonade Stand) cook from it when staffed; workers eat from it; building and path costs come from your cards first, then the town.
 - Worker Homes (6 wood + 5 stone, so only after the mist clears) house 8 each; a new worker moves in every half game hour (sped up for testing) while there's a free bed. Every 12 game hours is payday: each worker eats 1 food and is paid 1 gold. The first missed payday is a warning; the second, the unfed workers leave and their jobs are emptied.
 - Problems (no worker, not connected, output full, no ingredients) show as a red marker over the building, a toast, and the building panel's status line.
-- All tuning (path cost, carter capacity/speed, payday, food/gold per worker, arrival time) is in the Rules section of ContentDatabase.asset.
-- Gathering by hand takes a moment (1 to 1.5 seconds, set per node as Harvest Seconds); a bar shows over the resource. Clicking another resource switches to it.
+- All tuning (path cost, carrier capacity and walking times, priority length, payday, food/gold per worker, arrival time) is in the Rules section of ContentDatabase.asset.
+- Gathering by hand takes a moment (1 to 1.5 seconds, set per node as Harvest Seconds); a bar shows over the resource. Right-clicking another resource switches to it.
 
 ## Heroes arriving: how it works now
 - After the opening, heroes arrive on their own: about every 2 game hours at a 3-star rating, faster with better reviews (0.5x at 5 stars, 1.5x at 1 star). No new arrivals while 4 are in town.
@@ -116,8 +116,8 @@ Next steps to consider:
 - Making things by hand uses your cards first, then the town's stock (same as building costs).
 
 ## Tutorial, needs and pacing (current)
-- Tutorial: opening (Brannoc and the lemonade) -> meet the needs of 2 heroes by hand -> clear part of The Shanty Fields (the only area shown on the world map for now) -> meet 3 more heroes' needs -> clear the last group -> click the mysterious camp (the ?) -> cutscene: the former townsfolk come home -> build a Worker Home -> automate lemons, paths, farm, stand, berries, then staff the Fruit Stall. Every step has a checklist with progress bars; serving steps list what each waiting hero wants and how to make it by hand.
-- Workers are locked until the camp is visited (Worker Homes and worker-only buildings hidden). The whole world map opens up at the same time. Wild Sugar Cane near town lets lemonade be made by hand.
+- Tutorial: opening (Brannoc and the lemonade) -> meet the needs of 2 heroes by hand -> clear part of The Shanty Fields (the only area shown on the world map for now) -> meet 3 more heroes' needs -> clear the last group -> click the mysterious camp (the ?) -> cutscene: the former townsfolk come home -> build a Worker Home -> automate lemons (a free worker carries them home), farm, stand, berries, then staff the Fruit Stall. Every step has a checklist with progress bars; serving steps list what each waiting hero wants and how to make it by hand.
+- Workers are locked until the camp is visited (Worker Homes and worker-only buildings hidden). The whole world map opens up at the same time. There is no wild sugar cane: the Sugar Cane Farm is hand-workable, so it unlocks before workers and a right-click grows one sugar cane into your cards. Later buildings (lemon picker, mines...) need workers.
 - Hero needs are general: Thirst, Hunger (on arrival), Healing and Sell Loot (after a fight); Weapon and Sleep exist for later. Any item meeting the need will do, but items have a quality (1 = basic) and heroes expect 1 + (level-1)/3; less costs a star per point short. The hero panel shows the visit as squares: arrival needs, FIGHT (highlighted when ready), then "?" for possible post-fight needs.
 - Arrivals: the tutorial keeps the quick pace. Afterwards there is always a hero at least every 6 game hours; more reviews and better ratings shorten it (speed = 1 + 0.25 x sqrt(reviews) x (rating - 1)/2), down to 1 hour. Tunable in Content Database > Hero Generation.
 - Camera: rotate with Q/E, right-click drag, or the VIEW panel (now shown in every view); zoom with the wheel or +/-.
@@ -140,7 +140,7 @@ Next steps to consider:
 - Later: a flag for permanent Town Heroes.
 
 ## Placement, gate and quarry (current)
-- Placing a building: dragging its card shows a see-through blueprint (blue where it can go, red where it can't). Dropping it leaves the blueprint on the tile with a bar: turn it (buttons, Q / E or right-click), click another tile to move it, then Done (or Enter) builds it; Cancel (or Esc) puts the card back.
+- Placing a building: dragging its card shows a see-through blueprint (blue where it can go, red where it can't). Dropping it leaves a blueprint that follows the mouse: turn it (buttons, Q / E or right-click), then left-click (or Enter) builds it where it is; Cancel (or Esc) puts the card back.
 - In town, moving the mouse near the gate shows a bouncy yellow arrow pointing out through it (clicking the gate leaves town).
 - Heroes standing on the same tile spread out in a small circle instead of sharing one spot.
 - No stone around the starting town any more. The Shanty Fields are an old quarry (rocky ground and three outcrops), so stone, and with it Worker Homes, the Apothecary and the Trading Post, come once that area is won back. Stone has to be carried by hand for now: carting between areas isn't built yet.

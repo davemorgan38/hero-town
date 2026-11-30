@@ -44,7 +44,7 @@ namespace HeroTown.Game
 
         readonly Dictionary<Building, GameObject> problemMarkers = new Dictionary<Building, GameObject>();
         readonly Dictionary<Building, GameObject> questionMarks = new Dictionary<Building, GameObject>();
-        readonly Dictionary<Delivery, GameObject> carters = new Dictionary<Delivery, GameObject>();
+        readonly Dictionary<Carrier, GameObject> carters = new Dictionary<Carrier, GameObject>();
 
         public HexMap Map => map;
         public Vector3 Origin => transform.position;
@@ -177,7 +177,7 @@ namespace HeroTown.Game
             foreach (var building in session.Buildings.Where(b => b.Map == map))
             {
                 problemMarkers.TryGetValue(building, out var marker);
-                bool problem = building.IsProblem && !(building.Status == BuildingStatus.NoWorkers && building.Def.RecipeIds.Length > 0);
+                bool problem = building.IsProblem && !(building.Status == BuildingStatus.NoWorkers && building.Def.HandWorkable);
                 if (problem && marker == null)
                 {
                     marker = Placeholders.Marker(transform, new Color(0.95f, 0.3f, 0.15f));
@@ -250,42 +250,45 @@ namespace HeroTown.Game
             }
         }
 
-        /// <summary>Moves a little figure along each delivery route; hidden while the carter waits at the source.</summary>
+        /// <summary>
+        /// A little figure per carrier. Walking ones move between tiles (with a crate when loaded); idle ones
+        /// stand around the edge of their tile so a crowd waiting at the town doesn't pile up in one spot.
+        /// </summary>
         void UpdateCarters()
         {
-            var live = new HashSet<Delivery>();
-            foreach (var building in session.Buildings)
+            var live = new HashSet<Carrier>();
+            foreach (var carrier in session.Carriers)
             {
-                if (building.Map != map) continue;
-                foreach (var delivery in building.Deliveries)
+                if (carrier.Map != map) continue;
+                live.Add(carrier);
+                if (!carters.TryGetValue(carrier, out var go))
                 {
-                    live.Add(delivery);
-                    if (!carters.TryGetValue(delivery, out var go))
-                    {
-                        go = Placeholders.Carter(transform);
-                        carters[delivery] = go;
-                    }
-
-                    bool moving = delivery.Route != null && delivery.Length > 0
-                        && (delivery.State == CarterState.Delivering || delivery.State == CarterState.Returning);
-                    if (go.activeSelf != moving) go.SetActive(moving);
-                    if (!moving) continue;
-
-                    var route = delivery.Route;
-                    float along = Mathf.Clamp(delivery.Progress, 0f, delivery.Length);
-                    if (delivery.State == CarterState.Returning) along = delivery.Length - along;
-                    int i = Mathf.Min(Mathf.FloorToInt(along), delivery.Length - 1);
-                    var from = WorldOf(route[i]);
-                    var to = WorldOf(route[i + 1]);
-                    var pos = Vector3.Lerp(from, to, along - i);
-                    var heading = delivery.State == CarterState.Returning ? from - to : to - from;
-                    go.transform.position = pos;
-                    if (heading.sqrMagnitude > 0.001f) go.transform.rotation = Quaternion.LookRotation(heading);
-                    go.transform.Find("Crate").gameObject.SetActive(delivery.IsCarrying);
+                    go = Placeholders.Carter(transform);
+                    carters[carrier] = go;
                 }
+
+                var from = WorldOf(carrier.Position);
+                Vector3 pos;
+                Vector3 heading;
+                if (carrier.NextStep is HexCoord next)
+                {
+                    var to = WorldOf(next);
+                    pos = Vector3.Lerp(from, to, carrier.StepProgress);
+                    heading = to - from;
+                }
+                else
+                {
+                    var angle = (carrier.Id * 137.5f) * Mathf.Deg2Rad; // golden-angle spread
+                    var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (HexLayout.Size * 0.62f);
+                    pos = from + offset;
+                    heading = -offset;
+                }
+                go.transform.position = pos;
+                if (heading.sqrMagnitude > 0.001f) go.transform.rotation = Quaternion.LookRotation(heading);
+                go.transform.Find("Crate").gameObject.SetActive(carrier.Carrying > 0);
             }
 
-            foreach (var gone in carters.Keys.Where(d => !live.Contains(d)).ToList())
+            foreach (var gone in carters.Keys.Where(c => !live.Contains(c)).ToList())
             {
                 Destroy(carters[gone]);
                 carters.Remove(gone);

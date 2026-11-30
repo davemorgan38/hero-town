@@ -206,16 +206,39 @@ namespace HeroTown.Simulation
             return building;
         }
 
-        public bool CanCraft(Building building, RecipeDef recipe) =>
-            !building.IsCrafting
-            && building.Def.RecipeIds.Contains(recipe.Id)
-            && CanPay(recipe.Inputs)
-            && building.Output.SpaceFor(recipe.Output.ItemId) >= recipe.Output.Amount;
+        /// <summary>The recipe a simple building makes when you right-click it, or null if it needs workers.</summary>
+        public RecipeDef HandRecipe(Building building) =>
+            building.Def.HandWorkable && building.Def.AutoRecipeId != null ? Content.Recipes.Get(building.Def.AutoRecipeId) : null;
 
-        /// <summary>Town buildings can be worked by hand: ingredients come from your cards first, then the town's stock.</summary>
-        public bool StartCraft(Building building, RecipeDef recipe)
+        /// <summary>Out in the area, hand-made goods go straight into your cards; town shops put them on their counter.</summary>
+        static bool HandWorkGoesToYou(Building building) => building.Def.Placement == MapKind.Area;
+
+        /// <summary>Why the building can't be worked by hand right now (null when it can).</summary>
+        public string HandWorkProblem(Building building)
         {
-            if (!CanCraft(building, recipe)) return false;
+            var recipe = HandRecipe(building);
+            if (recipe == null) return $"The {building.Def.Name} needs workers to run.";
+            if (building.IsCrafting) return $"The {building.Def.Name} is already busy.";
+            if (building.Def.RequiredNodeId != null && building.LinkedNode == null)
+                return $"The {building.Def.Name} isn't connected to a {Content.Nodes.Get(building.Def.RequiredNodeId).Name}.";
+            var missing = recipe.Inputs.Where(i => Spendable(i.ItemId) < i.Amount).ToList();
+            if (missing.Count > 0)
+                return "You need " + string.Join(" and ", missing.Select(i => $"{i.Amount} {Content.ItemName(i.ItemId)}")) + ".";
+            if (!HandWorkGoesToYou(building) && building.Output.SpaceFor(recipe.Output.ItemId) < recipe.Output.Amount)
+                return $"The {building.Def.Name}'s counter is full.";
+            return null;
+        }
+
+        public bool CanWorkByHand(Building building) => HandWorkProblem(building) == null;
+
+        /// <summary>
+        /// Right-click: make one batch yourself. Ingredients come from your cards first, then the town's stock.
+        /// Town shops put it on their counter for heroes; out in the area it goes into your cards.
+        /// </summary>
+        public bool WorkByHand(Building building)
+        {
+            if (!CanWorkByHand(building)) return false;
+            var recipe = HandRecipe(building);
             Pay(recipe.Inputs);
             building.ActiveRecipe = recipe;
             building.CraftProgress = 0f;
@@ -353,7 +376,7 @@ namespace HeroTown.Simulation
         /// <summary>True if a building in town makes something that meets this need (e.g. an Apothecary for healing).</summary>
         public bool TownCanMeet(NeedType need) =>
             Buildings.Where(b => b.Map == TownMap)
-                .SelectMany(b => b.Def.RecipeIds.Concat(new[] { b.Def.AutoRecipeId }))
+                .Select(b => b.Def.AutoRecipeId)
                 .Where(id => id != null && Content.Recipes.TryGet(id, out _))
                 .Select(id => Content.Recipes.Get(id).Output.ItemId)
                 .Any(item => Content.Items.TryGet(item, out var def) && def.Satisfies == need);
@@ -426,7 +449,14 @@ namespace HeroTown.Simulation
             if (building.CraftProgress < 1f) return;
 
             var output = recipe.Output;
-            if (building.Output.SpaceFor(output.ItemId) >= output.Amount)
+            if (HandWorkGoesToYou(building))
+            {
+                PlayerInventory.Add(output.ItemId, output.Amount);
+                building.ActiveRecipe = null;
+                building.CraftProgress = 0f;
+                Raise(GameEventType.Harvested, building, $"+{output.Amount} {Content.ItemName(output.ItemId)}");
+            }
+            else if (building.Output.SpaceFor(output.ItemId) >= output.Amount)
             {
                 building.Output.Add(output.ItemId, output.Amount);
                 building.ActiveRecipe = null;

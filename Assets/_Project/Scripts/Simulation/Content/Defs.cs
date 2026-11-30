@@ -76,15 +76,13 @@ namespace HeroTown.Simulation
         public string Description { get; set; }
         public MapKind Placement { get; set; }
         public ItemAmount[] Cost { get; set; } = Array.Empty<ItemAmount>();
-        /// <summary>Recipes the player can make by hand from their own inventory (town buildings).</summary>
-        public string[] RecipeIds { get; set; } = Array.Empty<string>();
+        /// <summary>Right-click to run one cycle of its recipe by hand (simple early buildings only; later ones need workers).</summary>
+        public bool HandWorkable { get; set; }
         public int OutputCapacity { get; set; } = 5;
         /// <summary>Max of each input item held while waiting to be processed.</summary>
         public int InputCapacity { get; set; } = 10;
         /// <summary>Production workers needed to run at full speed (0 = runs without workers).</summary>
         public int WorkerSlots { get; set; }
-        /// <summary>Each carter delivers this building's output to one destination.</summary>
-        public int CarterSlots { get; set; }
 
         /// <summary>What it makes on its own while staffed (null = nothing automatic).</summary>
         public string AutoRecipeId { get; set; }
@@ -111,10 +109,14 @@ namespace HeroTown.Simulation
     {
         /// <summary>Paid per path tile laid; refunded when removed.</summary>
         public ItemAmount PathCost { get; set; } = new ItemAmount("wood", 1);
-        /// <summary>Items a carter carries per trip.</summary>
-        public int CarterCapacity { get; set; } = 5;
-        /// <summary>Path tiles per real second.</summary>
-        public float CarterSpeed { get; set; } = 1.5f;
+        /// <summary>Items a carrier takes per trip.</summary>
+        public int CarrierCapacity { get; set; } = 5;
+        /// <summary>Real seconds for a carrier to cross one tile off the paths.</summary>
+        public float CarrierSecondsPerTile { get; set; } = 2f;
+        /// <summary>Real seconds per tile along a path: paths make carriers quicker.</summary>
+        public float CarrierSecondsPerPathTile { get; set; } = 0.6f;
+        /// <summary>Game hours a prioritised resource stays first in the carriers' queue.</summary>
+        public float PriorityHours { get; set; } = 2f;
         /// <summary>Game hours between paydays (workers are fed and paid each payday).</summary>
         public float PaydayHours { get; set; } = 12f;
         /// <summary>Food items each worker eats per payday, taken from the town.</summary>

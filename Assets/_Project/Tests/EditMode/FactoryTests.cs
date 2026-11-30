@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace HeroTown.Tests
 {
-    /// <summary>Paths, workers, automatic production, carters and paydays, using the real content assets.</summary>
+    /// <summary>Paths, workers, automatic production, carriers and paydays, using the real content assets.</summary>
     public class FactoryTests
     {
         // Opening area (inner, mist-free part): the town is at (0,0) and the Lemon Tree at (1,-1).
@@ -44,6 +44,11 @@ namespace HeroTown.Tests
             return building;
         }
 
+        /// <summary>Everything a building has made so far: still in its store, being carried, or already home.</summary>
+        int Made(Building building, string itemId) =>
+            building.Output.Count(itemId) + session.TownStock.Count(itemId)
+            + session.Carriers.Where(c => c.ItemId == itemId).Sum(c => c.Carrying);
+
         /// <summary>A worker home in town, then waits for both workers to move in.</summary>
         void HireTwoWorkers()
         {
@@ -69,13 +74,32 @@ namespace HeroTown.Tests
         {
             session.ClaimArea(session.World.Home); // berries discovered, so the Fruit Stall is unlocked
             var stall = Build(Ids.FruitStall, session.TownMap, new HexCoord(2, -1));
-            var recipe = session.Content.Recipes.Get("serve_berries");
             session.PlayerInventory.Add(Ids.Berries, 1);
             session.TownStock.Add(Ids.Berries, 5);
-            Assert.That(session.CanCraft(stall, recipe), Is.True, "1 in your cards + 5 in town covers the 2 needed");
-            Assert.That(session.StartCraft(stall, recipe), Is.True);
+            Assert.That(session.CanWorkByHand(stall), Is.True, "1 in your cards + 5 in town covers the 2 needed");
+            Assert.That(session.WorkByHand(stall), Is.True);
             Assert.That(session.PlayerInventory.Count(Ids.Berries), Is.EqualTo(0), "your cards are used first");
             Assert.That(session.TownStock.Count(Ids.Berries), Is.EqualTo(4));
+        }
+
+        [Test]
+        public void Farm_RightClicked_GrowsSugarCaneIntoYourCards()
+        {
+            var farm = Build(Ids.SugarCaneFarm, session.AreaMap, new HexCoord(1, 1));
+            Assert.That(session.WorkByHand(farm), Is.True, "no workers needed to work it yourself");
+            Assert.That(session.CanWorkByHand(farm), Is.False, "one batch at a time");
+            Run(session.HandRecipe(farm).CraftSeconds + 0.5f);
+            Assert.That(session.PlayerInventory.Count(Ids.SugarCane), Is.EqualTo(1), "straight into your cards, like gathering");
+            Assert.That(farm.Output.IsEmpty, Is.True);
+        }
+
+        [Test]
+        public void LaterBuildings_NeedWorkers_AndCantBeWorkedByHand()
+        {
+            var picker = Build(Ids.LemonPicker, session.AreaMap, PickerTile);
+            Assert.That(session.HandRecipe(picker), Is.Null);
+            Assert.That(session.WorkByHand(picker), Is.False);
+            Assert.That(session.HandWorkProblem(picker), Does.Contain("workers"));
         }
 
         [Test]
@@ -167,7 +191,7 @@ namespace HeroTown.Tests
             session.LayPath(session.AreaMap, new HexCoord(1, 0));
             Run(13f);
             Assert.That(picker.LinkedNode?.Def.Id, Is.EqualTo(Ids.LemonTree));
-            Assert.That(picker.Output.Count(Ids.Lemon), Is.EqualTo(2), "one lemon per 6 seconds");
+            Assert.That(Made(picker, Ids.Lemon), Is.EqualTo(2), "one lemon per 6 seconds");
         }
 
         [Test]
@@ -177,44 +201,87 @@ namespace HeroTown.Tests
             var farm = Build(Ids.SugarCaneFarm, session.AreaMap, new HexCoord(1, 1));
             session.AssignWorker(farm);
             Run(17f);
-            Assert.That(farm.Output.Count(Ids.SugarCane), Is.EqualTo(2), "one per 8 seconds");
+            Assert.That(Made(farm, Ids.SugarCane), Is.EqualTo(2), "one per 8 seconds");
         }
 
         [Test]
-        public void Carter_BringsGoodsHomeAlongThePath()
+        public void FreeWorkers_CarryGoodsHome_WithoutAnyPaths()
         {
             HireTwoWorkers();
             var picker = Build(Ids.LemonPicker, session.AreaMap, PickerTile);
             session.AssignWorker(picker);
-
-            Assert.That(session.DeliveryOptions(picker), Is.Empty, "not connected to the town yet");
-            session.LayPath(session.AreaMap, PathTile);
             Run(0.1f);
-            var option = session.DeliveryOptions(picker).Single();
-            Assert.That(option.destination, Is.EqualTo(town));
-            Assert.That(option.length, Is.EqualTo(2));
-
-            Assert.That(session.AddDelivery(picker, town), Is.Not.Null);
-            Assert.That(session.FreeWorkers, Is.EqualTo(0), "one picker, one carter");
+            Assert.That(session.Carriers.Count, Is.EqualTo(1), "one worker picks, the other is free to carry");
 
             Run(30f);
             Assert.That(session.TownStock.Count(Ids.Lemon), Is.GreaterThanOrEqualTo(3));
+            Assert.That(session.CarriedHome(Ids.Lemon), Is.EqualTo(session.TownStock.Count(Ids.Lemon)));
         }
 
         [Test]
-        public void RemovingThePath_BlocksTheCarter()
+        public void Paths_MakeCarriersQuicker()
+        {
+            var picker = Build(Ids.LemonPicker, session.AreaMap, PickerTile);
+            float overLand = session.TravelTime(session.AreaMap, PickerTile, HexCoord.Zero).Value;
+            session.LayPath(session.AreaMap, PathTile);
+            float alongPath = session.TravelTime(session.AreaMap, PickerTile, HexCoord.Zero).Value;
+            Assert.That(alongPath, Is.LessThan(overLand / 2f));
+            Assert.That(picker, Is.Not.Null);
+        }
+
+        [Test]
+        public void Carriers_TakeTheBiggestPileFirst_UnlessAResourceIsPrioritised([Values(false, true)] bool prioritiseLemons)
         {
             HireTwoWorkers();
             var picker = Build(Ids.LemonPicker, session.AreaMap, PickerTile);
-            session.LayPath(session.AreaMap, PathTile);
-            session.AssignWorker(picker);
-            var delivery = session.AddDelivery(picker, town);
-            Run(7f);
+            var farm = Build(Ids.SugarCaneFarm, session.AreaMap, new HexCoord(1, 1));
+            session.AssignWorker(farm); // one worker left over: one carrier
+            picker.Output.Add(Ids.Lemon, 3);
+            farm.Output.Add(Ids.SugarCane, 6);
+            if (prioritiseLemons) session.Prioritise(Ids.Lemon);
 
-            session.RemovePath(session.AreaMap, PathTile);
-            Run(0.5f);
-            Assert.That(delivery.State, Is.EqualTo(CarterState.Blocked));
-            Assert.That(delivery.IsCarrying, Is.False, "cargo goes back to the hut");
+            Run(0.1f);
+            var carrier = session.Carriers.Single();
+            Assert.That(carrier.State, Is.EqualTo(CarrierState.Fetching));
+            Assert.That(carrier.ItemId, Is.EqualTo(prioritiseLemons ? Ids.Lemon : Ids.SugarCane));
+        }
+
+        [Test]
+        public void Priority_WearsOff_AfterAWhile()
+        {
+            session.Prioritise(Ids.Lemon);
+            Assert.That(session.PriorityItemId, Is.EqualTo(Ids.Lemon));
+            RunUntilMinute(session.Clock.TotalMinutes + session.Content.Rules.PriorityHours * 60 + 1);
+            Assert.That(session.PriorityItemId, Is.Null);
+        }
+
+        [Test]
+        public void TheNearestIdleCarrier_IsTheOneCalled()
+        {
+            HireTwoWorkers();
+            var picker = Build(Ids.LemonPicker, session.AreaMap, PickerTile);
+            Run(0.1f);
+            Assert.That(session.Carriers.Count, Is.EqualTo(2));
+            // One carrier happens to be standing right by the hut; the other waits at the town.
+            var near = session.Carriers[0];
+            typeof(Carrier).GetProperty(nameof(Carrier.Position)).SetValue(near, new HexCoord(2, -2));
+            picker.Output.Add(Ids.Lemon, 2);
+            Run(0.1f);
+            Assert.That(near.State, Is.EqualTo(CarrierState.Fetching));
+            Assert.That(session.Carriers[1].State, Is.EqualTo(CarrierState.Idle), "two lemons is one load");
+        }
+
+        [Test]
+        public void GivingACarrierAJob_TakesThemOffCarrying()
+        {
+            HireTwoWorkers();
+            var picker = Build(Ids.LemonPicker, session.AreaMap, PickerTile);
+            Run(0.1f);
+            Assert.That(session.Carriers.Count, Is.EqualTo(2));
+            session.AssignWorker(picker);
+            session.AssignWorker(Build(Ids.SugarCaneFarm, session.AreaMap, new HexCoord(1, 1)));
+            Run(0.1f);
+            Assert.That(session.Carriers, Is.Empty);
         }
 
         [Test]
@@ -300,7 +367,6 @@ namespace HeroTown.Tests
             var picker = Build(Ids.LemonPicker, session.AreaMap, PickerTile);
             session.LayPath(session.AreaMap, PathTile);
             session.AssignWorker(picker);
-            session.AddDelivery(picker, town);
 
             RunUntilMinute(12 * 60 + 1);
             Assert.That(session.UnpaidStrikes, Is.EqualTo(1));
@@ -308,7 +374,8 @@ namespace HeroTown.Tests
 
             RunUntilMinute(24 * 60 + 1);
             Assert.That(session.Workers, Is.EqualTo(0));
-            Assert.That(picker.Workers + picker.Carters, Is.EqualTo(0));
+            Assert.That(picker.Workers, Is.EqualTo(0));
+            Assert.That(session.Carriers, Is.Empty);
         }
     }
 }
