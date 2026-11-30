@@ -43,4 +43,4 @@ MonoBehaviour:
   IsBoss: 0
   Loot:
   - {fileID: 11400000, guid: 0e579f476695b5543a62c92e03aaceda, type: 2}
-  Prefab: {fileID: 0}
+  Prefab: {fileID: 7347718677161289964, guid: 22869871661c54342834d4f9387137a9, type: 3}

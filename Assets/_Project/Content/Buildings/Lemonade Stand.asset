@@ -33,4 +33,4 @@ MonoBehaviour:
   BuysLoot: 0
   WorkerSlots: 1
   Housing: 0
-  Prefab: {fileID: 0}
+  Prefab: {fileID: 511929699880328035, guid: 14f8aaf5b46459642a6cedc66e50dffa, type: 3}

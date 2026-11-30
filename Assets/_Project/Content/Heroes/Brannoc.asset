@@ -38,4 +38,4 @@ MonoBehaviour:
   PatienceDrainPerHour: 0
   WalkSpeed: 1.5
   VictoryQuote: Lemonade was cold, skeleton was colder. Five stars, would get thirsty again.
-  Prefab: {fileID: 0}
+  Prefab: {fileID: 8015854624377004205, guid: 2076d0419207f7c49b80886e6f7bad29, type: 3}

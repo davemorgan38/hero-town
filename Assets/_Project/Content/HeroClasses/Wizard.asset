@@ -35,3 +35,4 @@ MonoBehaviour:
   PatienceDrainPerHour: 0.45
   LootChance: 0.15
   Colour: {r: 0.55, g: 0.3, b: 0.8, a: 1}
+  Prefab: {fileID: 8468976908866888372, guid: b314e6553d6281341ab919a69ae151ea, type: 3}

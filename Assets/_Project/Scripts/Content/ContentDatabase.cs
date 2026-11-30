@@ -131,6 +131,9 @@ namespace HeroTown.Content
         }
 
         /// <summary>The model to show for a node, building, hero or enemy id, or null to use a placeholder.</summary>
+        /// <summary>The <see cref="PrefabFor"/> key for a hero class's model (random heroes use their class's).</summary>
+        public static string ClassKey(string className) => "class:" + className;
+
         public GameObject PrefabFor(string id)
         {
             if (prefabs == null)
@@ -144,6 +147,7 @@ namespace HeroTown.Content
                 foreach (var a in Buildings.Where(a => a != null)) Add(a.Id, a.Prefab);
                 foreach (var a in Heroes.Where(a => a != null)) Add(a.Id, a.Prefab);
                 foreach (var a in Enemies.Where(a => a != null)) Add(a.Id, a.Prefab);
+                foreach (var a in HeroClasses.Where(a => a != null)) Add(ClassKey(a.DisplayName), a.Prefab);
             }
             return id != null && prefabs.TryGetValue(id, out var p) ? p : null;
         }

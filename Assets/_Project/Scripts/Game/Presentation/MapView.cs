@@ -352,6 +352,8 @@ namespace HeroTown.Game
             return offsets;
         }
 
+        static readonly int MovingParam = Animator.StringToHash("Moving");
+
         void UpdateHeroes()
         {
             var spread = SpreadOffsets();
@@ -360,11 +362,12 @@ namespace HeroTown.Game
                 if (!heroes.TryGetValue(hero, out var go))
                 {
                     var tunic = heroColour?.Invoke(hero.Def.HeroClass) ?? new Color(0.25f, 0.45f, 0.85f);
-                    go = Visual(hero.Def.Id, () => Placeholders.Hero(transform, tunic));
+                    // A named hero's own model, else their class's, else the placeholder.
+                    go = Visual(prefabFor?.Invoke(hero.Def.Id) != null ? hero.Def.Id : "class:" + hero.Def.HeroClass, () => Placeholders.Hero(transform, tunic));
                     go.AddComponent<EntityRef>().Entity = hero;
                     var bubble = Placeholders.Marker(go.transform, new Color(1f, 0.9f, 0.3f));
                     bubble.name = "NeedBubble";
-                    bubble.transform.localPosition = new Vector3(0, 1.45f, 0);
+                    bubble.transform.localPosition = new Vector3(0, 1.2f, 0);
                     heroes[hero] = go;
                 }
 
@@ -386,6 +389,9 @@ namespace HeroTown.Game
                     go.transform.rotation = Quaternion.LookRotation(WorldOf(hero.TargetBuilding.Coord) - pos);
 
                 go.transform.Find("NeedBubble").gameObject.SetActive(!hero.AllNeedsMet);
+                // Models with an animator walk while moving and idle otherwise.
+                var animator = go.GetComponentInChildren<Animator>();
+                if (animator != null && animator.runtimeAnimatorController != null) animator.SetBool(MovingParam, (to - from).sqrMagnitude > 0.001f);
             }
 
             foreach (var gone in heroes.Keys.Where(h => !session.Heroes.Contains(h)).ToList())
