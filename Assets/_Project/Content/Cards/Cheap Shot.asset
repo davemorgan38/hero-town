@@ -27,3 +27,10 @@ MonoBehaviour:
   StatusAmount: 1
   Lost: 0
   Recover: 0
+  GainEnergy: 0
+  Encore: 0
+  Combo: 0
+  ComboDamage: 0
+  ComboDouble: 0
+  ComboPerStack: 0
+  ComboFree: 0

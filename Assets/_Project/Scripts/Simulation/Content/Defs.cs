@@ -174,9 +174,23 @@ namespace HeroTown.Simulation
         Stun,
         /// <summary>Loses that much HP at the end of each round, one less each time.</summary>
         Bleed,
+        /// <summary>Knocked off balance by a Blunt hit: the next Slash hit on it does 3 more damage, and steadies it.</summary>
+        Staggered,
     }
 
     public enum CardTarget { Enemy, AllEnemies }
+
+    /// <summary>When a card's combo bonus kicks in.</summary>
+    public enum ComboCondition
+    {
+        None,
+        TargetVulnerable,
+        TargetStunned,
+        TargetBleeding,
+        TargetStaggered,
+        /// <summary>Another hero has already played a card this round.</summary>
+        AnotherHeroActedFirst,
+    }
 
     /// <summary>
     /// A battle card. Each card belongs to a hero (or to you) and is made of simple parts: damage of a type,
@@ -204,6 +218,32 @@ namespace HeroTown.Simulation
         public bool Lost { get; set; }
         /// <summary>Cards put back from the discard pile into the draw pile: recovers stamina (never lost cards).</summary>
         public int Recover { get; set; }
+        /// <summary>Energy gained when played (tempo: play more of the hand you already drew).</summary>
+        public int GainEnergy { get; set; }
+        /// <summary>Returns the last card played this round (not one-shot cards) to the hand, to play again.</summary>
+        public bool Encore { get; set; }
+
+        /// <summary>The combo: when <see cref="Combo"/> holds, add <see cref="ComboDamage"/> (per stack of the status if
+        /// <see cref="ComboPerStack"/>), double the damage if <see cref="ComboDouble"/>, and cost nothing if <see cref="ComboFree"/>.</summary>
+        public ComboCondition Combo { get; set; }
+        public int ComboDamage { get; set; }
+        public bool ComboDouble { get; set; }
+        public bool ComboPerStack { get; set; }
+        public bool ComboFree { get; set; }
+
+        /// <summary>Plain words for the combo, e.g. "+4 vs Vulnerable" (null if none).</summary>
+        public string ComboText
+        {
+            get
+            {
+                if (Combo == ComboCondition.None) return null;
+                if (Combo == ComboCondition.AnotherHeroActedFirst)
+                    return ComboFree ? "Free if another hero acted first" : $"+{ComboDamage} if another hero acted first";
+                string status = Combo == ComboCondition.TargetBleeding ? "Bleeding" : Combo.ToString().Replace("Target", string.Empty);
+                if (ComboDouble) return $"Double vs {status}";
+                return ComboPerStack ? $"+{ComboDamage} per Bleed on it" : $"+{ComboDamage} vs {status}";
+            }
+        }
 
         public bool DealsDamage => DamageMax > 0;
         public bool AffectsEnemies => DealsDamage || Status != StatusType.None;

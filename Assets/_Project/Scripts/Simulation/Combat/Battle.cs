@@ -136,6 +136,7 @@ namespace HeroTown.Simulation
         /// <summary>The party rests: the draw pile ran out and a card must be lost.</summary>
         PartyRest,
         CardLost, Recovered, HeroExhausted, Exhausted,
+        EnergyGained, Encored,
     }
 
     /// <summary>How well a hit landed against the target's resistances.</summary>
@@ -154,6 +155,8 @@ namespace HeroTown.Simulation
         public int Amount;
         public int Blocked;
         public bool Crit;
+        /// <summary>A combo (or a Slash on a Staggered enemy) added to this hit.</summary>
+        public bool Combo;
         public DamageType DamageType;
         public StatusType Status;
         public Effectiveness Effectiveness;
@@ -199,7 +202,83 @@ namespace HeroTown.Simulation
 
         /// <summary>Cards this hero still has anywhere but the lost pile.</summary>
         public int CardsLeft(CombatUnit hero) =>
-            drawPile.Count(c => c.Owner == hero) + discard.Count(c => c.Owner == hero) + Hand.Count(c => c.Owner == hero);
+            drawPile.Count(c => c.Owner == hero) + discard.Count(c => c.Owner == hero) + Hand.Count(c => c.Owner == hero) + held.Count(c => c.Owner == hero);
+
+        // ---------- the Hold slot ----------
+
+        /// <summary>Cards that can be set aside each round to keep for the next (one for the whole party; a tech tree may add more).</summary>
+        public int HoldSlots { get; set; } = 1;
+        readonly List<CardInstance> held = new List<CardInstance>();
+        /// <summary>Cards set aside this round: they skip the discard pile and start next round's hand.</summary>
+        public IReadOnlyList<CardInstance> Held => held;
+
+        public bool CanHold(CardInstance card) =>
+            Outcome == BattleOutcome.Ongoing && !RestPending && Hand.Contains(card) && held.Count < HoldSlots;
+
+        /// <summary>Sets a card from the hand aside for next round.</summary>
+        public bool Hold(CardInstance card)
+        {
+            if (!CanHold(card)) return false;
+            Hand.Remove(card);
+            held.Add(card);
+            return true;
+        }
+
+        /// <summary>Puts a held card back in the hand (to play it this round after all).</summary>
+        public bool Unhold(CardInstance card)
+        {
+            if (Outcome != BattleOutcome.Ongoing || !held.Remove(card)) return false;
+            Hand.Add(card);
+            return true;
+        }
+
+        // ---------- combos ----------
+
+        readonly List<CardInstance> playedThisRound = new List<CardInstance>();
+
+        /// <summary>What a card costs right now (some combos make it free).</summary>
+        public int CostOf(CardInstance card) => card.Def.ComboFree && ComboLive(card) ? 0 : card.Def.Cost;
+
+        /// <summary>
+        /// Whether the card's combo would kick in: against <paramref name="target"/>, or (with no target) against any enemy
+        /// standing. Slash cards also count as live while an enemy is Staggered.
+        /// </summary>
+        public bool ComboLive(CardInstance card, CombatUnit target = null)
+        {
+            var def = card.Def;
+            if (def.Combo == ComboCondition.AnotherHeroActedFirst)
+                return playedThisRound.Any(c => c.Owner != null && c.Owner != card.Owner);
+            bool Check(CombatUnit e) => e.Alive && (ComboHolds(def.Combo, e) || (def.DealsDamage && def.DamageType == DamageType.Slash && e.StatusOf(StatusType.Staggered) > 0));
+            return target != null ? Check(target) : Enemies.Any(Check);
+        }
+
+        static bool SetsUp(StatusType status, ComboCondition combo) =>
+            (status == StatusType.Vulnerable && combo == ComboCondition.TargetVulnerable) ||
+            (status == StatusType.Stun && combo == ComboCondition.TargetStunned) ||
+            (status == StatusType.Bleed && combo == ComboCondition.TargetBleeding);
+
+        static bool ComboHolds(ComboCondition combo, CombatUnit target)
+        {
+            switch (combo)
+            {
+                case ComboCondition.TargetVulnerable: return target.StatusOf(StatusType.Vulnerable) > 0;
+                case ComboCondition.TargetStunned: return target.StatusOf(StatusType.Stun) > 0;
+                case ComboCondition.TargetBleeding: return target.StatusOf(StatusType.Bleed) > 0;
+                case ComboCondition.TargetStaggered: return target.StatusOf(StatusType.Staggered) > 0;
+                default: return false;
+            }
+        }
+
+        /// <summary>The extra damage (and doubling) a card's combo adds against this target.</summary>
+        (int bonus, bool doubled) ComboBonus(CardDef def, CombatUnit owner, CombatUnit target)
+        {
+            bool holds = def.Combo == ComboCondition.AnotherHeroActedFirst
+                ? playedThisRound.Any(c => c.Owner != null && c.Owner != owner)
+                : ComboHolds(def.Combo, target);
+            if (!holds || def.Combo == ComboCondition.None) return (0, false);
+            int stacks = def.ComboPerStack && def.Combo == ComboCondition.TargetBleeding ? target.StatusOf(StatusType.Bleed) : 1;
+            return (def.ComboDamage * stacks, def.ComboDouble);
+        }
         /// <summary>Chance of a double-damage critical hit. Tests turn it off to check exact numbers.</summary>
         public float CritChance { get; set; } = 0.1f;
 
@@ -267,7 +346,7 @@ namespace HeroTown.Simulation
         // ---------- cards ----------
 
         public bool CanPlay(CardInstance card) =>
-            Outcome == BattleOutcome.Ongoing && !RestPending && Hand.Contains(card) && Energy >= card.Def.Cost && (card.Owner == null || card.Owner.Fighting);
+            Outcome == BattleOutcome.Ongoing && !RestPending && Hand.Contains(card) && Energy >= CostOf(card) && (card.Owner == null || card.Owner.Fighting);
 
         /// <summary>Plays a card. Enemy-targeting cards hit <paramref name="target"/>, or the first enemy standing.</summary>
         public bool Play(CardInstance card, CombatUnit target = null)
@@ -275,7 +354,7 @@ namespace HeroTown.Simulation
             if (!CanPlay(card)) return false;
             var def = card.Def;
             var owner = card.Owner;
-            Energy -= def.Cost;
+            Energy -= CostOf(card);
             Hand.Remove(card);
             if (def.Lost && UsesStamina) lost.Add(card);
             else discard.Add(card);
@@ -289,7 +368,13 @@ namespace HeroTown.Simulation
                     : new List<CombatUnit> { target != null && target.Alive && Enemies.Contains(target) ? target : Enemies.FirstOrDefault(e => e.Alive) };
                 foreach (var t in targets.Where(t => t != null))
                 {
-                    if (def.DealsDamage) DealDamage(owner, t, def.DamageMin + power, def.DamageMax + power, def.DamageType);
+                    if (def.DealsDamage)
+                    {
+                        var (bonus, doubled) = ComboBonus(def, owner, t);
+                        DealDamage(owner, t, def.DamageMin + power + bonus, def.DamageMax + power + bonus, def.DamageType, doubled: doubled, combo: bonus > 0 || doubled);
+                        // Blunt cards knock enemies off balance, setting up a Slash.
+                        if (def.DamageType == DamageType.Blunt && t.Alive && t.StatusOf(StatusType.Staggered) == 0) ApplyStatus(owner, t, StatusType.Staggered, 1);
+                    }
                     if (def.Status != StatusType.None && t.Alive) ApplyStatus(owner, t, def.Status, def.StatusAmount);
                 }
             }
@@ -300,7 +385,23 @@ namespace HeroTown.Simulation
             if (def.Heal > 0)
                 foreach (var hero in party) Heal(hero, def.Heal + power);
 
+            playedThisRound.Add(card);
             if (def.Recover > 0) Recover(owner, def.Recover);
+            if (def.GainEnergy > 0)
+            {
+                Energy += def.GainEnergy;
+                Add(new BattleEvent { Type = BattleEventType.EnergyGained, Source = owner, Target = owner, Amount = def.GainEnergy, Text = $"{card.OwnerName} lifts the party: +{def.GainEnergy} energy." });
+            }
+            if (def.Encore)
+            {
+                var again = LastPlayedAgain(card);
+                if (again != null)
+                {
+                    discard.Remove(again);
+                    Hand.Add(again);
+                    Add(new BattleEvent { Type = BattleEventType.Encored, Source = owner, Target = again.Owner, Card = again.Def, Text = $"Encore! {again.OwnerName}'s {again.Def.Name} is back in hand." });
+                }
+            }
             CheckExhaustion();
             CheckOutcome();
             return true;
@@ -321,7 +422,7 @@ namespace HeroTown.Simulation
                 foreach (var card in Hand.Where(CanPlay))
                 {
                     var (score, target) = Score(card);
-                    score /= Math.Max(0.5f, card.Def.Cost);
+                    score /= Math.Max(0.5f, CostOf(card));
                     if (card.Def.Lost && UsesStamina && !Worth(card, score)) continue; // save one-shot cards for when they matter
                     if (score > bestScore)
                     {
@@ -330,9 +431,12 @@ namespace HeroTown.Simulation
                         bestTarget = target;
                     }
                 }
-                if (best == null) return;
+                if (best == null) break;
                 Play(best, bestTarget);
             }
+            // Keep the best card left over for next round.
+            if (Outcome == BattleOutcome.Ongoing && held.Count < HoldSlots && Hand.Count > 0)
+                Hold(Hand.OrderByDescending(CardValue).First());
         }
 
         (float score, CombatUnit target) Score(CardInstance card)
@@ -346,13 +450,18 @@ namespace HeroTown.Simulation
                 var alive = Enemies.Where(e => e.Alive).ToList();
                 float Value(CombatUnit e)
                 {
-                    float dmg = def.DealsDamage ? (def.DamageMin + def.DamageMax) / 2f + power : 0f;
+                    var (bonus, doubled) = ComboBonus(def, card.Owner, e);
+                    float dmg = def.DealsDamage ? ((def.DamageMin + def.DamageMax) / 2f + power + bonus) * (doubled ? 2f : 1f) : 0f;
+                    if (def.DealsDamage && def.DamageType == DamageType.Slash && e.StatusOf(StatusType.Staggered) > 0) dmg += 3f;
+                    if (def.DealsDamage && def.DamageType == DamageType.Blunt && e.StatusOf(StatusType.Staggered) == 0 && Hand.Any(c => c != card && c.Def.DamageType == DamageType.Slash && c.Def.DealsDamage)) dmg += 2f;
                     dmg *= e.Enemy.Def.DamageMultiplier(def.DamageType);
                     if (def.DamageType.IsPhysical()) dmg *= 1f - e.Enemy.Def.DodgeChance;
                     float value = Math.Min(dmg, e.Hp + e.Block);
                     if (dmg >= e.Hp + e.Block) value += 4f; // finishing one off stops its attack
                     if (def.Status == StatusType.Stun && !e.ShrugsOffStun && IntentOf(e).Kind == EnemyMoveKind.Attack) value += IntentOf(e).Max;
                     if (def.Status == StatusType.Vulnerable || def.Status == StatusType.Bleed) value += def.StatusAmount;
+                    // Setting up a combo another card in hand can cash in.
+                    if (def.Status != StatusType.None && Hand.Any(c => c != card && SetsUp(def.Status, c.Def.Combo))) value += 4f;
                     if (def.DamageType == DamageType.Holy || def.DamageType == DamageType.Fire)
                         if (e.Enemy.Def.RegenStoppedBy.Contains(def.DamageType)) value += e.Enemy.Def.Regen;
                     return value;
@@ -371,6 +480,8 @@ namespace HeroTown.Simulation
             if (def.Heal > 0)
                 foreach (var hero in party) score += Math.Min(def.Heal + power, hero.MaxHp - hero.Hp) * 0.8f;
             if (def.Recover > 0 && UsesStamina) score += Math.Min(def.Recover, discard.Count) * (RoundsUntilRest <= 1 ? 2.5f : 1f);
+            if (def.GainEnergy > 0 && Hand.Any(c => c != card && c.Def.Cost > Energy - CostOf(card))) score += def.GainEnergy * 3f;
+            if (def.Encore) { var again = LastPlayedAgain(card); if (again != null) score += CardValue(again) * 0.8f; }
             return (score, target);
         }
 
@@ -482,7 +593,11 @@ namespace HeroTown.Simulation
         void DrawHand()
         {
             Energy = MaxEnergy;
-            for (int i = 0; i < HandSize; i++)
+            playedThisRound.Clear();
+            // Held cards start the hand; the rest is drawn as usual (so holding also stretches the deck a little).
+            Hand.AddRange(held);
+            held.Clear();
+            while (Hand.Count < HandSize)
             {
                 if (drawPile.Count == 0 && !UsesStamina)
                 {
@@ -575,6 +690,10 @@ namespace HeroTown.Simulation
             DrawHand();
             return true;
         }
+
+        /// <summary>The card an Encore would bring back: the last one played this round that's still in the discard pile.</summary>
+        public CardInstance LastPlayedAgain(CardInstance encore) =>
+            playedThisRound.LastOrDefault(c => c != encore && discard.Contains(c));
 
         /// <summary>Rests the way a sensible player might: each hero gives up the weaker of their two cards.</summary>
         public void AutoRest()
@@ -716,13 +835,14 @@ namespace HeroTown.Simulation
                 unit.RegenStopped = false;
                 unit.ReduceStatus(StatusType.Vulnerable);
                 unit.ReduceStatus(StatusType.Weak);
+                unit.ReduceStatus(StatusType.Staggered);
                 if (unit.StunImmune > 0) unit.StunImmune--;
             }
         }
 
         // ---------- effects ----------
 
-        void DealDamage(CombatUnit source, CombatUnit target, int min, int max, DamageType type, bool applyWeak = true)
+        void DealDamage(CombatUnit source, CombatUnit target, int min, int max, DamageType type, bool applyWeak = true, bool doubled = false, bool combo = false)
         {
             if (target == null || !target.Alive) return;
             var enemyDef = target.Enemy?.Def;
@@ -735,6 +855,15 @@ namespace HeroTown.Simulation
             }
 
             float amount = rng.Next(Math.Min(min, max), Math.Max(min, max) + 1);
+            if (doubled) amount *= 2f;
+            // A Slash on a Staggered enemy: +3, and it steadies itself.
+            bool staggerHit = type == DamageType.Slash && target.StatusOf(StatusType.Staggered) > 0;
+            if (staggerHit)
+            {
+                amount += 3f;
+                target.ReduceStatus(StatusType.Staggered, 99);
+                combo = true;
+            }
             bool crit = rng.NextDouble() < CritChance;
             if (crit) amount *= 2f;
             if (applyWeak && source != null && source.StatusOf(StatusType.Weak) > 0) amount *= 0.75f;
@@ -752,13 +881,14 @@ namespace HeroTown.Simulation
             if (enemyDef != null && enemyDef.RegenStoppedBy.Contains(type) && dealt > 0) target.RegenStopped = true;
 
             string note = crit ? " Critical hit!" : string.Empty;
+            if (combo) note += " Combo!";
             if (effectiveness == Effectiveness.Effective) note += " It's very effective!";
             if (effectiveness == Effectiveness.Resisted) note += " It shrugs some of it off.";
             if (effectiveness == Effectiveness.Immune) note += " It has no effect!";
             if (blocked > 0) note += $" ({blocked} blocked)";
             Add(new BattleEvent
             {
-                Type = BattleEventType.Hit, Source = source, Target = target, Amount = dealt, Blocked = blocked, Crit = crit,
+                Type = BattleEventType.Hit, Source = source, Target = target, Amount = dealt, Blocked = blocked, Crit = crit, Combo = combo,
                 DamageType = type, Effectiveness = effectiveness, HpAfter = target.Hp, BlockAfter = target.Block,
                 Text = $"{from} {(source == null ? "hit" : "hits")} {target.Name} for {dealt} {type}.{note}",
             });
@@ -772,7 +902,7 @@ namespace HeroTown.Simulation
             if (unit.IsHero)
             {
                 // A fallen hero's cards go with them.
-                foreach (var pile in new[] { drawPile, discard, Hand })
+                foreach (var pile in new[] { drawPile, discard, Hand, held })
                     foreach (var card in pile.Where(c => c.Owner == unit).ToList())
                     {
                         pile.Remove(card);

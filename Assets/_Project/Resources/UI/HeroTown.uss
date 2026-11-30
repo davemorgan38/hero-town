@@ -432,10 +432,10 @@
 }
 
 .pip {
-    width: 30px;
-    height: 30px;
-    margin: 0 4px;
-    border-radius: 15px;
+    width: 22px;
+    height: 22px;
+    margin: 0 2px;
+    border-radius: 11px;
     border-width: 3px;
     border-color: rgb(90, 75, 50);
     background-color: rgb(45, 38, 30);
@@ -1509,4 +1509,74 @@
     min-width: 240px;
     font-size: 20px;
     padding: 10px 18px;
+}
+
+/* combos */
+
+.bcard__combo {
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: rgb(120, 60, 150);
+    -unity-text-align: middle-center;
+    white-space: normal;
+    margin: 0 4px 2px 4px;
+    flex-shrink: 0;
+}
+
+.bcard--combo-live {
+    border-color: rgb(200, 120, 255);
+    background-color: rgb(250, 238, 255);
+}
+
+.bcard--combo-live .bcard__combo {
+    color: rgb(170, 40, 220);
+}
+
+.bcard__cost--free {
+    background-color: rgb(120, 220, 120);
+    border-color: rgb(220, 255, 220);
+}
+
+.unit--combo {
+    border-color: rgb(200, 120, 255);
+    background-color: rgba(200, 120, 255, 0.25);
+}
+
+.float--combo {
+    color: rgb(220, 150, 255);
+    font-size: 36px;
+}
+
+/* the Hold slot */
+
+.battle__hold {
+    width: 140px;
+    height: 100%;
+    align-items: center;
+    justify-content: flex-end;
+    margin-right: 6px;
+}
+
+.battle__hold-label {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: rgb(185, 170, 145);
+    margin-bottom: 4px;
+}
+
+.battle__hold-empty {
+    width: 118px;
+    height: 172px;
+    border-radius: 10px;
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.25);
+    font-size: 12px;
+    color: rgb(185, 170, 145);
+    white-space: normal;
+    -unity-text-align: middle-center;
+    padding: 6px;
+}
+
+.bcard--held {
+    border-color: rgb(110, 170, 230);
 }
