@@ -95,7 +95,7 @@ namespace HeroTown.Game
             var go = new GameObject(name);
             go.transform.position = origin;
             var view = go.AddComponent<MapView>();
-            view.Init(Session, map, content.PrefabFor, content.ColourForClass);
+            view.Init(Session, map, content.PrefabFor, content.ColourForClass, content.TileArt);
             return view;
         }
 
@@ -184,6 +184,7 @@ namespace HeroTown.Game
             HandleKeyboard();
             UpdatePlacementRotation();
             UpdateGateArrow();
+            UpdateGrid();
             UpdateAreaActions();
             HandleWorldPointer();
             UpdatePointer();
@@ -204,6 +205,14 @@ namespace HeroTown.Game
             if (keyboard.mKey.wasPressedThisFrame && !Modal.IsOpen && !Dialogue.IsOpen)
                 SwitchView(CurrentView == GameView.World ? GameView.Area : GameView.World, instant: false);
             cameraRig.InputEnabled = !Modal.IsOpen;
+        }
+
+        /// <summary>The hex grid only shows while it helps: placing a building or laying paths.</summary>
+        void UpdateGrid()
+        {
+            bool show = IsPlacing || pathTool;
+            townView.ShowGrid(show);
+            foreach (var view in areaViews.Values) view.ShowGrid(show);
         }
 
         // ------------------------------------------------------------------ path tool

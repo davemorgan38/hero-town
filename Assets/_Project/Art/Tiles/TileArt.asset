@@ -1,0 +1,104 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9731a1e78b74b1b4da94a86edd6190a5, type: 3}
+  m_Name: TileArt
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.TileArtAsset
+  Scale: {x: 0.866, y: 0.45, z: 0.866}
+  Entries:
+  - Kind: 0
+    Mesh: {fileID: 703726867841230225, guid: 1afeaa5e8c9bf9949b0977d796d9e545, type: 3}
+    Material: {fileID: 2100000, guid: 195f104c95ef42244a1ecfbba84f46d6, type: 2}
+  - Kind: 4
+    Mesh: {fileID: 1477051960566787356, guid: 652a8086019dbda40b426a0e76dc8c64, type: 3}
+    Material: {fileID: 2100000, guid: 8fcea8b1b0e8e834c816713048cc154f, type: 2}
+  - Kind: 1
+    Mesh: {fileID: 703726867841230225, guid: 1afeaa5e8c9bf9949b0977d796d9e545, type: 3}
+    Material: {fileID: 2100000, guid: 2a1531699366c30479e54f0b3492e67a, type: 2}
+  - Kind: 2
+    Mesh: {fileID: 703726867841230225, guid: 1afeaa5e8c9bf9949b0977d796d9e545, type: 3}
+    Material: {fileID: 2100000, guid: 09fbddbe62b4dbd44acb4f46c9d8192c, type: 2}
+  - Kind: 3
+    Mesh: {fileID: 703726867841230225, guid: 1afeaa5e8c9bf9949b0977d796d9e545, type: 3}
+    Material: {fileID: 2100000, guid: 8d0c1531018f13d47941013879a3a89a, type: 2}
+  - Kind: 5
+    Mesh: {fileID: 703726867841230225, guid: 1afeaa5e8c9bf9949b0977d796d9e545, type: 3}
+    Material: {fileID: 2100000, guid: 75aba3f8ce2995944a7ea6e43b57a52d, type: 2}
+  - Kind: 6
+    Mesh: {fileID: 703726867841230225, guid: 1afeaa5e8c9bf9949b0977d796d9e545, type: 3}
+    Material: {fileID: 2100000, guid: e18e4d0c56e8c4f4fb15e4cc026616c6, type: 2}
+  - Kind: 7
+    Mesh: {fileID: 703726867841230225, guid: 1afeaa5e8c9bf9949b0977d796d9e545, type: 3}
+    Material: {fileID: 2100000, guid: e133d6e5da1e6504390417036c183538, type: 2}
+  - Kind: 8
+    Mesh: {fileID: 703726867841230225, guid: 1afeaa5e8c9bf9949b0977d796d9e545, type: 3}
+    Material: {fileID: 2100000, guid: c4b3a5b22876c5f44b97535001ced3ac, type: 2}
+  Roads:
+  - Edges: 9
+    Mesh: {fileID: -4834173543892134579, guid: fd7b615662dbc3945a4d215eba433079, type: 3}
+  - Edges: 17
+    Mesh: {fileID: -195117725110335826, guid: 8371c71a6fecf344280d8b3d9330715d, type: 3}
+  - Edges: 33
+    Mesh: {fileID: -9208122355427140850, guid: b63435e8776029144a7f03b80fd26619, type: 3}
+  - Edges: 21
+    Mesh: {fileID: 6417722243447716879, guid: 084c70a721af79a44afcbe708b77e97c, type: 3}
+  - Edges: 25
+    Mesh: {fileID: 6054479668292126026, guid: 048ed41a349f47f4f9af06967655636c, type: 3}
+  - Edges: 13
+    Mesh: {fileID: -2359130784434930340, guid: 61c5e20d0a775484781930409b2ff34c, type: 3}
+  - Edges: 35
+    Mesh: {fileID: -2984629038838911022, guid: 48be639db24212e4fb197cbb563b5b1e, type: 3}
+  - Edges: 43
+    Mesh: {fileID: 4852995666286988526, guid: 197c7b00c8546724f945a7d0758449b3, type: 3}
+  - Edges: 54
+    Mesh: {fileID: -6027856916626460508, guid: 37eb16019523a91449b1370c2a28b362, type: 3}
+  - Edges: 15
+    Mesh: {fileID: -4828064456968436376, guid: 95a748f200b9e66428003d46beaa4975, type: 3}
+  - Edges: 55
+    Mesh: {fileID: 1413749688576608404, guid: 64fa0c32c626bc64fa81a3e06f3f7a20, type: 3}
+  - Edges: 63
+    Mesh: {fileID: -5283727702725377, guid: 57f6ff84c5dd9844fb16e625ceb47cda, type: 3}
+  - Edges: 1
+    Mesh: {fileID: 2316860884007315106, guid: dba825795cb638c4589145c50861390c, type: 3}
+  Biomes:
+  - Biome: 2
+    Kind: 0
+    Material: {fileID: 2100000, guid: 1a184a175f7e5aa43b56aac47996b513, type: 2}
+  - Biome: 3
+    Kind: 0
+    Material: {fileID: 2100000, guid: 5574f702e40d4364b9348e4771595224, type: 2}
+  - Biome: 3
+    Kind: 2
+    Material: {fileID: 2100000, guid: f09824c58373d474e854cea9e277606f, type: 2}
+  - Biome: 4
+    Kind: 0
+    Material: {fileID: 2100000, guid: d8d003e7fe20ea2459bc1b4ca753a8de, type: 2}
+  - Biome: 4
+    Kind: 1
+    Material: {fileID: 2100000, guid: e582c2fc526a7284b97f40afe55eae18, type: 2}
+  - Biome: 4
+    Kind: 4
+    Material: {fileID: 2100000, guid: 0f8f60ab7bba7b04aa6839b81fe8c79f, type: 2}
+  - Biome: 5
+    Kind: 0
+    Material: {fileID: 2100000, guid: 7df03c76c2f6d1b4e810546862a0c206, type: 2}
+  - Biome: 5
+    Kind: 2
+    Material: {fileID: 2100000, guid: a90e179e57c37fa4b9f1288b07ee5aca, type: 2}
+  - Biome: 6
+    Kind: 0
+    Material: {fileID: 2100000, guid: ca23f253bcd30424a8463b689beefc5b, type: 2}
+  - Biome: 6
+    Kind: 1
+    Material: {fileID: 2100000, guid: 1afdb09e97631bf48b8881a2b4fb528f, type: 2}
+  - Biome: 6
+    Kind: 2
+    Material: {fileID: 2100000, guid: 520b52130df5411499caf689a6f157d3, type: 2}

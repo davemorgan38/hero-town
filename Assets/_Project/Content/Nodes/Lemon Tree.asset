@@ -18,3 +18,4 @@ MonoBehaviour:
   YieldAmount: 1
   HarvestSeconds: 1
   Prefab: {fileID: 8573236498897031428, guid: 12f89ac48b77b1f4a88b924d3d3b8a34, type: 3}
+  BiomePrefabs: []

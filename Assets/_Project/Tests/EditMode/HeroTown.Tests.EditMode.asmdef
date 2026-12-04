@@ -5,7 +5,8 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "HeroTown.Simulation",
-        "HeroTown.Content"
+        "HeroTown.Content",
+        "HeroTown.Game"
     ],
     "includePlatforms": [
         "Editor"
