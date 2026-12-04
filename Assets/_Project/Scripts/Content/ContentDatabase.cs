@@ -26,6 +26,9 @@ namespace HeroTown.Content
         [Tooltip("Your own cards (the level 0 hero), shuffled into every battle deck.")]
         public List<CardAsset> PlayerDeck = new List<CardAsset>();
 
+        [Tooltip("Models for the ground. Plain coloured hexes are used when empty.")]
+        public TileArtAsset TileArt;
+
         [BoxGroup("Hero Generation"), Tooltip("First names random heroes are drawn from.")]
         public List<string> HeroNames = new List<string>();
         [BoxGroup("Hero Generation"), MinValue(0.1f), SuffixLabel("game hours"), Tooltip("Tutorial pace: time between arrivals at a 3-star rating (faster when rated higher).")]
@@ -132,6 +135,9 @@ namespace HeroTown.Content
 
         /// <summary>The model to show for a node, building, hero or enemy id, or null to use a placeholder.</summary>
         /// <summary>The <see cref="PrefabFor"/> key for a hero class's model (random heroes use their class's).</summary>
+        /// <summary>The <see cref="PrefabFor"/> key for a node's model in one biome.</summary>
+        public static string BiomeKey(string id, Biome biome) => id + "@" + biome;
+
         public static string ClassKey(string className) => "class:" + className;
 
         public GameObject PrefabFor(string id)
@@ -144,6 +150,8 @@ namespace HeroTown.Content
                     if (key != null && prefab != null) prefabs[key] = prefab;
                 }
                 foreach (var a in Nodes.Where(a => a != null)) Add(a.Id, a.Prefab);
+                foreach (var a in Nodes.Where(a => a != null))
+                    foreach (var v in a.BiomePrefabs.Where(v => v != null)) Add(BiomeKey(a.Id, v.Biome), v.Prefab);
                 foreach (var a in Buildings.Where(a => a != null)) Add(a.Id, a.Prefab);
                 foreach (var a in Heroes.Where(a => a != null)) Add(a.Id, a.Prefab);
                 foreach (var a in Enemies.Where(a => a != null)) Add(a.Id, a.Prefab);

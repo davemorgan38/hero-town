@@ -13,6 +13,37 @@ namespace HeroTown.Game
         public static Vector3 ToWorld(HexCoord c, Vector3 origin) =>
             origin + new Vector3(Size * Sqrt3 * (c.Q + c.R / 2f), 0f, -Size * 1.5f * c.R);
 
+        /// <summary>Outlines of a set of tiles as one flat mesh, for a grid overlay.</summary>
+        public static Mesh CreateGrid(System.Collections.Generic.IEnumerable<HexCoord> coords, float width, float y)
+        {
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+            foreach (var coord in coords)
+            {
+                var centre = ToWorld(coord, new Vector3(0f, y, 0f));
+                Vector3 Corner(int i, float radius)
+                {
+                    float angle = Mathf.Deg2Rad * (60f * i - 30f);
+                    return centre + new Vector3(radius * Mathf.Cos(angle), 0f, radius * Mathf.Sin(angle));
+                }
+                for (int i = 0; i < 6; i++)
+                {
+                    int s = verts.Count;
+                    verts.Add(Corner(i, Size));
+                    verts.Add(Corner(i + 1, Size));
+                    verts.Add(Corner(i, Size - width));
+                    verts.Add(Corner(i + 1, Size - width));
+                    tris.AddRange(new[] { s, s + 2, s + 1, s + 1, s + 2, s + 3 });
+                }
+            }
+            var mesh = new Mesh { name = "HexGrid" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         /// <summary>A hexagonal prism whose top face sits at y = 0.</summary>
         public static Mesh CreatePrism(float radius, float height)
         {

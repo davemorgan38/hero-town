@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HeroTown.Simulation;
 using Sirenix.OdinInspector;
@@ -14,6 +15,16 @@ namespace HeroTown.Content
         [MinValue(0.1f), SuffixLabel("seconds"), FormerlySerializedAs("HarvestCooldown"), Tooltip("How long the player takes to gather once by hand.")]
         public float HarvestSeconds = 1f;
         [AssetsOnly, Tooltip("Optional model. Placeholder shapes are used when empty.")] public GameObject Prefab;
+
+        [Serializable]
+        public sealed class BiomeModel
+        {
+            public Biome Biome;
+            [AssetsOnly, Required] public GameObject Prefab;
+        }
+
+        [TableList, Tooltip("A different model in some biomes (snowy trees in the mountains, dead ones in the Necropolis). Elsewhere it uses Prefab.")]
+        public List<BiomeModel> BiomePrefabs = new List<BiomeModel>();
 
         public NodeDef ToSim() => new NodeDef
         {

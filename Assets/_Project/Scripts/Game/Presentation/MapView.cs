@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using HeroTown.Content;
 using HeroTown.Simulation;
 using UnityEngine;
 using Terrain = HeroTown.Simulation.Terrain;
@@ -37,6 +38,8 @@ namespace HeroTown.Game
         {
             public GameObject Go;
             public Renderer Renderer;
+            public MeshFilter Filter;
+            public bool IsRoad;
             public GameObject Mist;
             public GameObject Decor;
             public string DecorKind;
@@ -50,26 +53,30 @@ namespace HeroTown.Game
         public Vector3 Origin => transform.position;
 
         /// <param name="prefabFor">Returns the model for a content id, or null to use a placeholder.</param>
-        public void Init(GameSession session, HexMap map, System.Func<string, GameObject> prefabFor, System.Func<string, Color> heroColour = null)
+        public void Init(GameSession session, HexMap map, System.Func<string, GameObject> prefabFor, System.Func<string, Color> heroColour = null, TileArtAsset tileArt = null)
         {
             this.session = session;
             this.map = map;
             this.prefabFor = prefabFor;
             this.heroColour = heroColour;
-            tileMesh = HexLayout.CreatePrism(HexLayout.Size * 0.97f, HexLayout.TileHeight);
+            this.tileArt = tileArt;
+            tileMesh = HexLayout.CreatePrism(HexLayout.Size * (tileArt != null ? 1f : 0.97f), HexLayout.TileHeight);
 
             foreach (var tile in map.Tiles)
             {
                 var go = new GameObject($"Tile {tile.Coord}");
                 go.transform.SetParent(transform, false);
                 go.transform.position = HexLayout.ToWorld(tile.Coord, Origin);
-                go.AddComponent<MeshFilter>().sharedMesh = tileMesh;
-                var renderer = go.AddComponent<MeshRenderer>();
+                // The model hangs off the tile, which keeps the plain prism to click on.
+                var top = new GameObject("Top");
+                top.transform.SetParent(go.transform, false);
+                var filter = top.AddComponent<MeshFilter>();
+                var renderer = top.AddComponent<MeshRenderer>();
                 go.AddComponent<MeshCollider>().sharedMesh = tileMesh;
                 var tileRef = go.AddComponent<TileRef>();
                 tileRef.Map = map;
                 tileRef.Coord = tile.Coord;
-                tiles[tile.Coord] = new TileVisual { Go = go, Renderer = renderer };
+                tiles[tile.Coord] = new TileVisual { Go = go, Filter = filter, Renderer = renderer };
             }
             Refresh();
         }
@@ -94,19 +101,16 @@ namespace HeroTown.Game
         void Refresh()
         {
             seenVersion = session.Version;
+            FindRoadLinks();
 
             foreach (var tile in map.Tiles)
             {
                 var visual = tiles[tile.Coord];
-                var color = tile.Fogged ? Placeholders.Fog
-                    : tile.HasPath ? Placeholders.PathColor
-                    : map.Kind == MapKind.Town ? Placeholders.TownTileColor(tile.Terrain)
-                    : Placeholders.TerrainColor(tile.Terrain);
-                visual.Renderer.sharedMaterial = Placeholders.Mat(color);
+                DrawGround(tile, visual);
 
                 string decor = tile.Fogged ? null
-                    : tile.HasPath ? "path"
-                    : tile.Terrain == Terrain.Fertile && tile.Building == null ? "furrows"
+                    : tile.HasPath && !visual.IsRoad ? "path"
+                    : tile.Terrain == Terrain.Fertile && tile.Building == null && !tile.HasPath ? "furrows"
                     : null;
                 if (decor != visual.DecorKind)
                 {
@@ -116,7 +120,7 @@ namespace HeroTown.Game
                         : null;
                     visual.DecorKind = decor;
                 }
-                float y = tile.Terrain == Terrain.Water ? -0.08f : 0f;
+                float y = tile.Terrain == Terrain.Water && tileArt == null ? -0.08f : 0f; // water models sit lower already
                 var p = visual.Go.transform.position;
                 visual.Go.transform.position = new Vector3(p.x, y, p.z);
 
@@ -138,7 +142,9 @@ namespace HeroTown.Game
                 bool visible = !nodeTile.Fogged || nodeTile.Scouted;
                 if (!entities.TryGetValue(node, out var go))
                 {
-                    go = Visual(node.Def.Id, () => Placeholders.Node(node.Def.Id, transform));
+                    // The biome's own model (snowy, dead...) if it has one.
+                    string key = node.Def.Id + "@" + Biome;
+                    go = Visual(prefabFor?.Invoke(key) != null ? key : node.Def.Id, () => Placeholders.Node(node.Def.Id, transform));
                     Place(go, node.Coord, node);
                     entities[node] = go;
                 }
@@ -216,6 +222,104 @@ namespace HeroTown.Game
             }
         }
 
+        TileArtAsset tileArt;
+
+        /// <summary>Which biome's colours to draw the ground in.</summary>
+        Biome Biome => map.Kind == MapKind.Town ? Biome.Town : session.AreaOf(map)?.Biome ?? Biome.Grassland;
+
+        void DrawGround(HexTile tile, TileVisual visual)
+        {
+            visual.IsRoad = false;
+            if (tileArt != null && !tile.Fogged && tileArt.TryGetRoad(RoadEdges(tile), out var road, out float yaw))
+            {
+                if (tileArt.TryGetGround(TileArtAsset.KindOf(tile, map.Kind, asRoad: true), Biome, out _, out var beside))
+                {
+                    visual.IsRoad = true;
+                    visual.Filter.sharedMesh = road;
+                    visual.Renderer.sharedMaterial = beside;
+                    visual.Filter.transform.localScale = tileArt.Scale;
+                    visual.Filter.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    return;
+                }
+            }
+            visual.Filter.transform.localRotation = Quaternion.identity;
+            if (tileArt != null && tileArt.TryGetGround(TileArtAsset.KindOf(tile, map.Kind), Biome, out var mesh, out var material))
+            {
+                visual.Filter.sharedMesh = mesh;
+                visual.Renderer.sharedMaterial = material;
+                visual.Filter.transform.localScale = tileArt.Scale;
+                return;
+            }
+            visual.Filter.sharedMesh = tileMesh;
+            visual.Filter.transform.localScale = Vector3.one;
+            visual.Renderer.sharedMaterial = Placeholders.Mat(tile.Fogged ? Placeholders.Fog
+                : tile.HasPath ? Placeholders.PathColor
+                : map.Kind == MapKind.Town ? Placeholders.TownTileColor(tile.Terrain)
+                : Placeholders.TerrainColor(tile.Terrain));
+        }
+
+        /// <summary>Paths out in the areas, and the street through town.</summary>
+        bool IsRoad(HexTile tile) =>
+            !tile.Fogged && (tile.HasPath || (map.Kind == MapKind.Town && tile.Terrain == Terrain.Dirt));
+
+        /// <summary>
+        /// The edges a road runs to (bit i is HexCoord.Neighbor(i)): other roads, buildings beside a path, and
+        /// resources a path links to a hut (whose own tiles get a stub, so the road meets the model). The street also
+        /// runs out through the town gate.
+        /// </summary>
+        int RoadEdges(HexTile tile)
+        {
+            int edges = 0;
+            bool road = IsRoad(tile);
+            for (int i = 0; i < 6; i++)
+            {
+                var coord = tile.Coord.Neighbor(i);
+                if (!road)
+                {
+                    if (map.TryGet(coord, out var path) && path.HasPath && IsRoad(path)
+                        && (tile.Building != null || linkedByRoad.Contains((coord, tile.Coord)))) edges |= 1 << i;
+                    continue;
+                }
+                bool joins = map.TryGet(coord, out var next)
+                    ? IsRoad(next) || (tile.HasPath && next.Building != null) || linkedByRoad.Contains((tile.Coord, coord))
+                    : tile.Building?.Def.Id == Ids.TownGate && map.TryGet(tile.Coord.Neighbor(i + 3), out var back) && IsRoad(back);
+                if (joins) edges |= 1 << i;
+            }
+            return edges;
+        }
+
+        /// <summary>The last step of each path from a hut to the resource it works: (path tile, resource tile).</summary>
+        readonly HashSet<(HexCoord, HexCoord)> linkedByRoad = new HashSet<(HexCoord, HexCoord)>();
+
+        void FindRoadLinks()
+        {
+            linkedByRoad.Clear();
+            foreach (var building in session.Buildings)
+            {
+                if (building.Map != map || building.LinkedNode == null) continue;
+                var route = GameSession.FindRoute(map, building.Coord, building.LinkedNode.Coord);
+                if (route != null && route.Count > 2) linkedByRoad.Add((route[route.Count - 2], route[route.Count - 1]));
+            }
+        }
+
+        GameObject grid;
+
+        /// <summary>Thin lines round every tile (the tiles themselves sit flush).</summary>
+        public void ShowGrid(bool show)
+        {
+            if (grid == null)
+            {
+                if (!show) return;
+                grid = new GameObject("Grid");
+                grid.transform.SetParent(transform, false);
+                grid.AddComponent<MeshFilter>().sharedMesh = HexLayout.CreateGrid(map.Tiles.Select(t => t.Coord), 0.025f, 0.02f);
+                var renderer = grid.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = Placeholders.Mat(new Color(0.16f, 0.2f, 0.14f));
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            if (grid.activeSelf != show) grid.SetActive(show);
+        }
+
         // Route glow: tiles along a newly linked path pulse brighter for a moment.
         readonly Dictionary<HexCoord, float> flashUntil = new Dictionary<HexCoord, float>();
         MaterialPropertyBlock flashBlock;
@@ -243,7 +347,8 @@ namespace HeroTown.Game
                 }
                 var baseColour = visual.Renderer.sharedMaterial.color;
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 10f);
-                var glow = Color.Lerp(baseColour, new Color(1f, 0.95f, 0.6f), 0.35f + 0.35f * pulse * Mathf.Clamp01(left));
+                // Textured ground is tinted past white, so the glow shows whatever colour is underneath.
+                var glow = Color.Lerp(baseColour, tileArt != null ? new Color(1.9f, 1.75f, 1f) : new Color(1f, 0.95f, 0.6f), 0.35f + 0.35f * pulse * Mathf.Clamp01(left));
                 flashBlock.SetColor("_BaseColor", glow);
                 flashBlock.SetColor("_Color", glow);
                 visual.Renderer.SetPropertyBlock(flashBlock);

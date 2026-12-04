@@ -338,6 +338,15 @@ namespace HeroTown.Game
 
         /// <summary>Up to four figures for an enemy group; uses <paramref name="memberPrefab"/> when one is set.</summary>
         /// <summary>Up to four figures for an enemy group; uses <paramref name="memberPrefab"/> when one is set.</summary>
+        /// <summary>Where each of up to four figures stands on its tile, spread out so they can be counted.</summary>
+        static Vector3 Formation(int count, int i)
+        {
+            if (count <= 1) return Vector3.zero;
+            float radius = count == 2 ? 0.27f : count == 3 ? 0.34f : 0.42f;
+            float angle = (i / (float)count) * 360f + (count == 4 ? 45f : 90f);
+            return Quaternion.Euler(0f, angle, 0f) * new Vector3(radius, 0f, 0f);
+        }
+
         public static GameObject Enemy(Transform parent, int memberCount, GameObject memberPrefab = null, string enemyId = Ids.Skeleton)
         {
             var root = Root("EnemyGroup", parent);
@@ -348,7 +357,7 @@ namespace HeroTown.Game
             Color head = enemyId == Ids.Necromancer ? new Color(0.9f, 0.88f, 0.8f) : body;
             for (int i = 0; i < Mathf.Min(memberCount, 4); i++)
             {
-                var offset = i == 0 ? Vector3.zero : Quaternion.Euler(0, 120 * i, 0) * new Vector3(0.4f, 0, 0);
+                var offset = Formation(Mathf.Min(memberCount, 4), i);
                 if (memberPrefab != null)
                 {
                     var figure = Object.Instantiate(memberPrefab, root.transform);
