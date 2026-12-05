@@ -156,6 +156,8 @@ namespace HeroTown.Simulation
         public float ScoutHoursPerRing { get; set; } = 2f;
         /// <summary>Points of interest each scout uncovers per trip.</summary>
         public int RevealsPerScout { get; set; } = 3;
+        /// <summary>Food from the town each scout takes on a trip.</summary>
+        public int ScoutProvisions { get; set; } = 1;
         /// <summary>Heroes below this fraction of their HP after a fight want healing.</summary>
         public float InjuredBelow { get; set; } = 0.6f;
     }

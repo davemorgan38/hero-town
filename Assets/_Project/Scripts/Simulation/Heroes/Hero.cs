@@ -11,11 +11,9 @@ namespace HeroTown.Simulation
         Waiting,
         WalkingToBuilding,
         Consuming,
-        /// <summary>Arrival needs met: shown as Ready in the hero roster, free to fight or scout.</summary>
+        /// <summary>Arrival needs met: shown as Ready in the hero roster, free to fight.</summary>
         Ready,
         InBattle,
-        /// <summary>Away scouting an area; back in a few game hours.</summary>
-        Scouting,
         Leaving,
         Gone,
         Dead,
@@ -86,9 +84,6 @@ namespace HeroTown.Simulation
         public int Hp { get; internal set; }
         /// <summary>Loot picked up in a fight, waiting to be sold.</summary>
         public Inventory Loot { get; } = new Inventory();
-        /// <summary>The area they're scouting, and game hours until they're back.</summary>
-        public Area ScoutingArea { get; internal set; }
-        public float ScoutHoursLeft { get; internal set; }
         /// <summary>Star ratings for each part of this visit; averaged into the review they leave.</summary>
         internal readonly List<int> VisitRatings = new List<int>();
         internal bool WonFight;
@@ -123,14 +118,13 @@ namespace HeroTown.Simulation
             Timer = 0f;
             VisitRatings.Clear();
             WonFight = false;
-            ScoutingArea = null;
             foreach (var stack in Loot.Items.ToList()) Loot.Remove(stack.ItemId, stack.Amount);
             Visits++;
         }
 
         public bool AllNeedsMet => Needs.All(n => n.Met);
         public bool IsInTown => State != HeroState.Gone && State != HeroState.Dead;
-        public bool IsAway => State == HeroState.Scouting || State == HeroState.InBattle;
+        public bool IsAway => State == HeroState.InBattle;
         public bool IsWalking => Path.Count > 0;
         public HexCoord? NextStep => Path.Count > 0 ? Path[0] : (HexCoord?)null;
     }

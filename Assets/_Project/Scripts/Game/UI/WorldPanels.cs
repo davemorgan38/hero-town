@@ -10,7 +10,7 @@ namespace HeroTown.Game.UI
     {
         /// <summary>
         /// An area on the world map: what you know about it, and what you can do there
-        /// (go there, send scouts, fight the next group).
+        /// (go there, send a scout, fight the next group once it's spotted).
         /// </summary>
         public static void OpenArea(ModalHost modal, GameSession session, Area area,
             Action<Area> enter, Action<Area> scout, Action<EnemyGroup> fight) // enter or scout may be null to leave them out
@@ -35,7 +35,17 @@ namespace HeroTown.Game.UI
                     return;
                 }
 
-                body.Add(Text(area.SizeKnown || home ? $"A {area.SizeName} {area.Biome.ToString().ToLowerInvariant()} area." : $"{area.Biome} land of unknown size. Scout it to learn more.", "body-text"));
+                // How much scouts know, and who's on the way.
+                var trips = session.ScoutTrips.Where(t => t.Area == area).ToList();
+                if (!home && !area.Claimed)
+                {
+                    body.Add(Text($"Scouting: {StageName(area.Scouting)}", "unit__name"));
+                    body.Add(Text(StageHint(area.Scouting), "subtle"));
+                    foreach (var trip in trips)
+                        body.Add(Text($"A scout is on the way: back in about {Math.Max(0f, trip.HoursLeft):0.#} game hours.", "ok"));
+                }
+
+                body.Add(Text(area.SizeKnown || home ? $"A {area.SizeName} {area.Biome.ToString().ToLowerInvariant()} area." : $"{area.Biome} land of unknown size.", "body-text"));
 
                 // Resources: everything once it's yours, otherwise only what scouts have found.
                 var nodes = session.Nodes.Where(n => n.Map == area.Map && (area.Claimed || home || n.Map.Get(n.Coord).Scouted)).ToList();
@@ -44,23 +54,23 @@ namespace HeroTown.Game.UI
                 if (area.Claimed || home)
                     resources.Add(fertile > 0 ? $"{fertile} fertile tiles" : "no fertile land");
                 body.Add(Text("Resources", "unit__name"));
-                body.Add(Text(resources.Count == 0 ? "None found yet." : string.Join(", ", resources), "body-text"));
+                body.Add(Text(resources.Count == 0 ? (area.Scouting >= ScoutStage.Surveyed || area.Claimed ? "Nothing to gather." : "Unknown until scouts survey it.") : string.Join(", ", resources), "body-text"));
 
-                // Undead: the next group is always visible; scouting reveals what's in them, and how many more there are.
+                // Undead: only what scouts have spotted can be fought.
                 var groups = session.GroupsIn(area).ToList();
                 body.Add(Text("Undead", "unit__name"));
                 if (groups.Count == 0)
                 {
-                    body.Add(Text("None. The area is clear.", "ok"));
+                    body.Add(Text(area.Scouting >= ScoutStage.Glimpsed || area.Claimed || home ? "None. The area is clear." : "Unknown. Send a scout to find out.", groups.Count == 0 && (area.Claimed || home) ? "ok" : "subtle"));
                 }
                 else
                 {
                     var next = session.NextGroup(area);
-                    foreach (var group in groups.Where(g => g == next || g.Revealed))
+                    foreach (var group in groups.Where(g => g.Spotted))
                     {
                         string members = group.Revealed
                             ? string.Join(", ", group.Members.GroupBy(m => $"{m.DisplayName} (Lv {m.Level})").Select(g => $"{g.Count()}x {g.Key}"))
-                            : $"{group.Members.Count} undead. Scout to learn what they are.";
+                            : $"{group.Members.Count} undead. Survey the area to learn what they are.";
                         string growth = !group.IsBoss && frontier && group.Grown < session.Content.Rules.EnemyGrowthMax
                             ? $" Gains another member in about {session.Content.Rules.EnemyGrowthHours - group.GrowthProgress:0} game hours."
                             : string.Empty;
@@ -71,16 +81,16 @@ namespace HeroTown.Game.UI
                         if (group == next)
                         {
                             var fightButton = Btn("Fight", () => fight(group));
-                            fightButton.SetEnabled(session.ReadyHeroes.Any());
+                            fightButton.SetEnabled(session.ReadyHeroes.Any() && session.CanFight(group));
                             row.Add(fightButton);
                         }
                         body.Add(row);
                     }
-                    int unseen = groups.Count(g => g != next && !g.Revealed);
-                    if (area.ScoutTrips > 0)
-                        body.Add(Text(unseen > 0 ? $"Scouts saw signs of {unseen} more group(s)." : "Scouts have seen every group here.", "subtle"));
-                    else if (groups.Count > 1 || !next.Revealed)
-                        body.Add(Text("There may be more. Scouting will tell.", "subtle"));
+                    int unseen = groups.Count(g => !g.Spotted);
+                    if (unseen > 0)
+                        body.Add(Text(area.Scouting == ScoutStage.Unknown ? "Unknown. Send a scout to find the undead before you can fight them."
+                            : next != null && !next.Spotted ? $"About {groups.Count} group(s) here. Scout again to spot the next one."
+                            : $"About {unseen} more group(s) the scouts haven't spotted yet.", "subtle"));
                 }
 
                 var actions = El("row");
@@ -89,13 +99,15 @@ namespace HeroTown.Game.UI
                     if (area.Claimed || home) actions.Add(Btn("Go there", () => enter(area)));
                     else actions.Add(Btn("Look closer", () => enter(area), "btn btn--secondary"));
                 }
-                if (scout != null && session.CanScout(area))
+                if (scout != null && !home && !area.Claimed && frontier)
                 {
-                    var scoutButton = Btn($"Send scouts ({session.ScoutHours(area):0} game hours)", () => scout(area));
-                    scoutButton.SetEnabled(session.ReadyHeroes.Any());
+                    var problem = session.ScoutProblem(area);
+                    var scoutButton = Btn($"Send a scout ({session.ScoutHours(area):0} game hours, {session.Content.Rules.ScoutProvisions} food)", () => scout(area));
+                    scoutButton.SetEnabled(problem == null);
                     actions.Add(scoutButton);
+                    if (problem != null) body.Add(Text(problem, "missing"));
                 }
-                if (!session.ReadyHeroes.Any() && groups.Count > 0)
+                if (!session.ReadyHeroes.Any() && groups.Any(g => g.Spotted))
                     body.Add(Text("Fighting needs heroes who are ready (their needs met).", "subtle"));
                 body.Add(actions);
             }
@@ -107,33 +119,26 @@ namespace HeroTown.Game.UI
             });
         }
 
-        /// <summary>Pick ready heroes to send scouting. They're away (and can't fight) until they return.</summary>
-        public static void OpenScoutSelect(ModalHost modal, GameSession session, Area area, Action<Hero[]> send)
+        public static string StageName(ScoutStage stage)
         {
-            var chosen = session.ReadyHeroes.ToDictionary(h => h, _ => false);
-            var list = El();
-            foreach (var hero in chosen.Keys.ToList())
+            switch (stage)
             {
-                var toggle = new Toggle($"{hero.Name}  (Lv {hero.Level} {hero.Def.HeroClass})");
-                toggle.RegisterValueChangedCallback(e => chosen[hero] = e.newValue);
-                list.Add(toggle);
+                case ScoutStage.Glimpsed: return "glimpsed";
+                case ScoutStage.Surveyed: return "surveyed";
+                case ScoutStage.Mapped: return "mapped";
+                default: return "unknown";
             }
-            if (chosen.Count > 0)
+        }
+
+        static string StageHint(ScoutStage stage)
+        {
+            switch (stage)
             {
-                chosen[chosen.Keys.First()] = true;
-                ((Toggle)list[0]).value = true;
+                case ScoutStage.Unknown: return "Nobody's been. A scout's first trip finds its size, roughly how many undead, and the next group to fight.";
+                case ScoutStage.Glimpsed: return "Another trip surveys it: every group of undead and every resource.";
+                case ScoutStage.Surveyed: return "One more trip maps it completely.";
+                default: return "Your scouts know every corner of it.";
             }
-
-            var sendButton = Btn("Send scouts", () =>
-            {
-                var party = chosen.Where(kv => kv.Value).Select(kv => kv.Key).ToArray();
-                if (party.Length > 0) send(party);
-            });
-
-            modal.Open(ModalHost.Frame($"Scout {area.Name}", modal.Close,
-                Text($"Scouts are away for about {session.ScoutHours(area):0} game hours and can't fight until they're back. " +
-                     $"Each one uncovers up to {session.Content.Rules.RevealsPerScout} hidden things: resources, and what the undead groups are made of.", "subtle"),
-                list, sendButton));
         }
     }
 }

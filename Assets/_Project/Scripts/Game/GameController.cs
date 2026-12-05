@@ -139,7 +139,7 @@ namespace HeroTown.Game
                 else LeaveTown();
             };
             Hud.AreaInfoClicked += () => OpenAreaPanel(CurrentArea);
-            Hud.ScoutClicked += () => OpenScoutSelect(CurrentArea);
+            Hud.ScoutClicked += () => SendScout(CurrentArea);
             Hud.RotateRequested += dir =>
             {
                 if (dir < 0) cameraRig.RotateStepLeft();
@@ -828,25 +828,27 @@ namespace HeroTown.Game
         {
             Panels.OpenArea(Modal, Session, area,
                 enter: null, // you're already there, or can't go yet
-                scout: ScoutingAvailable ? a => OpenScoutSelect(a) : (System.Action<Area>)null,
+                scout: ScoutingAvailable ? a => SendScout(a) : (System.Action<Area>)null,
                 fight: group => Panels.OpenHeroSelect(Modal, Session, group, team => StartBattle(group, team)));
         }
 
-        void OpenScoutSelect(Area area)
+        /// <summary>Sends a scout from the Ranger's Lodge, or says why one can't go.</summary>
+        void SendScout(Area area)
         {
-            Panels.OpenScoutSelect(Modal, Session, area, party =>
-            {
-                if (Session.SendScouts(area, party)) Modal.Close();
-            });
+            if (area == null) return;
+            var problem = Session.ScoutProblem(area);
+            if (problem != null) Hud.Toast(problem, warning: true);
+            else Session.SendScout(area);
         }
 
         /// <summary>Area info and Scout buttons in the top bar while you're looking at an area that isn't yours yet.</summary>
         void UpdateAreaActions()
         {
             bool inUnclaimedArea = CurrentView == GameView.Area && CurrentArea != null && CurrentArea != Session.World.Home;
-            bool canScout = inUnclaimedArea && ScoutingAvailable && Session.CanScout(CurrentArea);
-            Hud.SetAreaActions(inUnclaimedArea, canScout, canScout && Session.ReadyHeroes.Any(),
-                canScout ? $"Scout ({Session.ScoutHours(CurrentArea):0}h)" : "Scout");
+            bool canScout = inUnclaimedArea && ScoutingAvailable && Session.World.IsFrontier(CurrentArea);
+            var problem = canScout ? Session.ScoutProblem(CurrentArea) : null;
+            Hud.SetAreaActions(inUnclaimedArea, canScout, canScout && problem == null,
+                canScout ? $"Send a scout ({Session.ScoutHours(CurrentArea):0}h)" : "Scout", problem);
         }
 
         public void TogglePause()

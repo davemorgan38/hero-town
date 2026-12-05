@@ -102,6 +102,7 @@ Next steps to consider:
 - The review moves to when the hero leaves and covers the whole visit. Heroes who die leave no review.
 
 ## World map: how it works now
+- Scouting now comes from the Ranger's Lodge, not heroes, and heroes can only fight groups scouts have spotted: see PROGRESSION.md, Scouting. Anything below about heroes scouting is out of date.
 - Seeded world (Rules > World Radius, default 3 = 37 areas): the town's area in the middle, rings of areas around it. Same seed, same world.
 - Each area has a biome (grassland, forest, hills, marsh, mountains), a size (small/medium/large hex map), resources by biome (berries/lemons, oaks and herbs, stone, herbs, stone and silver), fertile land (lots in grassland, none in mountains) and undead groups. Further rings have more groups, bigger groups, tougher undead (zombies from ring 2, wraiths from ring 3) and higher levels (+35% stats per level). The Necromancer's Lair is always in the outer ring.
 - World Map (M): your areas show their biome; areas next to yours show through thin mist with a red marker if undead remain; the rest is fog. Click an area for what you know about it, then Go there / Look closer, Send scouts, or Fight the next group.

@@ -93,7 +93,6 @@ namespace HeroTown.Game.UI
             worldButton = Btn("World Map", () => WorldRequested?.Invoke(), "btn btn--secondary");
             areaInfoButton = Btn("Area info", () => AreaInfoClicked?.Invoke(), "btn btn--secondary");
             scoutButton = Btn("Scout", () => ScoutClicked?.Invoke());
-            scoutButton.tooltip = "Send ready heroes to uncover what this area holds. They can't fight until they're back.";
             Show(areaInfoButton, false);
             Show(scoutButton, false);
             locationLabel = Text("", "top-bar__item subtle");
@@ -199,8 +198,9 @@ namespace HeroTown.Game.UI
         }
 
         /// <summary>Shows Area info (and Scout, when it can be used) while looking at an area that isn't yours.</summary>
-        public void SetAreaActions(bool showInfo, bool showScout, bool scoutEnabled, string scoutLabel)
+        public void SetAreaActions(bool showInfo, bool showScout, bool scoutEnabled, string scoutLabel, string scoutProblem = null)
         {
+            scoutButton.tooltip = scoutProblem ?? "Send a scout from the Ranger's Lodge, with food from the town. Each trip learns more, and heroes can only fight what scouts have spotted.";
             Show(areaInfoButton, showInfo);
             Show(scoutButton, showScout);
             scoutButton.SetEnabled(scoutEnabled);

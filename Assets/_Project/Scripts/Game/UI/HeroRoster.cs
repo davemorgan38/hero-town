@@ -29,8 +29,6 @@ namespace HeroTown.Game.UI
         {
             public VisualElement Root;
             public VisualElement Patience;
-            public Label Detail;
-            public VisualElement ScoutBar;
         }
 
         public event Action<Hero> HeroClicked;
@@ -82,12 +80,6 @@ namespace HeroTown.Game.UI
                 if (!rows.TryGetValue(hero, out var row)) continue;
                 SetProgress(row.Patience, hero.Patience);
                 row.Patience.Q(className: "progress__fill").style.backgroundColor = PatienceColour(hero.Patience);
-                if (hero.State == HeroState.Scouting && hero.ScoutingArea != null)
-                {
-                    float total = Mathf.Max(0.01f, session.ScoutHours(hero.ScoutingArea));
-                    SetProgress(row.ScoutBar, 1f - hero.ScoutHoursLeft / total);
-                    row.Detail.text = $"Scouting {hero.ScoutingArea.Name}   ·   back in {Hours(hero.ScoutHoursLeft)}";
-                }
             }
         }
 
@@ -129,18 +121,11 @@ namespace HeroTown.Game.UI
 
             el.Add(NeedChips(hero));
 
-            row.Detail = Text("", "roster__detail");
-            row.ScoutBar = Progress(0f, "roster__scout");
-            if (hero.State == HeroState.Scouting)
-            {
-                el.Add(row.Detail);
-                el.Add(row.ScoutBar);
-            }
-            else if (hero.State == HeroState.InBattle) el.Add(Text("Fighting right now", "roster__detail"));
+            if (hero.State == HeroState.InBattle) el.Add(Text("Fighting right now", "roster__detail"));
 
             row.Patience = Progress(hero.Patience, "roster__patience");
             row.Patience.tooltip = "Patience: they leave town when it runs out. It drains fastest while they're stuck waiting.";
-            bool patienceMatters = hero.State != HeroState.Scouting && hero.State != HeroState.InBattle && hero.State != HeroState.Leaving;
+            bool patienceMatters = hero.State != HeroState.InBattle && hero.State != HeroState.Leaving;
             if (patienceMatters) el.Add(row.Patience);
 
             rows[hero] = row;
@@ -166,7 +151,7 @@ namespace HeroTown.Game.UI
             if (!fought) foreach (var need in hero.Needs) Need(need);
             var fight = Text(fought ? "FOUGHT" : "FIGHT", "roster__need roster__need--fight" + (fought ? " roster__need--met" : string.Empty));
             fight.EnableInClassList("roster__need--now", hero.State == HeroState.Ready);
-            fight.tooltip = fought ? "Has had their fight" : hero.State == HeroState.Ready ? "Ready: send them to fight or scout" : "Fights once their needs are met";
+            fight.tooltip = fought ? "Has had their fight" : hero.State == HeroState.Ready ? "Ready: send them to fight" : "Fights once their needs are met";
             chips.Add(fight);
             if (fought) foreach (var need in hero.Needs) Need(need);
             return chips;
@@ -182,7 +167,6 @@ namespace HeroTown.Game.UI
                 case HeroState.Consuming: return ($"At {hero.TargetBuilding?.Def.Name ?? "a building"}", "roster__state--busy");
                 case HeroState.Ready: return ("Ready to fight", "roster__state--ready");
                 case HeroState.InBattle: return ("In battle", "roster__state--away");
-                case HeroState.Scouting: return ("Scouting", "roster__state--away");
                 case HeroState.Leaving: return ("Leaving", "roster__state--gone");
                 default: return (hero.State.ToString(), "roster__state--busy");
             }

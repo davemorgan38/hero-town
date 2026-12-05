@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace HeroTown.Simulation
+{
+    /// <summary>A scout out on a trip to an area, and how long until they're back.</summary>
+    public sealed class ScoutTrip
+    {
+        public Area Area { get; }
+        public float HoursLeft { get; internal set; }
+        public float TotalHours { get; }
+        public float Progress => TotalHours <= 0f ? 1f : 1f - HoursLeft / TotalHours;
+
+        internal ScoutTrip(Area area, float hours)
+        {
+            Area = area;
+            HoursLeft = TotalHours = hours;
+        }
+    }
+
+    /// <summary>
+    /// Scouting. Workers at the Ranger's Lodge are scouts; each trip takes a scout and some food out to an area
+    /// at the edge of your land, and their report moves the area up a stage: Glimpsed (its size, and the next group
+    /// to fight is spotted), Surveyed (every group and every resource) and Mapped. Heroes can only fight groups
+    /// that scouts have spotted. Areas you hold, and the ones seen from the town walls, are already mapped.
+    /// </summary>
+    public sealed partial class GameSession
+    {
+        readonly List<ScoutTrip> scoutTrips = new List<ScoutTrip>();
+
+        public IReadOnlyList<ScoutTrip> ScoutTrips => scoutTrips;
+
+        /// <summary>Workers at the Ranger's Lodge(s).</summary>
+        public int Scouts => Buildings.Where(b => b.Def.Id == Ids.RangersLodge).Sum(b => b.Workers);
+        public int ScoutsHome => Math.Max(0, Scouts - scoutTrips.Count);
+
+        /// <summary>Game hours for a trip there and back: longer the further the area is from town.</summary>
+        public float ScoutHours(Area area) => Rules.ScoutHoursPerRing * Math.Max(1, area.Ring);
+
+        /// <summary>The stage the area will reach once every scout on the way there is back.</summary>
+        ScoutStage StageAfterTrips(Area area) =>
+            (ScoutStage)Math.Min((int)ScoutStage.Mapped, (int)area.Scouting + scoutTrips.Count(t => t.Area == area));
+
+        /// <summary>Why a scout can't be sent there right now, or null if one can.</summary>
+        public string ScoutProblem(Area area)
+        {
+            if (World == null || area == null) return "There's nowhere to scout.";
+            if (area.Claimed || area == World.Home) return $"{area.Name} is yours: you know it already.";
+            if (!World.IsFrontier(area)) return "Claim an area next to it before scouting here.";
+            if (StageAfterTrips(area) >= ScoutStage.Mapped)
+                return area.Scouting >= ScoutStage.Mapped ? "Your scouts have mapped every corner of it." : "Your scouts already on the way will finish mapping it.";
+            if (!Buildings.Any(b => b.Def.Id == Ids.RangersLodge)) return "Build a Ranger's Lodge in town: its workers are your scouts.";
+            if (Scouts == 0) return "The Ranger's Lodge needs a worker: workers there are your scouts.";
+            if (ScoutsHome == 0) return "Every scout is out on a trip.";
+            if (FoodInTownStock() < Rules.ScoutProvisions) return $"A scout needs {Rules.ScoutProvisions} food from the town for the trip.";
+            return null;
+        }
+
+        public bool CanSendScout(Area area) => ScoutProblem(area) == null;
+
+        /// <summary>Sends one scout from the Ranger's Lodge, with food from the town, out to an area.</summary>
+        public bool SendScout(Area area)
+        {
+            if (!CanSendScout(area)) return false;
+            EatFood(Rules.ScoutProvisions);
+            scoutTrips.Add(new ScoutTrip(area, ScoutHours(area)));
+            Raise(GameEventType.ScoutsSent, area, $"A scout sets off for {area.Name}. Back in about {ScoutHours(area):0} game hours.");
+            Touch();
+            return true;
+        }
+
+        void UpdateScoutTrips(float gameHours)
+        {
+            for (int i = scoutTrips.Count - 1; i >= 0; i--)
+            {
+                var trip = scoutTrips[i];
+                trip.HoursLeft -= gameHours;
+                if (trip.HoursLeft > 0f) continue;
+                scoutTrips.RemoveAt(i);
+                ScoutReturned(trip.Area);
+            }
+        }
+
+        void ScoutReturned(Area area)
+        {
+            area.ScoutTrips++;
+            var before = area.Scouting;
+            if (!area.Claimed && area.Scouting < ScoutStage.Mapped) SetScouting(area, area.Scouting + 1);
+            Raise(GameEventType.ScoutsReturned, area, $"A scout is back from {area.Name}. {Report(area, before)}");
+        }
+
+        /// <summary>What a scout tells you about an area they've just reached a new stage in.</summary>
+        string Report(Area area, ScoutStage before)
+        {
+            var groups = GroupsIn(area).ToList();
+            switch (area.Scouting)
+            {
+                case ScoutStage.Glimpsed when before < ScoutStage.Glimpsed:
+                    var next = NextGroup(area);
+                    return $"It's a {area.SizeName} {area.Biome.ToString().ToLowerInvariant()} area with " +
+                           (groups.Count == 0 ? "no undead." : groups.Count == 1 ? "one group of undead" : $"about {groups.Count} groups of undead") +
+                           (next != null ? $". They spotted the {next.Name}: you can fight it now." : string.Empty);
+                case ScoutStage.Surveyed when before < ScoutStage.Surveyed:
+                    var nodes = Nodes.Where(n => n.Map == area.Map).GroupBy(n => n.Def.Name).Select(g => $"{g.Count()} {g.Key}").ToList();
+                    return $"Every group of undead is spotted ({groups.Count})" +
+                           (nodes.Count > 0 ? $", and they found {string.Join(", ", nodes)}." : ", and there's nothing much to gather.");
+                case ScoutStage.Mapped when before < ScoutStage.Mapped:
+                    return "They've mapped every corner of it.";
+                default:
+                    return "Nothing new to report.";
+            }
+        }
+
+        /// <summary>Sets how much is known about an area (never less than it was), and shows what that stage reveals.</summary>
+        public void SetScouting(Area area, ScoutStage stage)
+        {
+            if (stage > area.Scouting) area.Scouting = stage;
+            ApplyScouting(area);
+            Touch();
+        }
+
+        /// <summary>Spots and reveals what the area's scouting stage shows: the next group once glimpsed, everything once surveyed.</summary>
+        void ApplyScouting(Area area)
+        {
+            if (area.Scouting >= ScoutStage.Glimpsed && NextGroup(area) is EnemyGroup next) next.Spotted = true;
+            if (area.Scouting < ScoutStage.Surveyed) return;
+            foreach (var group in GroupsIn(area))
+            {
+                group.Spotted = true;
+                group.Revealed = true;
+            }
+            foreach (var tile in area.Map.Tiles.Where(t => t.Node != null)) tile.Scouted = true;
+        }
+
+        /// <summary>Can heroes fight this group? Only once scouts have spotted it.</summary>
+        public bool CanFight(EnemyGroup group) => group != null && group.Spotted && EnemyGroups.Contains(group);
+    }
+}
