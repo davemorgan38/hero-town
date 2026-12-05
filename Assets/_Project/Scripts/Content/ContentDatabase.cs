@@ -41,6 +41,12 @@ namespace HeroTown.Content
         public int MaxHeroesInTown = 4;
         [BoxGroup("Hero Generation"), Range(0f, 1f), Tooltip("Chance an arrival is a returning hero.")]
         public float ReturnChance = 0.35f;
+        [BoxGroup("Town level"), Tooltip("Town score needed for each level from 2 up. Each review adds (stars - 3) x the hero's level.")]
+        public int[] TownLevelThresholds = { 20, 50, 100, 175, 275 };
+        [BoxGroup("Town level"), MinValue(1), Tooltip("Extra score per level past the end of the list.")]
+        public int TownLevelStep = 100;
+        [BoxGroup("Town level"), MinValue(1)]
+        public int MaxTownLevel = 11;
         [BoxGroup("World"), Range(1, 5), Tooltip("Rings of areas around the town (3 = 37 areas).")]
         public int WorldRadius = 3;
         [BoxGroup("World"), MinValue(1), Tooltip("Most enemies fighting at once; bigger groups come in waves.")]
@@ -114,6 +120,9 @@ namespace HeroTown.Content
                 FastestArrivalHours = FastestArrivalHours,
                 MaxHeroesInTown = MaxHeroesInTown,
                 ReturnChance = ReturnChance,
+                TownLevelThresholds = TownLevelThresholds,
+                TownLevelStep = TownLevelStep,
+                MaxTownLevel = MaxTownLevel,
                 MinDaysAway = MinDaysAway,
                 WorldRadius = WorldRadius,
                 WaveSize = WaveSize,
@@ -138,6 +147,9 @@ namespace HeroTown.Content
         /// <summary>The <see cref="PrefabFor"/> key for a node's model in one biome.</summary>
         public static string BiomeKey(string id, Biome biome) => id + "@" + biome;
 
+        /// <summary>The <see cref="PrefabFor"/> key for a building's model from a town level on.</summary>
+        public static string LevelKey(string id, int townLevel) => id + "#L" + townLevel;
+
         public static string ClassKey(string className) => "class:" + className;
 
         public GameObject PrefabFor(string id)
@@ -153,6 +165,8 @@ namespace HeroTown.Content
                 foreach (var a in Nodes.Where(a => a != null))
                     foreach (var v in a.BiomePrefabs.Where(v => v != null)) Add(BiomeKey(a.Id, v.Biome), v.Prefab);
                 foreach (var a in Buildings.Where(a => a != null)) Add(a.Id, a.Prefab);
+                foreach (var a in Buildings.Where(a => a != null))
+                    foreach (var v in a.LevelPrefabs.Where(v => v != null)) Add(LevelKey(a.Id, v.TownLevel), v.Prefab);
                 foreach (var a in Heroes.Where(a => a != null)) Add(a.Id, a.Prefab);
                 foreach (var a in Enemies.Where(a => a != null)) Add(a.Id, a.Prefab);
                 foreach (var a in HeroClasses.Where(a => a != null)) Add(ClassKey(a.DisplayName), a.Prefab);

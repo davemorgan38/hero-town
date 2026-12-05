@@ -82,6 +82,7 @@ Next steps to consider:
 - Gathering by hand takes a moment (1 to 1.5 seconds, set per node as Harvest Seconds); a bar shows over the resource. Right-clicking another resource switches to it.
 
 ## Heroes arriving: how it works now
+- Hero levels now come from the town level, not the rating (see PROGRESSION.md, Town level).
 - After the opening, heroes arrive on their own: about every 2 game hours at a 3-star rating, faster with better reviews (0.5x at 5 stars, 1.5x at 1 star). No new arrivals while 4 are in town.
 - New heroes are rolled from Hero Class assets (Fighter, Wizard, Cleric, Rogue, Ranger, Bard: stats, growth per level, cards, patience, tunic colour) plus a species (Species assets: Human, Dwarf and Halfling at first, more unlocked by town rating or visiting new biomes; each twists the class's signature card, see COMBAT.md) and a name from the Content Database. Level cap comes from reputation: level 2 at 3.5+ stars with 2+ reviews, level 3 at 4.5+ with 5+. Higher levels bring more gold, want two things instead of one, and lose patience faster; patience is also randomised per hero.
 - Needs are drawn only from food/drink that town buildings make (currently Lemonade and Berry Bowl), so every request can be met.
@@ -92,7 +93,7 @@ Next steps to consider:
 
 ## Town look and levels
 - Town tiles are grey (darker grey road) so it's obvious you're in town, until real art arrives.
-- The town square holds a Ruined Statue (town level 1). Plan: repairing it raises the town level, and each later level builds it grander. Each stage costs lots of materials, some only found in far areas (e.g. silver from the mountains), so levelling is gated by exploration. Repair is not built yet.
+- The town square holds the Town Landmark (once the Ruined Statue). It rebuilds itself as the town levels up, from ruins to a castle (see PROGRESSION.md, Town level).
 - When a hero arrives wanting something nobody is making, a TIP suggests serving them by hand: which building makes it, the ingredients, and whether the town's stock has them.
 
 ## Post-battle needs (built with the world map)

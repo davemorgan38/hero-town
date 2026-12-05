@@ -5,7 +5,7 @@ namespace HeroTown.Simulation
 {
     /// <summary>
     /// Heroes coming to town on their own: random new heroes and returning ones, with the town's
-    /// reputation (average review stars) setting how often they come and how strong they can be.
+    /// reputation (average review stars) setting how often they come, and the town level how strong they can be.
     /// </summary>
     public sealed partial class GameSession
     {
@@ -13,9 +13,6 @@ namespace HeroTown.Simulation
 
         float arrivalHours;
         int nextGeneratedHero = 1;
-
-        /// <summary>The town's level. 1 while the statue in the square is ruined; restoring it will raise it.</summary>
-        public int TownLevel { get; set; } = 1;
 
         /// <summary>Off during the scripted opening so only Brannoc turns up.</summary>
         public bool HeroArrivalsEnabled { get; set; } = true;
@@ -54,6 +51,7 @@ namespace HeroTown.Simulation
         public void PostReview(Review review)
         {
             Reviews.Add(review);
+            ScoreReview(review);
             Raise(GameEventType.ReviewPosted, review, $"{review.HeroName} left a {review.Stars}-star review: \"{review.Text}\"");
             CheckRatingUnlocks();
         }
@@ -69,7 +67,7 @@ namespace HeroTown.Simulation
 
             var returning = PickReturningHero();
             if (returning != null) ReturnHero(returning);
-            else SpawnHero(HeroGenerator.Generate(Content, rng, Rating, Reviews.Count, $"visitor_{nextGeneratedHero++}", IsUnlocked, IsSpeciesUnlocked));
+            else SpawnHero(HeroGenerator.Generate(Content, rng, TownLevel, $"visitor_{nextGeneratedHero++}", IsUnlocked, IsSpeciesUnlocked));
         }
 
         /// <summary>A hero who left alive at least MinDaysAway ago, if the dice say someone returns.</summary>

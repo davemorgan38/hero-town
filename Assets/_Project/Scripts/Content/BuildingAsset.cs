@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HeroTown.Simulation;
@@ -39,6 +40,16 @@ namespace HeroTown.Content
         [BoxGroup("Workers"), MinValue(0), Tooltip("Workers who can live here.")] public int Housing;
 
         [AssetsOnly, Tooltip("Optional model. Placeholder shapes are used when empty.")] public GameObject Prefab;
+
+        [Serializable]
+        public sealed class LevelModel
+        {
+            [MinValue(2)] public int TownLevel = 2;
+            [AssetsOnly, Required] public GameObject Prefab;
+        }
+
+        [TableList, Tooltip("Models that take over as the town levels up (the town square's landmark is rebuilt this way). Below the lowest level it uses Prefab.")]
+        public List<LevelModel> LevelPrefabs = new List<LevelModel>();
 
         public BuildingDef ToSim() => new BuildingDef
         {

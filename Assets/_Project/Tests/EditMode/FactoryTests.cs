@@ -123,12 +123,12 @@ namespace HeroTown.Tests
         }
 
         [Test]
-        public void TheTownSquare_HasARuinedStatue()
+        public void TheTownSquare_HasTheTownLandmark()
         {
-            var statue = session.Buildings.Single(b => b.Def.Id == Ids.TownStatue);
-            Assert.That(statue.Map, Is.EqualTo(session.TownMap));
-            Assert.That(statue.Coord, Is.EqualTo(HexCoord.Zero));
-            Assert.That(session.CreateBuildingCard(Ids.TownStatue), Is.False, "it can be repaired, not built");
+            var landmark = session.Buildings.Single(b => b.Def.Id == Ids.TownLandmark);
+            Assert.That(landmark.Map, Is.EqualTo(session.TownMap));
+            Assert.That(landmark.Coord, Is.EqualTo(HexCoord.Zero));
+            Assert.That(session.CreateBuildingCard(Ids.TownLandmark), Is.False, "it's rebuilt as the town levels up, not built");
             Assert.That(session.TownLevel, Is.EqualTo(1));
         }
 

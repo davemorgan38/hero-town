@@ -22,17 +22,17 @@ namespace HeroTown.Game.UI
                 summary.text = session.Reviews.Count == 0
                     ? "No reviews yet. Serve heroes what they want and they'll spread the word."
                     : $"Rating {session.Rating:0.0} / 5 from {session.Reviews.Count} review(s)";
-                int maxLevel = HeroGenerator.MaxLevel(session.Rating, session.Reviews.Count);
-                effect.text = $"Heroes arrive about every {session.ArrivalIntervalHours:0.#} game hours, up to level {maxLevel}. " +
-                              "More reviews, and better ones, bring them more often. " +
-                              "Higher ratings attract stronger heroes.";
+                var (minLevel, maxLevel) = GameSession.HeroLevelRange(session.TownLevel);
+                effect.text = $"Heroes arrive about every {session.ArrivalIntervalHours:0.#} game hours. More reviews, and better ones, bring them more often. " +
+                              $"At town level {session.TownLevel}, heroes of level {minLevel}-{maxLevel} visit. Good reviews raise the town level, " +
+                              "and reviews from stronger heroes count for more.";
 
                 list.Clear();
                 foreach (var review in Enumerable.Reverse(session.Reviews))
                 {
                     var stars = Text($"{review.Stars}/5", review.Stars >= 4 ? "ok" : review.Stars <= 2 ? "missing" : "body-text");
                     stars.style.minWidth = 60;
-                    var body = El(null, Text(review.HeroName, "unit__name"), Text($"\"{review.Text}\"", "body-text"));
+                    var body = El(null, Text($"{review.HeroName} (Lv {review.HeroLevel})", "unit__name"), Text($"\"{review.Text}\"", "body-text"));
                     body.style.flexShrink = 1;
                     var row = El("list-item", stars, body);
                     row.style.justifyContent = Justify.FlexStart;

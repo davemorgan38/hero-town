@@ -85,7 +85,7 @@ namespace HeroTown.Tests
         {
             var seen = new HashSet<string>();
             for (int seed = 0; seed < 200; seed++)
-                seen.Add(HeroGenerator.Generate(content, new Random(seed), 3f, 0, "h" + seed).Species);
+                seen.Add(HeroGenerator.Generate(content, new Random(seed), 1, "h" + seed).Species);
             Assert.That(seen, Is.EquivalentTo(new[] { "Human", "Dwarf", "Halfling" }));
         }
 

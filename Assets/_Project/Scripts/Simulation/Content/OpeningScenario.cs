@@ -28,7 +28,8 @@ namespace HeroTown.Simulation
         public const string WorkerHome = "worker_home";
         public const string FruitStall = "fruit_stall";
         public const string BerryBowl = "berry_bowl";
-        public const string TownStatue = "town_statue";
+        /// <summary>The landmark in the town square (rebuilt as the town levels up). The id predates the name.</summary>
+        public const string TownLandmark = "town_statue";
         public const string TownGate = "town_gate";
         public const string ShantyCamp = "shanty_camp";
 
@@ -93,8 +94,8 @@ namespace HeroTown.Simulation
             for (int r = 0; r <= session.TownMap.Radius; r++)
                 session.TownMap.Get(new HexCoord(0, r)).Terrain = Terrain.Dirt;
 
-            // The town square: a ruined statue. Restoring it (and building it bigger) is how the town levels up.
-            session.AddBuilding(Ids.TownStatue, session.TownMap, HexCoord.Zero);
+            // The town square: the Town Landmark, in ruins for now. It's rebuilt, grander at every level, as the town levels up.
+            session.AddBuilding(Ids.TownLandmark, session.TownMap, HexCoord.Zero);
 
             // The gate at the end of the road: heroes come and go through it, and clicking it takes you out of town.
             session.AddBuilding(Ids.TownGate, session.TownMap, session.TownEntrance, rotation: 5); // arch across the road

@@ -198,7 +198,7 @@ namespace HeroTown.Game
                     Part(t, PrimitiveType.Cube, Wood, new Vector3(0, 0.95f, 0), new Vector3(0.9f, 0.12f, 0.16f));
                     Part(t, PrimitiveType.Cube, new Color(0.25f, 0.45f, 0.85f), new Vector3(0, 0.75f, 0.02f), new Vector3(0.3f, 0.3f, 0.02f));
                     break;
-                case Ids.TownStatue:
+                case Ids.TownLandmark:
                     // Cracked plinth, a pair of stone legs still standing, the rest toppled in the square.
                     var stone = new Color(0.78f, 0.77f, 0.72f);
                     var mossy = new Color(0.6f, 0.65f, 0.55f);

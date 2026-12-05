@@ -5,18 +5,13 @@ using System.Linq;
 namespace HeroTown.Simulation
 {
     /// <summary>
-    /// Rolls up random heroes from the content's classes, species and names. A better reputation allows
+    /// Rolls up random heroes from the content's classes, species and names. A higher town level allows
     /// higher-level heroes, who carry more gold, want more things and have less patience.
     /// </summary>
     public static class HeroGenerator
     {
-        /// <summary>Highest level that can turn up, from the town's star rating and how many reviews it has.</summary>
-        public static int MaxLevel(float rating, int reviewCount)
-        {
-            if (rating >= 4.5f && reviewCount >= 5) return 3;
-            if (rating >= 3.5f && reviewCount >= 2) return 2;
-            return 1;
-        }
+        /// <summary>The highest level of hero a town of this level attracts.</summary>
+        public static int MaxLevel(int townLevel) => GameSession.HeroLevelRange(townLevel).max;
 
         /// <summary>
         /// Needs a hero can arrive with: thirst and hunger that some unlocked town building can meet (by hand or
@@ -42,16 +37,16 @@ namespace HeroTown.Simulation
         }
 
         /// <param name="speciesAvailable">Which species can turn up (unlocked ones); null allows the starting species.</param>
-        public static HeroDef Generate(ContentDb content, Random rng, float rating, int reviewCount, string id, Func<BuildingDef, bool> available = null,
+        public static HeroDef Generate(ContentDb content, Random rng, int townLevel, string id, Func<BuildingDef, bool> available = null,
             Func<SpeciesDef, bool> speciesAvailable = null)
         {
             var classes = content.HeroClasses.All;
             if (classes.Count == 0) throw new InvalidOperationException("No hero classes in the content");
             var heroClass = classes[rng.Next(classes.Count)];
 
-            // Lower levels are more common even when higher ones are allowed.
-            int maxLevel = MaxLevel(rating, reviewCount);
-            int level = 1;
+            // Within the town level's range, lower levels are more common.
+            var (minLevel, maxLevel) = GameSession.HeroLevelRange(townLevel);
+            int level = minLevel;
             while (level < maxLevel && rng.NextDouble() < 0.5) level++;
 
             var pool = NeedPool(content, available);
@@ -134,9 +129,9 @@ namespace HeroTown.Simulation
             if (hero.VisitRatings.Count == 0) return null;
             int stars = Math.Max(1, Math.Min(5, (int)Math.Round(hero.VisitRatings.Average(), MidpointRounding.AwayFromZero)));
             if (hero.WonFight && stars >= 4 && !string.IsNullOrEmpty(hero.Def.VictoryQuote))
-                return new Review(hero.Name, stars, hero.Def.VictoryQuote);
+                return new Review(hero.Name, stars, hero.Def.VictoryQuote, hero.Level);
             var lines = stars >= 5 ? FiveStar : stars == 4 ? FourStar : stars == 3 ? ThreeStar : TwoStar;
-            return new Review(hero.Name, stars, lines[rng.Next(lines.Length)]);
+            return new Review(hero.Name, stars, lines[rng.Next(lines.Length)], hero.Level);
         }
     }
 }

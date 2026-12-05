@@ -26,7 +26,7 @@ namespace HeroTown.Tests
 
         Hero ThirstyHero(int level)
         {
-            var def = HeroGenerator.Generate(content, new Random(4), 3f, 0, $"thirsty_{level}");
+            var def = HeroGenerator.Generate(content, new Random(4), 1, $"thirsty_{level}");
             def.Level = level;
             def.Needs = new[] { NeedType.Thirst };
             def.Gold = 50;

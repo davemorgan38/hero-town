@@ -39,7 +39,7 @@ namespace HeroTown.Tests
             var classNames = content.HeroClasses.All.Select(c => c.Name).ToList();
             for (int i = 0; i < 100; i++)
             {
-                var hero = HeroGenerator.Generate(content, rng, rating: 3f, reviewCount: 0, id: $"test_{i}");
+                var hero = HeroGenerator.Generate(content, rng, townLevel: 1, id: $"test_{i}");
                 Assert.That(hero.Level, Is.EqualTo(1), "a new town only attracts level 1 heroes");
                 Assert.That(classNames, Has.Member(hero.HeroClass));
                 Assert.That(content.Species.All.Select(s => s.Name), Has.Member(hero.Species));
@@ -54,16 +54,17 @@ namespace HeroTown.Tests
         }
 
         [Test]
-        public void BetterReputation_AllowsStrongerHeroes()
+        public void HigherTownLevels_AttractStrongerHeroes()
         {
-            Assert.That(HeroGenerator.MaxLevel(3f, 0), Is.EqualTo(1));
-            Assert.That(HeroGenerator.MaxLevel(4f, 3), Is.EqualTo(2));
-            Assert.That(HeroGenerator.MaxLevel(4.8f, 6), Is.EqualTo(3));
+            Assert.That(HeroGenerator.MaxLevel(1), Is.EqualTo(1));
+            Assert.That(GameSession.HeroLevelRange(3), Is.EqualTo((2, 5)));
+            Assert.That(GameSession.HeroLevelRange(11), Is.EqualTo((17, 20)));
 
             var rng = new Random(5);
-            var heroes = Enumerable.Range(0, 200).Select(i => HeroGenerator.Generate(content, rng, 5f, 10, $"h{i}")).ToList();
-            Assert.That(heroes.Max(h => h.Level), Is.EqualTo(3));
-            Assert.That(heroes.Count(h => h.Level == 1), Is.GreaterThan(heroes.Count(h => h.Level == 3)), "low levels stay more common");
+            var heroes = Enumerable.Range(0, 200).Select(i => HeroGenerator.Generate(content, rng, 3, $"h{i}")).ToList();
+            Assert.That(heroes.Min(h => h.Level), Is.EqualTo(2));
+            Assert.That(heroes.Max(h => h.Level), Is.EqualTo(5));
+            Assert.That(heroes.Count(h => h.Level == 2), Is.GreaterThan(heroes.Count(h => h.Level == 5)), "low levels stay more common");
             Assert.That(heroes.Where(h => h.Level >= 2).All(h => h.Needs.Length == 2), Is.True, "stronger heroes want more");
         }
 
@@ -128,7 +129,7 @@ namespace HeroTown.Tests
         {
             content.Rules.ReturnChance = 1f;
             content.Rules.MinDaysAway = 0f;
-            var def = HeroGenerator.Generate(content, new Random(1), 3f, 0, "visitor_test");
+            var def = HeroGenerator.Generate(content, new Random(1), 1, "visitor_test");
             def.PatienceDrainPerHour = 2f; // gives up within half a game hour
             var hero = session.SpawnHero(def);
             session.HeroArrivalsEnabled = false;
@@ -149,7 +150,7 @@ namespace HeroTown.Tests
         public void ServedHeroes_PayAndReviewTheTown()
         {
             session.HeroArrivalsEnabled = false;
-            var def = HeroGenerator.Generate(content, new Random(2), 3f, 0, "visitor_drinker");
+            var def = HeroGenerator.Generate(content, new Random(2), 1, "visitor_drinker");
             def.Needs = new[] { NeedType.Thirst };
             var hero = session.SpawnHero(def);
             int goldBefore = hero.Gold;

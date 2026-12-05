@@ -134,13 +134,17 @@ namespace HeroTown.Game.UI
                     body.Add(section);
                 }
 
-                // --- The town statue: how the town will level up
-                if (def.Id == Ids.TownStatue)
+                // --- The Town Landmark: shows the town level, and is rebuilt as it rises
+                if (def.Id == Ids.TownLandmark)
                 {
+                    var (minLevel, maxLevel) = GameSession.HeroLevelRange(session.TownLevel);
                     var section = Section($"Town level {session.TownLevel}");
-                    section.Add(Text("Restoring this statue, and later building it grander, is how your town grows. " +
-                                     "Each stage will need a lot of materials, some only found in far-off areas.", "body-text"));
-                    section.Add(Text("Repairs aren't available yet.", "subtle"));
+                    section.Add(Text("The heart of the town. As word of your town spreads it's rebuilt, grander at every level. " +
+                                     "Good reviews raise the town level, and reviews from stronger heroes count for more.", "body-text"));
+                    section.Add(Text($"Heroes of level {minLevel}-{maxLevel} visit a town of this level.", "subtle"));
+                    var progress = Progress(session.TownLevelProgress);
+                    progress.tooltip = session.IsMaxTownLevel ? "The town is as famous as it gets." : "Progress to the next town level";
+                    section.Add(progress);
                     body.Add(section);
                 }
 

@@ -33,9 +33,10 @@ reviewing hero's level.
   close the next level is.
 - **Decided: town level caps hero level.** It replaces today's cap from the average rating (for example,
   heroes up to twice the town level, up to 20). The average rating still sets how often heroes arrive.
-- **Decided: the Ruined Statue rebuilds itself as the town levels**, so progress shows in the town without
+- **Decided: the Town Landmark (once the Ruined Statue) rebuilds itself as the town levels**, so progress shows in the town without
   being a second system to manage.
 - Levelling up unlocks new buildings and other things (exact list to decide).
+- **Built:** the town score and levels, with the thresholds in the Content Database's Town level box (20, 50, 100, 175, 275, then +100 a level, up to level 11). A town of level T attracts heroes of level 2T-4 to 2T-1 (at least 1, at most 20), lower levels more often: level 1 gets level 1 heroes, level 3 gets 2-5, level 10 gets 16-19. The top bar shows the level with a bar towards the next (no numbers); the reviews panel shows each reviewer's level. The average rating still sets how often heroes arrive and when species unlock. KayKit has no statue, so the Town Landmark in the square (renamed from the Ruined Statue) is rebuilt in stages instead: ruins at level 1, cleared at 2, scaffolding at 3, nearly built at 4, a watchtower at 5, a church at 7 and a castle at 9 (the Level Prefabs list on the building). Nothing is unlocked by level yet.
 
 ## Hero equipment
 
