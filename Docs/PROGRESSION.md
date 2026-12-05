@@ -58,6 +58,27 @@ reviewing hero's level.
   (the card power bonus already in the battle rules). Exact numbers to tune.
 - **Consumable:** a healing, stamina (recover cards) or energy potion, carried into battle. It shows as a
   button on that hero's panel and can be used once in the fight, on that hero only.
+- **Decided:** upgrade wants don't stop a hero fighting. They become ready anyway, and a missing upgrade
+  costs a 2-star mark in their review. (As a need it would block them from ever fighting until the town
+  sold tier II gear.)
+- **Decided:** until the Dark Forest exists there's no tier II gear, so upgrade wants go unmet.
+- **Decided:** heroes buy a potion themselves once ready, if they have the gold and the town has one on
+  sale (no need, no penalty). Healing potions only for now; stamina and energy come with Dark Forest herbs.
+
+### Built so far
+- **Built:** every hero has an armour and a weapon tier (1-5). Level 1s arrive with tier I; stronger heroes
+  arrive with the best tier their level allows or one below. Each slot below the best has a 40% chance of an
+  upgrade want (Gear Want Chance). Weapon families come from the class: blades (Fighter, Rogue), bows
+  (Ranger), staffs (Wizard, Cleric), instruments (Bard); gear names follow the resources table (Wooden sword,
+  Copper sword...).
+- A town shop with a suitable upgrade in its output serves it before the fight: right slot and family, a
+  better tier they can use. Items become gear with the Equipment box on the item asset (slot, tier, family).
+- **In battle:** +2 block every round per armour tier above I, and +1 damage on the hero's cards and own
+  attack per weapon tier above I. Tier I adds nothing, so today's balance is unchanged.
+- **Potions:** ready heroes buy a Healing Potion from a town shop; in battle a Drink potion button heals 8
+  (once, only when hurt). A drunk potion is gone after the fight; an undrunk one is kept.
+- Shown in the hero panel, the party picker, the roster (ARMOUR? / WEAPON? chips) and the battle plates.
+- **Not built yet:** gear items to sell (tier II needs Dark Forest materials), stamina and energy potions.
 
 ## Scouting
 

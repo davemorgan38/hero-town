@@ -69,6 +69,15 @@ namespace HeroTown.Simulation
         /// <summary>Revenant: the next blow that would fell this hero leaves them on 1 HP instead.</summary>
         public bool Deathless { get; internal set; }
 
+        // ---------- equipment ----------
+
+        /// <summary>Block this hero's armour gives at the start of every round.</summary>
+        public int ArmourBlock { get; internal set; }
+        /// <summary>Extra damage their weapon adds to their cards and their own attack.</summary>
+        public int WeaponBonus { get; internal set; }
+        /// <summary>The potion they carried in (an item id), or null once drunk or if they brought none.</summary>
+        public string Potion { get; internal set; }
+
         internal CombatUnit(Hero hero)
         {
             Hero = hero;
@@ -158,6 +167,8 @@ namespace HeroTown.Simulation
         EnergyGained, Encored,
         /// <summary>A species twist on a signature card (or a Revenant cheating death).</summary>
         Twist,
+        /// <summary>A hero drank the potion they carried into battle.</summary>
+        PotionDrunk,
     }
 
     /// <summary>How well a hit landed against the target's resistances.</summary>
@@ -317,6 +328,8 @@ namespace HeroTown.Simulation
 
         readonly Random rng;
         readonly ContentDb content;
+        /// <summary>The content the battle runs on (rules, items...).</summary>
+        public ContentDb Content => content;
         readonly List<CardInstance> drawPile = new List<CardInstance>();
         readonly List<CardInstance> discard = new List<CardInstance>();
 
@@ -347,7 +360,13 @@ namespace HeroTown.Simulation
             Group = group;
             foreach (var hero in heroes)
             {
-                var unit = new CombatUnit(hero) { Species = content.SpeciesNamed(hero.Def.Species) };
+                var unit = new CombatUnit(hero)
+                {
+                    Species = content.SpeciesNamed(hero.Def.Species),
+                    ArmourBlock = content.Rules.ArmourBlockPerTier * Math.Max(0, hero.ArmourTier - 1),
+                    WeaponBonus = content.Rules.WeaponDamagePerTier * Math.Max(0, hero.WeaponTier - 1),
+                    Potion = hero.Consumable,
+                };
                 Heroes.Add(unit);
                 foreach (var cardId in hero.Def.CardIds)
                     if (content.Cards.TryGet(cardId, out var card)) drawPile.Add(new CardInstance(card, unit));
@@ -405,7 +424,8 @@ namespace HeroTown.Simulation
                     if (def.DealsDamage)
                     {
                         var (bonus, doubled) = ComboBonus(def, owner, t);
-                        DealDamage(owner, t, def.DamageMin + power + bonus, def.DamageMax + power + bonus, def.DamageType, doubled: doubled, combo: bonus > 0 || doubled, forceCrit: lucky);
+                        int weapon = owner?.WeaponBonus ?? 0;
+                        DealDamage(owner, t, def.DamageMin + power + weapon + bonus, def.DamageMax + power + weapon + bonus, def.DamageType, doubled: doubled, combo: bonus > 0 || doubled, forceCrit: lucky);
                         // Blunt cards knock enemies off balance, setting up a Slash.
                         if (def.DamageType == DamageType.Blunt && t.Alive && t.StatusOf(StatusType.Staggered) == 0) ApplyStatus(owner, t, StatusType.Staggered, 1);
                     }
@@ -721,10 +741,40 @@ namespace HeroTown.Simulation
             DrawHand();
         }
 
+        // ---------- equipment ----------
+
+        readonly List<CombatUnit> potionsUsed = new List<CombatUnit>();
+
+        /// <summary>Heroes who drank the potion they carried in (it's gone after the fight).</summary>
+        public IReadOnlyList<CombatUnit> PotionsUsed => potionsUsed;
+
+        public bool CanUsePotion(CombatUnit hero) =>
+            Outcome == BattleOutcome.Ongoing && !RestPending && hero != null && hero.IsHero && hero.Fighting && hero.Potion != null
+            && hero.Hp < hero.MaxHp; // healing potions only, for now: no use at full health
+
+        /// <summary>The hero drinks the potion they carried in: once a fight, on themselves, for no energy.</summary>
+        public bool UsePotion(CombatUnit hero)
+        {
+            if (!CanUsePotion(hero)) return false;
+            string name = content.Items.TryGet(hero.Potion, out var item) ? item.Name : "potion";
+            hero.Potion = null;
+            potionsUsed.Add(hero);
+            Add(new BattleEvent { Type = BattleEventType.PotionDrunk, Source = hero, Target = hero, HpAfter = hero.Hp, BlockAfter = hero.Block, Text = $"{hero.Name} drinks a {name}." });
+            Heal(hero, content.Rules.PotionHeal);
+            return true;
+        }
+
+        /// <summary>Armour: every hero still fighting starts the round with its block.</summary>
+        void ArmourUp()
+        {
+            foreach (var hero in Heroes.Where(h => h.Fighting && h.ArmourBlock > 0)) GainBlock(hero, hero.ArmourBlock);
+        }
+
         void DrawHand()
         {
             Energy = MaxEnergy;
             playedThisRound.Clear();
+            ArmourUp();
             // Held cards start the hand; the rest is drawn as usual (so holding also stretches the deck a little).
             Hand.AddRange(held);
             held.Clear();
@@ -886,7 +936,7 @@ namespace HeroTown.Simulation
                 int bonus = hero.PounceBonus;
                 hero.PounceBonus = 0;
                 var prey = FrontTarget(Enemies);
-                if (prey != null) DealDamage(hero, prey, hero.Attack + bonus, hero.Attack + bonus + 1, hero.AttackType);
+                if (prey != null) DealDamage(hero, prey, hero.Attack + hero.WeaponBonus + bonus, hero.Attack + hero.WeaponBonus + bonus + 1, hero.AttackType);
                 return;
             }
             hero.Timer--;
@@ -894,7 +944,7 @@ namespace HeroTown.Simulation
             hero.Timer = hero.AttackInterval;
             if (!hero.CanReach || hero.Attack <= 0) return;
             var target = FrontTarget(Enemies);
-            if (target != null) DealDamage(hero, target, hero.Attack, hero.Attack + 1, hero.AttackType);
+            if (target != null) DealDamage(hero, target, hero.Attack + hero.WeaponBonus, hero.Attack + hero.WeaponBonus + 1, hero.AttackType);
         }
 
         void EnemyAct(CombatUnit enemy)

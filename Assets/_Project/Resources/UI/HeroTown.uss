@@ -1723,3 +1723,23 @@
     height: 8px;
     margin: 3px 0 0 0;
 }
+
+/* Gear upgrades a hero hopes for: lighter than needs, since they'll fight without them. */
+.roster__need--want {
+    background-color: rgba(120, 100, 160, 0.5);
+    border-color: rgb(150, 130, 200);
+}
+
+/* Gear on a hero's battle panel, and the potion button. */
+.unit__gear {
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 2px;
+}
+
+.unit__potion {
+    font-size: 12px;
+    padding: 2px 8px;
+    margin: 2px 4px;
+    background-color: rgb(200, 80, 90);
+}

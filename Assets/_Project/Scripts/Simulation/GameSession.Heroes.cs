@@ -84,7 +84,8 @@ namespace HeroTown.Simulation
         {
             if (!DepartedHeroes.Remove(hero)) return null;
             int needCount = Math.Max(1, hero.Needs.Count);
-            hero.ResetForVisit(HeroGenerator.RollNeeds(Content, rng, needCount, IsUnlocked), HeroGenerator.RollGold(hero.Level, rng), TownEntrance);
+            hero.ResetForVisit(HeroGenerator.RollNeeds(Content, rng, needCount, IsUnlocked), HeroGenerator.RollGold(hero.Level, rng), TownEntrance,
+                HeroGenerator.RollGearWants(Content, rng, hero.Level, hero.ArmourTier, hero.WeaponTier));
             hero.State = HeroState.Arriving;
             Heroes.Add(hero);
             WalkIn(hero);

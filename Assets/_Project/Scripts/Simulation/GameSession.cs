@@ -326,6 +326,8 @@ namespace HeroTown.Simulation
 
             var survivors = battle.Heroes.Where(u => u.Alive).ToList();
             foreach (var unit in survivors) unit.Hero.Hp = unit.Hp;
+            // Potions drunk in the fight are gone.
+            foreach (var unit in battle.PotionsUsed) unit.Hero.Consumable = null;
 
             switch (battle.Outcome)
             {
@@ -503,6 +505,16 @@ namespace HeroTown.Simulation
 
                 case HeroState.Ready:
                     DrainPatience(hero, gameHours * 0.5f);
+                    // Now and then, check whether a potion has come on sale.
+                    if (hero.Consumable == null && hero.State == HeroState.Ready)
+                    {
+                        hero.Timer -= dt;
+                        if (hero.Timer <= 0f)
+                        {
+                            hero.Timer = ServiceSearchInterval;
+                            TryBuyPotion(hero);
+                        }
+                    }
                     break;
             }
         }
@@ -573,18 +585,26 @@ namespace HeroTown.Simulation
                         .OrderByDescending(b => Content.Items.Get(BestItemFor(b, need.Type)).Quality)
                         .FirstOrDefault();
                 if (building == null) continue;
-
-                var path = HexPathfinder.FindPath(TownMap, hero.Position, building.Coord, t => t.IsWalkable);
-                if (path == null) continue;
-                path.RemoveAt(path.Count - 1); // stand next to the building, not in it
-                hero.Path.Clear();
-                hero.Path.AddRange(path);
-                hero.StepProgress = 0f;
-                hero.TargetBuilding = building;
-                hero.State = HeroState.WalkingToBuilding;
-                Touch();
-                return;
+                if (WalkTo(hero, building)) return;
             }
+
+            // Then any upgrade they're hoping for, if a shop has one.
+            var (shop, _) = GearShopFor(hero);
+            if (shop != null) WalkTo(hero, shop);
+        }
+
+        bool WalkTo(Hero hero, Building building)
+        {
+            var path = HexPathfinder.FindPath(TownMap, hero.Position, building.Coord, t => t.IsWalkable);
+            if (path == null) return false;
+            path.RemoveAt(path.Count - 1); // stand next to the building, not in it
+            hero.Path.Clear();
+            hero.Path.AddRange(path);
+            hero.StepProgress = 0f;
+            hero.TargetBuilding = building;
+            hero.State = HeroState.WalkingToBuilding;
+            Touch();
+            return true;
         }
 
         void FinishConsuming(Hero hero)
@@ -603,6 +623,11 @@ namespace HeroTown.Simulation
             }
 
             var need = building == null ? null : hero.Needs.FirstOrDefault(n => !n.Met && !n.IsSellLoot && BestItemFor(building, n.Type) != null);
+            if (need == null && building != null && BuyGear(hero, building))
+            {
+                AfterNeedMet(hero);
+                return;
+            }
             if (need == null)
             {
                 hero.State = HeroState.Waiting; // someone else got there first
@@ -674,9 +699,19 @@ namespace HeroTown.Simulation
                 LeaveTown(hero);
                 return;
             }
+            // An upgrade they hope for is on sale: go and get it before the fight.
+            if (GearShopFor(hero).building != null)
+            {
+                hero.State = HeroState.Waiting;
+                hero.Timer = 0f;
+                Touch();
+                return;
+            }
+            NoteMissingGear(hero);
             hero.State = HeroState.Ready;
             hero.Patience = 1f;
             Raise(GameEventType.HeroReady, hero, $"{hero.Name} is ready to fight!");
+            TryBuyPotion(hero);
         }
 
         /// <summary>Leaves and reviews the whole visit (if anything happened worth reviewing).</summary>

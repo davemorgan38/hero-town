@@ -53,6 +53,11 @@ namespace HeroTown.Simulation
             int needCount = Math.Min(pool.Count, level >= 2 ? 2 : 1);
             var needs = pool.OrderBy(_ => rng.Next()).Take(needCount).ToArray();
 
+            // Gear: level 1s have the basics; stronger heroes have the best their level allows, or one tier below.
+            int maxTier = Gear.MaxTierFor(level);
+            int armourTier = Math.Max(1, maxTier - rng.Next(2));
+            int weaponTier = Math.Max(1, maxTier - rng.Next(2));
+
             float patienceJitter = 0.7f + (float)rng.NextDouble() * 0.6f; // some level 1s are grumpier than some level 3s
             return new HeroDef
             {
@@ -74,11 +79,24 @@ namespace HeroTown.Simulation
                 PatienceDrainPerHour = heroClass.PatienceDrainPerHour * (1f + 0.25f * (level - 1)) * patienceJitter,
                 WalkSpeed = 1.2f + (float)rng.NextDouble() * 0.6f,
                 LootChance = heroClass.LootChance,
+                ArmourTier = armourTier,
+                WeaponTier = weaponTier,
+                GearWants = RollGearWants(content, rng, level, armourTier, weaponTier),
             };
         }
 
         /// <summary>Gold a hero brings on a visit; returning heroes roll again.</summary>
         public static int RollGold(int level, Random rng) => level * 10 + rng.Next(0, 11);
+
+        /// <summary>Upgrades a hero hopes for: a chance for each slot below the best tier their level allows.</summary>
+        public static GearSlot[] RollGearWants(ContentDb content, Random rng, int level, int armourTier, int weaponTier)
+        {
+            int max = Gear.MaxTierFor(level);
+            var wants = new List<GearSlot>();
+            if (armourTier < max && rng.NextDouble() < content.Rules.GearWantChance) wants.Add(GearSlot.Armour);
+            if (weaponTier < max && rng.NextDouble() < content.Rules.GearWantChance) wants.Add(GearSlot.Weapon);
+            return wants.ToArray();
+        }
 
         /// <summary>Fresh needs for a returning hero: the same number they had before, drawn again.</summary>
         public static NeedType[] RollNeeds(ContentDb content, Random rng, int count, Func<BuildingDef, bool> available = null)

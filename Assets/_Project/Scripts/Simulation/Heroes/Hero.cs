@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -88,6 +89,23 @@ namespace HeroTown.Simulation
         internal readonly List<int> VisitRatings = new List<int>();
         internal bool WonFight;
 
+        // ---------- equipment ----------
+
+        /// <summary>Tier (1-5) of their armour and weapon. Kept between visits.</summary>
+        public int ArmourTier { get; internal set; }
+        public int WeaponTier { get; internal set; }
+        public WeaponFamily WeaponFamily => Gear.FamilyFor(Def.HeroClass);
+        /// <summary>The best tier their level lets them use.</summary>
+        public int MaxGearTier => Gear.MaxTierFor(Level);
+        public string ArmourName => Gear.Name(GearSlot.Armour, ArmourTier, WeaponFamily);
+        public string WeaponName => Gear.Name(GearSlot.Weapon, WeaponTier, WeaponFamily);
+        /// <summary>Upgrades they're hoping for this visit. Unlike needs, these don't stop them fighting.</summary>
+        public List<GearWant> GearWants { get; } = new List<GearWant>();
+        /// <summary>The potion they're carrying into battle (an item id), or null.</summary>
+        public string Consumable { get; internal set; }
+
+        public int TierOf(GearSlot slot) => slot == GearSlot.Armour ? ArmourTier : WeaponTier;
+
         public Hero(HeroDef def, HexCoord position)
         {
             Def = def;
@@ -95,6 +113,9 @@ namespace HeroTown.Simulation
             Hp = def.MaxHp;
             Position = position;
             Needs = def.Needs.Select(t => new HeroNeed(t)).ToList();
+            ArmourTier = Math.Max(1, def.ArmourTier);
+            WeaponTier = Math.Max(1, def.WeaponTier);
+            GearWants.AddRange(def.GearWants.Select(s => new GearWant(s)));
         }
 
         /// <summary>Game time (minutes) the hero last left town; used to decide when they may return.</summary>
@@ -103,10 +124,12 @@ namespace HeroTown.Simulation
         public int Visits { get; internal set; } = 1;
 
         /// <summary>Gets a returning hero ready for a new visit: fresh needs and gold, full patience and HP.</summary>
-        internal void ResetForVisit(IEnumerable<NeedType> needs, int gold, HexCoord entrance)
+        internal void ResetForVisit(IEnumerable<NeedType> needs, int gold, HexCoord entrance, IEnumerable<GearSlot> gearWants = null)
         {
             Needs.Clear();
             Needs.AddRange(needs.Select(t => new HeroNeed(t)));
+            GearWants.Clear();
+            if (gearWants != null) GearWants.AddRange(gearWants.Select(s => new GearWant(s)));
             Gold = gold;
             Hp = Def.MaxHp;
             Patience = 1f;
