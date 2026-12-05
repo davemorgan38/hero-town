@@ -5,6 +5,19 @@ namespace HeroTown.Simulation
 {
     public enum Biome { Town, Grassland, Forest, Hills, Marsh, Mountains, Necropolis }
 
+    /// <summary>How much scouts have learned about an area. Each trip moves it up a stage.</summary>
+    public enum ScoutStage
+    {
+        /// <summary>Plain mist.</summary>
+        Unknown,
+        /// <summary>Its size and roughly how many groups; the next group to fight is spotted.</summary>
+        Glimpsed,
+        /// <summary>Every group spotted and what's in it; every resource seen through the mist.</summary>
+        Surveyed,
+        /// <summary>Everything (hidden extras will turn up here later).</summary>
+        Mapped,
+    }
+
     /// <summary>One tile of the world map: an area with its own hex map, resources and undead.</summary>
     public sealed class Area
     {
@@ -16,10 +29,12 @@ namespace HeroTown.Simulation
         public int Ring => WorldCoord.DistanceTo(HexCoord.Zero);
         /// <summary>Cleared of undead: the mist lifts and you can build here.</summary>
         public bool Claimed { get; internal set; }
+        /// <summary>How much scouts have learned here. Areas you hold are fully mapped.</summary>
+        public ScoutStage Scouting { get; internal set; }
         /// <summary>How many scouts have come back from here.</summary>
         public int ScoutTrips { get; internal set; }
-        /// <summary>True once anyone has scouted it: its size is known.</summary>
-        public bool SizeKnown => ScoutTrips > 0 || Claimed;
+        /// <summary>True once scouts have been (or it's yours): its size is known.</summary>
+        public bool SizeKnown => Scouting >= ScoutStage.Glimpsed || Claimed;
         /// <summary>The story area next to town with the shanty camp (where workers come from).</summary>
         public bool IsStoryArea { get; internal set; }
 

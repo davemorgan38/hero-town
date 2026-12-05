@@ -87,6 +87,9 @@ namespace HeroTown.Simulation
         public EnemyGroup AddEnemyGroup(string name, HexMap map, HexCoord coord, params string[] enemyIds)
         {
             var group = new EnemyGroup(name, map, coord) { Id = nextId++ };
+            // Groups can only be fought once spotted: in an area scouts have already surveyed (or one without a world map, in tests) that's now.
+            var groupArea = World?.AreaOf(map);
+            group.Spotted = groupArea == null || groupArea.Claimed || groupArea.Scouting >= ScoutStage.Surveyed;
             foreach (var id in enemyIds) group.Members.Add(new EnemySpec(Content.Enemies.Get(id)));
             map.Get(coord).Enemy = group;
             EnemyGroups.Add(group);
@@ -289,7 +292,7 @@ namespace HeroTown.Simulation
         {
             if (ActiveBattle != null) return null;
             var team = heroes.Where(h => h.State == HeroState.Ready).ToList();
-            if (team.Count == 0 || !EnemyGroups.Contains(group)) return null;
+            if (team.Count == 0 || !CanFight(group)) return null;
 
             foreach (var hero in team)
             {
@@ -728,6 +731,7 @@ namespace HeroTown.Simulation
         {
             var area = World?.AreaOf(map);
             if (area != null) area.Claimed = true;
+            if (area != null) area.Scouting = ScoutStage.Mapped;
             if (map == AreaMap) AreaCleared = true;
             foreach (var tile in map.Tiles) tile.Fogged = false;
             Raise(GameEventType.AreaCleared, area, $"The mists clear. {area?.Name ?? "This area"} is yours!");

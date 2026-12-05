@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using HeroTown.Simulation;
 using UnityEngine.UIElements;
@@ -145,6 +146,20 @@ namespace HeroTown.Game.UI
                     var progress = Progress(session.TownLevelProgress);
                     progress.tooltip = session.IsMaxTownLevel ? "The town is as famous as it gets." : "Progress to the next town level";
                     section.Add(progress);
+                    body.Add(section);
+                }
+
+                // --- Ranger's Lodge: the scouts and their trips
+                if (def.Id == Ids.RangersLodge)
+                {
+                    var section = Section($"Scouts: {session.ScoutsHome} home, {session.ScoutTrips.Count} out");
+                    section.Add(Text("Workers here are your scouts. Send one from an area's panel on the World Map, or with Send a scout while you're looking at the area. " +
+                                     $"Each trip takes {session.Content.Rules.ScoutProvisions} food from the town and learns more about the area. Heroes can only fight what scouts have spotted.", "subtle"));
+                    foreach (var trip in session.ScoutTrips)
+                    {
+                        section.Add(Text($"Scouting {trip.Area.Name}: back in about {Math.Max(0f, trip.HoursLeft):0.#} game hours", "body-text"));
+                        section.Add(Progress(trip.Progress));
+                    }
                     body.Add(section);
                 }
 

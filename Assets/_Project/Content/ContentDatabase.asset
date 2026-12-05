@@ -48,12 +48,13 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a9b09dc53f0f57f4d9f457cf2bdac4cb, type: 2}
   - {fileID: 11400000, guid: 83d4232cabe78834d95a5f766e8f01ed, type: 2}
   - {fileID: 11400000, guid: b86126244f0b6134f8c1073ec023969a, type: 2}
-  - {fileID: 11400000, guid: b74d7c1cd884efd4ea9c1c130c7b3ac4, type: 2}
+  - {fileID: 11400000, guid: 37ce8ca417c7ddb46bad73892db2285f, type: 2}
   - {fileID: 11400000, guid: cbefb506426469641924584b1c488eb1, type: 2}
   - {fileID: 11400000, guid: 85dbb730668a57b439332ba9715018bc, type: 2}
   - {fileID: 11400000, guid: b2202a6e94158bf409c7024b293f112e, type: 2}
   - {fileID: 11400000, guid: e5adc44ad1d7c324a99fd713bd3232ac, type: 2}
   - {fileID: 11400000, guid: edb08240609e260498804c4de2eb57b1, type: 2}
+  - {fileID: 11400000, guid: b74d7c1cd884efd4ea9c1c130c7b3ac4, type: 2}
   - {fileID: 11400000, guid: 596bb1f55c203b24a8817494f37b514d, type: 2}
   - {fileID: 11400000, guid: 3e64bf72318f9e74eb88daa254ee63a4, type: 2}
   - {fileID: 11400000, guid: 8107a8547784cea46a25f8690368c9a4, type: 2}
@@ -155,6 +156,9 @@ MonoBehaviour:
   FastestArrivalHours: 1
   MaxHeroesInTown: 4
   ReturnChance: 0.35
+  TownLevelThresholds: 140000003200000064000000af00000013010000i
+  TownLevelStep: 100
+  MaxTownLevel: 11
   WorldRadius: 3
   WaveSize: 3
   EnemyGrowthHours: 16

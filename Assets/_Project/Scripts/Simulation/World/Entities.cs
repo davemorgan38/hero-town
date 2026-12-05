@@ -164,6 +164,8 @@ namespace HeroTown.Simulation
         public List<EnemySpec> Members { get; } = new List<EnemySpec>();
         /// <summary>True once scouted (or fought): the player can see exactly what's in it.</summary>
         public bool Revealed { get; set; }
+        /// <summary>Scouts have found it: heroes can only fight groups that have been spotted.</summary>
+        public bool Spotted { get; set; }
         /// <summary>Members gained by being left alone (capped by the rules).</summary>
         public int Grown { get; internal set; }
         /// <summary>Game hours towards the next growth.</summary>

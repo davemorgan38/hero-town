@@ -5,7 +5,7 @@ using System.Linq;
 namespace HeroTown.Simulation
 {
     /// <summary>
-    /// The world map: areas around the town, scouting parties, and undead groups that grow
+    /// The world map: areas around the town, and undead groups that grow
     /// the longer they're left alone at the edge of your land.
     /// </summary>
     public sealed partial class GameSession
@@ -17,6 +17,12 @@ namespace HeroTown.Simulation
         public void GenerateWorld(int seed)
         {
             World = WorldGenerator.Generate(this, seed, Rules.WorldRadius);
+            // Nothing out there is spotted until scouts go (groups were made before the world existed to say so)...
+            foreach (var area in World.Areas.Where(a => a != World.Home))
+                foreach (var group in GroupsIn(area)) group.Spotted = false;
+            // ...except the town's own area and The Shanty Fields, which can be seen from the town walls.
+            SetScouting(World.Home, ScoutStage.Mapped);
+            if (World.StoryArea != null) SetScouting(World.StoryArea, ScoutStage.Mapped);
             Touch();
         }
 
@@ -28,54 +34,16 @@ namespace HeroTown.Simulation
         /// <summary>The home area is always open; others must be claimed to enter, or on the frontier to look at.</summary>
         public bool CanView(Area area) => area != null && (area == World?.Home || World?.IsVisible(area) == true);
 
-        public bool CanScout(Area area) => World != null && World.IsFrontier(area);
-
-        /// <summary>The next group to fight in an area: the one players can always see, even without scouting.</summary>
+        /// <summary>The next group to fight in an area (it can only be fought once scouts have spotted it).</summary>
         public EnemyGroup NextGroup(Area area) =>
             EnemyGroups.Where(g => g.Map == area.Map).OrderBy(g => g.IsBoss).ThenBy(g => g.Id).FirstOrDefault();
 
         public IEnumerable<EnemyGroup> GroupsIn(Area area) => EnemyGroups.Where(g => g.Map == area.Map);
 
-        public float ScoutHours(Area area) => Rules.ScoutHoursPerRing * Math.Max(1, area.Ring);
-
-        /// <summary>
-        /// Sends ready heroes off to scout an area. They're away (and can't fight) until they return,
-        /// and each one uncovers a few hidden things: resources and what the undead groups are made of.
-        /// </summary>
-        public bool SendScouts(Area area, IEnumerable<Hero> heroes)
-        {
-            if (!CanScout(area)) return false;
-            var party = heroes.Where(h => h.State == HeroState.Ready).ToList();
-            if (party.Count == 0) return false;
-            foreach (var hero in party)
-            {
-                hero.State = HeroState.Scouting;
-                hero.ScoutingArea = area;
-                hero.ScoutHoursLeft = ScoutHours(area);
-                hero.Path.Clear();
-            }
-            Raise(GameEventType.ScoutsSent, area, $"{string.Join(", ", party.Select(h => h.Name))} set off to scout {area.Name}");
-            return true;
-        }
-
         void UpdateWorld(float gameHours)
         {
             if (World == null || gameHours <= 0f) return;
-
-            foreach (var hero in Heroes.Where(h => h.State == HeroState.Scouting).ToList())
-            {
-                hero.ScoutHoursLeft -= gameHours;
-                if (hero.ScoutHoursLeft > 0f) continue;
-                var area = hero.ScoutingArea;
-                hero.ScoutingArea = null;
-                hero.State = HeroState.Ready; // back in town, still up for a fight
-                PlaceInTown(hero);
-                var found = Reveal(area, Rules.RevealsPerScout);
-                area.ScoutTrips++;
-                Raise(GameEventType.ScoutsReturned, area,
-                    $"{hero.Name} is back from {area.Name} ({area.SizeName} {area.Biome}). " +
-                    (found.Count > 0 ? "Found: " + string.Join(", ", found) : "Nothing new to report."));
-            }
+            UpdateScoutTrips(gameHours);
 
             // Undead at the edge of your land gather strength the longer they're left alone.
             foreach (var group in EnemyGroups.ToList())
@@ -93,40 +61,5 @@ namespace HeroTown.Simulation
             }
         }
 
-        /// <summary>Back from an adventure: stand somewhere near the middle of town again.</summary>
-        void PlaceInTown(Hero hero)
-        {
-            var spot = HexCoord.Range(TownGatheringSpot, 1)
-                .Where(c => TownMap.TryGet(c, out var t) && t.IsWalkable)
-                .OrderBy(_ => rng.Next()).FirstOrDefault();
-            hero.Position = TownMap.Contains(spot) ? spot : TownEntrance;
-            hero.Path.Clear();
-            hero.StepProgress = 0f;
-            Touch();
-        }
-
-        /// <summary>Uncovers up to <paramref name="count"/> hidden things in an area; returns what was found.</summary>
-        List<string> Reveal(Area area, int count)
-        {
-            var hidden = area.Map.Tiles
-                .Where(t => !t.Scouted && (t.Node != null || (t.Enemy != null && !t.Enemy.Revealed)))
-                .OrderBy(_ => rng.Next()).Take(count).ToList();
-            var found = new List<string>();
-            foreach (var tile in hidden)
-            {
-                tile.Scouted = true;
-                if (tile.Enemy != null)
-                {
-                    tile.Enemy.Revealed = true;
-                    found.Add($"{tile.Enemy.Name} ({tile.Enemy.Members.Count})");
-                }
-                else if (tile.Node != null)
-                {
-                    found.Add(tile.Node.Def.Name);
-                }
-            }
-            Touch();
-            return found;
-        }
     }
 }

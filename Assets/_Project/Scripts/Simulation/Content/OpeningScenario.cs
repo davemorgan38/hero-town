@@ -30,6 +30,7 @@ namespace HeroTown.Simulation
         public const string BerryBowl = "berry_bowl";
         /// <summary>The landmark in the town square (rebuilt as the town levels up). The id predates the name.</summary>
         public const string TownLandmark = "town_statue";
+        public const string RangersLodge = "rangers_lodge";
         public const string TownGate = "town_gate";
         public const string ShantyCamp = "shanty_camp";
 

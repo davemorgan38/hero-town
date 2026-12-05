@@ -24,7 +24,7 @@ namespace HeroTown.Game
             // Serving heroes by hand, and the area next door.
             ServeTwo, ClearFirst, ServeThree, ClearLast, FindCamp,
             // With workers: getting the town to run itself.
-            BuildHome, StaffPicker, CartLemons, BuildFarm, StaffStand, FeedWorkers, StaffFruitStall, Done,
+            BuildHome, StaffPicker, CartLemons, BuildFarm, StaffStand, FeedWorkers, StaffFruitStall, ScoutWorld, Done,
         }
 
         const string Narrator = "";
@@ -246,7 +246,10 @@ namespace HeroTown.Game
                     if (Find(Ids.Forager).Any(b => b.Workers > 0) && Session.CarriedHome(Ids.Berries) > 0) GoTo(Step.StaffFruitStall);
                     break;
                 case Step.StaffFruitStall:
-                    if (Find(Ids.FruitStall).Any(b => b.Workers > 0)) GoTo(Step.Done);
+                    if (Find(Ids.FruitStall).Any(b => b.Workers > 0)) GoTo(Step.ScoutWorld);
+                    break;
+                case Step.ScoutWorld:
+                    if (Session.ScoutTrips.Any() || Session.World.Areas.Any(a => a.ScoutTrips > 0)) GoTo(Step.Done);
                     break;
             }
         }
@@ -530,11 +533,22 @@ namespace HeroTown.Game
                             .Concat(new[] { Task("Give the Fruit Stall a worker", Find(Ids.FruitStall).Any(b => b.Workers > 0)) }));
                     game.PointAt(Find(Ids.FruitStall).FirstOrDefault());
                     break;
+                case Step.ScoutWorld:
+                    hud.SetObjective("Scout the wider world",
+                        "Beyond your land, heroes can only fight the undead your scouts have found. Scouts are workers at the Ranger's Lodge; each trip takes some food from the town and learns more about an area.",
+                        () => (Find(Ids.RangersLodge).Any() ? Enumerable.Empty<ChecklistItem>() : BuildAndPlace(Ids.RangersLodge, "in town"))
+                            .Concat(new[]
+                            {
+                                Task("Give the Ranger's Lodge a worker", Session.Scouts > 0),
+                                Task("Open the World Map (M), click an area next to your land and send a scout", Session.ScoutTrips.Any() || Session.World.Areas.Any(a => a.ScoutTrips > 0)),
+                            }));
+                    game.PointAt(Find(Ids.RangersLodge).FirstOrDefault());
+                    break;
                 case Step.Done:
                     game.PointAt(null);
                     Session.EarlyArrivals = false; // from here on heroes come at the steady, review-driven pace
                     hud.SetObjective("Your town runs itself!",
-                        "Heroes now come at their own pace: more good reviews bring more of them. Open the World Map (M) to scout and fight beyond the mist, and claim areas to reach new resources.");
+                        "Heroes now come at their own pace: more good reviews bring more of them. Scout the areas beyond the mist, fight what your scouts find, and claim areas to reach new resources.");
                     break;
                 case Step.Failed:
                     hud.SetObjective("Try again", "Restarting the opening...");

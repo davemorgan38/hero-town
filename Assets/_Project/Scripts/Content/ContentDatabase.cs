@@ -58,6 +58,8 @@ namespace HeroTown.Content
         public float ScoutHoursPerRing = 2f;
         [BoxGroup("World"), MinValue(1), Tooltip("Hidden things each scout uncovers per trip.")]
         public int RevealsPerScout = 3;
+        [BoxGroup("World"), MinValue(0), Tooltip("Food from the town each scout takes on a trip.")]
+        public int ScoutProvisions = 1;
         [BoxGroup("World"), Range(0f, 1f), Tooltip("Heroes below this share of their HP after a fight want healing.")]
         public float InjuredBelow = 0.6f;
 
@@ -130,6 +132,7 @@ namespace HeroTown.Content
                 EnemyGrowthMax = EnemyGrowthMax,
                 ScoutHoursPerRing = ScoutHoursPerRing,
                 RevealsPerScout = RevealsPerScout,
+                ScoutProvisions = ScoutProvisions,
                 InjuredBelow = InjuredBelow,
             };
             return db;

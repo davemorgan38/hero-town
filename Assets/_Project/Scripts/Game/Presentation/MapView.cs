@@ -205,11 +205,10 @@ namespace HeroTown.Game
             }
 
             // Enemy groups are always visible, even in the mist. Rebuild when membership changes (risen heroes).
-            // Out in unclaimed land you always see the next group; scouting reveals the rest.
+            // Out in unclaimed land you only see the groups your scouts have spotted.
             var area = session.AreaOf(map);
-            var next = area == null ? null : session.NextGroup(area);
             var liveGroups = new HashSet<EnemyGroup>(session.EnemyGroups.Where(g => g.Map == map
-                && (area == null || area.Claimed || g == next || g.Revealed || area == session.World?.Home)));
+                && (area == null || area.Claimed || g.Spotted || area == session.World?.Home)));
             foreach (var group in liveGroups)
             {
                 if (entities.TryGetValue(group, out var existing) && existing.transform.childCount == Mathf.Min(group.Members.Count, 4) + 1)

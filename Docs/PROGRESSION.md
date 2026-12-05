@@ -98,6 +98,20 @@ Each area's knowledge goes up a stage with each trip:
   town's own area and The Shanty Fields can be seen from the town walls (scouted from the start). Scouting
   is first needed when the wider world opens up, and the tutorial step there introduces the Ranger's Lodge.
 
+### Built so far
+- **Built:** the Ranger's Lodge, a town building (8 wood and 2 stone, 2 scout slots, available once workers
+  are). Each trip takes one scout and 1 food from the town (Scout Provisions in the Content Database) and
+  lasts 2 game hours per ring of distance. When the scout gets back the area moves up a stage:
+  - Glimpsed spots the next group.
+  - Surveyed spots and reveals every group, and shows every resource through the mist.
+  - Mapped is the top stage.
+- Heroes can only fight spotted groups, and only spotted groups show on the map. Heroes no longer scout.
+- The town's area and The Shanty Fields start mapped, and claiming an area maps it.
+- The area panel shows the stage, scouts on the way and why a scout can't go; the lodge's panel shows each
+  trip. A new last step in the tutorial builds the lodge and sends a first scout.
+- **Not built yet:** lodge levels and trip focus, entry items for gated biomes (and the mist recolouring),
+  and hidden extras at Mapped.
+
 ## Resting heroes
 
 ### The Inn

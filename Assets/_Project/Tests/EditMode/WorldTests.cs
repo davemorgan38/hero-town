@@ -27,7 +27,7 @@ namespace HeroTown.Tests
         Area Home => session.World.Home;
         Area Frontier() => session.World.Areas.Where(a => a.Ring == 1).OrderBy(a => a.Name).First();
 
-        /// <summary>A hero whose arrival need (a lemonade) is met, so they're ready to fight or scout.</summary>
+        /// <summary>A hero whose arrival need (a lemonade) is met, so they're ready to fight.</summary>
         Hero ReadyHero(string heroClass = "Fighter", float lootChance = 0f, int hp = 0)
         {
             var heroClassDef = content.HeroClasses.All.First(c => c.Name == heroClass);
@@ -91,25 +91,8 @@ namespace HeroTown.Tests
             Assert.That(session.CanView(next), Is.False);
             session.ClaimArea(Home);
             Assert.That(session.CanView(next), Is.True);
-            Assert.That(session.CanScout(next), Is.True);
+            Assert.That(session.World.IsFrontier(next), Is.True);
             Assert.That(session.World.Areas.Where(a => a.Ring == 2).Any(session.CanView), Is.False, "only areas next to yours");
-        }
-
-        [Test]
-        public void Scouts_AreAwayForAWhile_ThenRevealWhatsThere()
-        {
-            session.ClaimArea(Home);
-            var area = Frontier();
-            var hero = ReadyHero();
-            Assert.That(session.SendScouts(area, new[] { hero }), Is.True);
-            Assert.That(hero.State, Is.EqualTo(HeroState.Scouting));
-            Assert.That(session.StartBattle(session.NextGroup(area), new[] { hero }), Is.Null, "can't fight while away");
-
-            Run(session.ScoutHours(area) * 60f + 2f);
-            Assert.That(hero.State, Is.EqualTo(HeroState.Ready), "back and still up for a fight");
-            Assert.That(area.ScoutTrips, Is.EqualTo(1));
-            Assert.That(area.SizeKnown, Is.True);
-            Assert.That(area.Map.Tiles.Count(t => t.Scouted), Is.GreaterThan(0));
         }
 
         [Test]
@@ -158,6 +141,7 @@ namespace HeroTown.Tests
         {
             session.ClaimArea(Home);
             var area = Frontier();
+            session.SetScouting(area, ScoutStage.Surveyed); // scouts have found every group
             foreach (var group in session.GroupsIn(area).ToList())
             {
                 group.Members.Clear();
