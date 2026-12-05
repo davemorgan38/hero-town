@@ -3,6 +3,8 @@
 Living record of decisions made on top of the original concept notes
 (`C:\Users\davem\Projects\hero town.txt`). Update as things change.
 
+The plan for progression (town levels, equipment and the biome ladder) is in `Docs/PROGRESSION.md`.
+
 ## Platform & tech
 - PC / Steam. Unity 6.6 (6000.6.10f1), URP, 3D models with a fixed isometric camera.
 - Art: KayKit low-poly family (Medieval Hexagon, Adventurers, Skeletons, Forest Nature, Resource Bits; maybe Fantasy Weapons Bits). Do not mix in other art styles.
