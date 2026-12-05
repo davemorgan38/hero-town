@@ -1703,3 +1703,23 @@
     border-color: rgb(220, 160, 40);
     background-color: rgb(250, 238, 200);
 }
+
+/* Town level in the top bar: the level, and a bar towards the next one (no numbers). */
+.town-level {
+    flex-shrink: 0;
+    width: 96px;
+    margin-right: 18px;
+    justify-content: center;
+}
+
+.town-level__label {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(255, 214, 90);
+    -unity-text-align: middle-center;
+}
+
+.town-level__bar {
+    height: 8px;
+    margin: 3px 0 0 0;
+}

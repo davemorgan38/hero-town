@@ -126,6 +126,11 @@ namespace HeroTown.Simulation
         /// <summary>Game hours for a new worker to move into an empty bed.</summary>
         public float WorkerArrivalHours { get; set; } = 1f;
 
+        /// <summary>Town score needed for each town level from 2 up (cumulative). Past the end of the list, each level needs <see cref="TownLevelStep"/> more.</summary>
+        public int[] TownLevelThresholds { get; set; } = { 20, 50, 100, 175, 275 };
+        public int TownLevelStep { get; set; } = 100;
+        public int MaxTownLevel { get; set; } = 11;
+
         /// <summary>Game hours between hero arrivals at an average (3-star) reputation.</summary>
         public float HeroArrivalHours { get; set; } = 2f;
         /// <summary>After the tutorial: the longest wait for a hero (with no reviews yet).</summary>

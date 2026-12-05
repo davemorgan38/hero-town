@@ -31,7 +31,7 @@ namespace HeroTown.Tests
         Hero ReadyHero(string heroClass = "Fighter", float lootChance = 0f, int hp = 0)
         {
             var heroClassDef = content.HeroClasses.All.First(c => c.Name == heroClass);
-            var def = HeroGenerator.Generate(content, new Random(5), 3f, 0, $"test_{heroClass}_{session.Heroes.Count}");
+            var def = HeroGenerator.Generate(content, new Random(5), 1, $"test_{heroClass}_{session.Heroes.Count}");
             def.HeroClass = heroClass;
             def.CardIds = heroClassDef.CardIds;
             def.Needs = new[] { NeedType.Thirst };

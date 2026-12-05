@@ -183,9 +183,12 @@ namespace HeroTown.Simulation
         public string HeroName { get; }
         public int Stars { get; }
         public string Text { get; }
+        /// <summary>The reviewer's level: stronger heroes' reviews count for more towards the town level.</summary>
+        public int HeroLevel { get; }
 
-        public Review(string heroName, int stars, string text)
+        public Review(string heroName, int stars, string text, int heroLevel = 1)
         {
+            HeroLevel = System.Math.Max(1, heroLevel);
             HeroName = heroName;
             Stars = stars;
             Text = text;

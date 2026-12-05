@@ -33,6 +33,9 @@ namespace HeroTown.Game.UI
         bool pathToolOn;
         const string PathHint = "Path tool: click or drag to lay paths (1 wood each, from your cards or the town). Right-click to remove. Esc or R to finish.";
         readonly Label workers;
+        readonly Label townLevel;
+        readonly VisualElement townLevelBar;
+        readonly VisualElement townLevelBox;
         readonly TownStockBar stockBar;
         readonly Label toolHint;
         readonly VisualElement objective;
@@ -98,10 +101,15 @@ namespace HeroTown.Game.UI
             pathsButton = Btn("Paths", () => PathToolToggled?.Invoke(), "btn btn--secondary");
             reviewsButton = Btn("Reviews", () => ReviewsClicked?.Invoke(), "btn btn--secondary");
             workers = Text("", "top-bar__item");
+            // Town level, with a bar towards the next one. The score behind it stays hidden.
+            townLevel = Text("", "town-level__label");
+            townLevelBar = Progress(0f, "town-level__bar");
+            townLevelBox = El("town-level", townLevel, townLevelBar);
+            townLevelBox.tooltip = "Good reviews raise the town level, and reviews from stronger heroes count for more. Higher levels attract stronger heroes.";
             stockBar = new TownStockBar(session);
             stockBar.OpenTownClicked += () => TownStockClicked?.Invoke();
             // No title text: the town stock needs the room.
-            root.Add(El("top-bar", clock, gold, workers, stockBar.Root, status,
+            root.Add(El("top-bar", clock, townLevelBox, gold, workers, stockBar.Root, status,
                 El("top-bar__spacer"), locationLabel, areaInfoButton, scoutButton, reviewsButton, pathsButton, worldButton, viewButton, pauseButton));
 
             Button ViewBtn(string label, string tip, Action click)
@@ -307,6 +315,8 @@ namespace HeroTown.Game.UI
             gold.text = $"{session.Gold} gold";
             status.text = session.AreaCleared ? $"Areas held: {session.World?.Areas.Count(a => a.Claimed) ?? 1}" : $"Undead nearby: {session.EnemyGroups.Count(g => g.Map == session.AreaMap)}";
             pauseButton.text = session.Clock.Paused ? "Resume" : "Pause";
+            townLevel.text = $"TOWN LV {session.TownLevel}";
+            SetProgress(townLevelBar, session.TownLevelProgress);
             workers.text = session.WorkerCapacity == 0 ? string.Empty : $"Workers {session.Workers} ({session.FreeWorkers} carrying)";
             reviewsButton.text = session.Reviews.Count == 0 ? "Reviews" : $"Reviews {session.Rating:0.0}/5";
             workers.EnableInClassList("missing", session.UnpaidStrikes > 0);

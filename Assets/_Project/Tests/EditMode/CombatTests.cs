@@ -619,7 +619,7 @@ namespace HeroTown.Tests
         Hero[] Brannoc(Random _) => new[] { new Hero(content.Heroes.Get(Ids.Brannoc), HexCoord.Zero) };
 
         Func<Random, Hero[]> RandomHeroes(int count) => rng =>
-            Enumerable.Range(0, count).Select(i => new Hero(HeroGenerator.Generate(content, rng, 3f, 0, $"h{i}"), HexCoord.Zero)).ToArray();
+            Enumerable.Range(0, count).Select(i => new Hero(HeroGenerator.Generate(content, rng, 1, $"h{i}"), HexCoord.Zero)).ToArray();
 
         [Test]
         public void Balance_TheFirstSkeleton_IsBeatenWithCards_ButNotWithout()

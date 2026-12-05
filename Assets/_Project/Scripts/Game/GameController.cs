@@ -947,6 +947,9 @@ namespace HeroTown.Game
                 case GameEventType.Payday:
                     Hud.Toast(e.Message);
                     break;
+                case GameEventType.TownLevelUp:
+                    Hud.Toast(e.Message, seconds: 10f);
+                    break;
                 case GameEventType.SpeciesUnlocked:
                     Hud.Toast(e.Message, seconds: 8f);
                     break;

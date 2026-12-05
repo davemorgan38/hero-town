@@ -153,8 +153,15 @@ namespace HeroTown.Game
 
             foreach (var building in session.Buildings.Where(b => b.Map == map))
             {
-                if (entities.ContainsKey(building)) continue;
-                var go = Visual(building.Def.Id, () => Placeholders.Building(building.Def.Id, transform));
+                // Some buildings change model as the town levels up (the landmark in the square).
+                string key = ModelKey(building);
+                if (entities.TryGetValue(building, out var built))
+                {
+                    if (buildingModels.TryGetValue(building, out var builtKey) && builtKey == key) continue;
+                    Destroy(built);
+                }
+                buildingModels[building] = key;
+                var go = Visual(key, () => Placeholders.Building(building.Def.Id, transform));
                 Place(go, building.Coord, building);
                 entities[building] = go;
                 Punch.On(go);
@@ -398,6 +405,19 @@ namespace HeroTown.Game
                 Destroy(carters[gone]);
                 carters.Remove(gone);
             }
+        }
+
+        readonly Dictionary<Building, string> buildingModels = new Dictionary<Building, string>();
+
+        /// <summary>The building's model key: its own, or the one for the highest town level reached that has one.</summary>
+        string ModelKey(Building building)
+        {
+            for (int level = session.TownLevel; level >= 2; level--)
+            {
+                string key = building.Def.Id + "#L" + level;
+                if (prefabFor?.Invoke(key) != null) return key;
+            }
+            return building.Def.Id;
         }
 
         /// <summary>Buildings face one of six directions (a hex side each); step 0 faces the default camera.</summary>

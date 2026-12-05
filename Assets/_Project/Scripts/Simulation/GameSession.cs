@@ -685,7 +685,7 @@ namespace HeroTown.Simulation
 
         void LeaveTown(Hero hero, int stars, string reviewText)
         {
-            if (stars > 0 && reviewText != null) PostReview(new Review(hero.Name, stars, reviewText));
+            if (stars > 0 && reviewText != null) PostReview(new Review(hero.Name, stars, reviewText, hero.Level));
             hero.TargetBuilding = null;
             hero.State = HeroState.Leaving;
             if (!SetPath(hero, TownEntrance)) hero.State = HeroState.Gone;
