@@ -158,8 +158,9 @@ namespace HeroTown.Tests
         public void HurtHeroes_BuyAPotion_ThenLeaveAndReview()
         {
             var apothecary = PlaceTownBuilding(Ids.Apothecary, new HexCoord(-2, 1));
-            apothecary.Output.Add(Ids.HealingPotion, 1);
+            apothecary.Output.Add(Ids.HealingPotion, 2); // one to carry into the fight, one for afterwards
             var hero = ReadyHero(hp: 20);
+            Assert.That(hero.Consumable, Is.EqualTo(Ids.HealingPotion), "ready heroes pick up a potion for the fight");
             // A one-hit wonder: it strikes first for 10-14, then falls to the hero's own attack.
             var brute = content.Enemies.Add(new EnemyDef
             {

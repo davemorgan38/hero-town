@@ -172,6 +172,9 @@ namespace HeroTown.Game.UI
                 case BattleEventType.EnergyGained:
                     Float(e.Target, $"+{e.Amount} energy", "float--block");
                     return 0.25f;
+                case BattleEventType.PotionDrunk:
+                    Float(e.Target, "Potion!", "float--block");
+                    return 0.3f;
                 case BattleEventType.Encored:
                     Float(e.Target, "Encore!", "float--combo");
                     return 0.3f;
@@ -327,8 +330,27 @@ namespace HeroTown.Game.UI
             }
             else if (unit.IsHero && alive)
             {
-                string reach = unit.CanReach ? $"Own attack {unit.Attack}-{unit.Attack + 1} {unit.AttackType}" : "Can't reach from the back row";
+                int attack = unit.Attack + unit.WeaponBonus;
+                string reach = unit.CanReach ? $"Own attack {attack}-{attack + 1} {unit.AttackType}" : "Can't reach from the back row";
                 plate.Add(Text($"{reach}   ·   {unit.Row} row   ·   Speed {unit.Speed}", "unit__info"));
+
+                // Gear: what it adds, and the potion they carried in.
+                var gear = El("row unit__gear");
+                var hero = unit.Hero;
+                var armour = Chip($"{hero.ArmourName} {Gear.Roman(hero.ArmourTier)}",
+                    unit.ArmourBlock > 0 ? $"Armour: {unit.ArmourBlock} block at the start of every round." : "Basic armour: no extra block.", "chip--trait");
+                var weapon = Chip($"{hero.WeaponName} {Gear.Roman(hero.WeaponTier)}",
+                    unit.WeaponBonus > 0 ? $"Weapon: +{unit.WeaponBonus} damage on this hero's cards and own attack." : "Basic weapon: no extra damage.", "chip--trait");
+                gear.Add(armour);
+                gear.Add(weapon);
+                if (unit.Potion != null)
+                {
+                    var drink = Btn($"Drink potion (+{battle.Content.Rules.PotionHeal} HP)", () => UsePotion(unit), "btn unit__potion");
+                    drink.tooltip = unit.Hp < unit.MaxHp ? "Once this fight, on this hero only. Costs no energy." : "They're unhurt: save it for when they need it.";
+                    drink.SetEnabled(!Busy && battle.CanUsePotion(unit));
+                    gear.Add(drink);
+                }
+                plate.Add(gear);
             }
             foreach (var f in floats) plate.Add(f);
         }
@@ -667,6 +689,15 @@ namespace HeroTown.Game.UI
                 return;
             }
             PlayOn(card, null);
+        }
+
+        /// <summary>Same as the hero's Drink potion button.</summary>
+        public void UsePotion(CombatUnit hero)
+        {
+            if (Busy || !battle.UsePotion(hero)) return;
+            wait = 0f;
+            RebuildActions();
+            foreach (var unit in plates.Keys.ToList()) RefreshPlate(unit);
         }
 
         void PlayOn(CardInstance card, CombatUnit target)

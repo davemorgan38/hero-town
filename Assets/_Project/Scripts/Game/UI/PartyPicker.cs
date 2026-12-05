@@ -119,6 +119,7 @@ namespace HeroTown.Game.UI
                 Text($"Lv {hero.Level} {def.Species} {def.HeroClass}", "party__hero-sub"),
                 Text($"HP {def.MaxHp}   ·   {def.PreferredRow} row   ·   Speed {def.Speed}", "party__hero-stat"),
                 Text($"Own attack {def.Attack}-{def.Attack + 1} {def.AttackType}", "party__hero-stat"),
+                Text($"{hero.WeaponName} {Gear.Roman(hero.WeaponTier)}   ·   {hero.ArmourName} {Gear.Roman(hero.ArmourTier)}" + (hero.Consumable != null ? "   ·   potion" : string.Empty), "party__hero-stat"),
                 Text(deck, "party__hero-deck"));
             var signature = Panels.SignatureText(session, def, brief: true);
             if (signature != null)

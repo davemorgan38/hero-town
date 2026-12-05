@@ -154,6 +154,14 @@ namespace HeroTown.Game.UI
             fight.tooltip = fought ? "Has had their fight" : hero.State == HeroState.Ready ? "Ready: send them to fight" : "Fights once their needs are met";
             chips.Add(fight);
             if (fought) foreach (var need in hero.Needs) Need(need);
+            // Upgrades they're hoping for: worth meeting, but they'll fight without them.
+            foreach (var want in hero.GearWants)
+            {
+                var chip = Text((want.Slot == GearSlot.Armour ? "ARMOUR" : "WEAPON") + (want.Met ? " ok" : "?"),
+                    "roster__need roster__need--want" + (want.Met ? " roster__need--met" : string.Empty));
+                chip.tooltip = want.Met ? $"Bought {want.Describe}" : $"Hoping for {want.Describe}. They'll still fight without it, but it costs the town in their review.";
+                chips.Add(chip);
+            }
             return chips;
         }
 

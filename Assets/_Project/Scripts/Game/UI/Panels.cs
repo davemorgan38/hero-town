@@ -135,6 +135,15 @@ namespace HeroTown.Game.UI
             return brief ? $"Signature: {card.Name} ({species.TwistName})" : $"Signature: {card.Name}. {species.Name} {species.TwistName}: {species.TwistText}";
         }
 
+        /// <summary>"Gear: Copper sword (II), Rags (I), carrying a Healing Potion. Hoping for better armour."</summary>
+        public static string GearText(GameSession session, Hero hero)
+        {
+            string potion = hero.Consumable != null && session.Content.Items.TryGet(hero.Consumable, out var item) ? $", carrying a {item.Name}" : string.Empty;
+            var wants = hero.GearWants.Where(w => !w.Met).Select(w => w.Describe).ToList();
+            return $"Gear: {hero.WeaponName} ({Gear.Roman(hero.WeaponTier)}), {hero.ArmourName} ({Gear.Roman(hero.ArmourTier)}){potion}. Best they can use: tier {Gear.Roman(hero.MaxGearTier)}." +
+                   (wants.Count > 0 ? $" Hoping for {string.Join(" and ", wants)}." : string.Empty);
+        }
+
         public static void OpenHero(ModalHost modal, GameSession session, Hero hero)
         {
             var needs = El();
@@ -144,6 +153,7 @@ namespace HeroTown.Game.UI
             modal.Open(ModalHost.Frame(hero.Name, modal.Close,
                     Text($"Level {hero.Level} {hero.Def.Species} {hero.Def.HeroClass}" + (hero.Visits > 1 ? $" (visit {hero.Visits})" : string.Empty), "subtle"),
                     Text($"HP {hero.Def.MaxHp}   Own attack {hero.Def.Attack}-{hero.Def.Attack + 1} {hero.Def.AttackType}   Speed {hero.Def.Speed}   Row: {hero.Def.PreferredRow}", "subtle"),
+                    Text(GearText(session, hero), "body-text"),
                     Text("Cards: " + DeckText(session, hero), "subtle"),
                     Text(SignatureText(session, hero.Def) ?? string.Empty, "body-text"),
                     state, gold, Text("Patience", "subtle"), patience, Text("Their visit", "unit__name"), needs),

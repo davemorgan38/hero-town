@@ -31,6 +31,12 @@ namespace HeroTown.Simulation
         public int Price { get; set; }
         /// <summary>1 = basic (a berry bowl). Higher-level heroes expect better and mark you down for less.</summary>
         public int Quality { get; set; } = 1;
+        /// <summary>Equipment: which slot it fills (armour or weapon), null for anything else.</summary>
+        public GearSlot? Slot { get; set; }
+        /// <summary>Equipment tier, 1-5.</summary>
+        public int Tier { get; set; } = 1;
+        /// <summary>Weapons: the family it belongs to (blades, bows...).</summary>
+        public WeaponFamily Family { get; set; }
 
         /// <summary>The need this item meets, if any: drinks quench thirst, food sates hunger, potions heal...</summary>
         public NeedType? Satisfies
@@ -156,6 +162,15 @@ namespace HeroTown.Simulation
         public float ScoutHoursPerRing { get; set; } = 2f;
         /// <summary>Points of interest each scout uncovers per trip.</summary>
         public int RevealsPerScout { get; set; } = 3;
+        /// <summary>Chance, per slot below the best tier a hero can use, that they arrive wanting an upgrade.</summary>
+        public float GearWantChance { get; set; } = 0.4f;
+        /// <summary>Block each round per armour tier above I.</summary>
+        public int ArmourBlockPerTier { get; set; } = 2;
+        /// <summary>Extra damage on the hero's cards (and own attack) per weapon tier above I.</summary>
+        public int WeaponDamagePerTier { get; set; } = 1;
+        /// <summary>HP a healing potion gives back in battle.</summary>
+        public int PotionHeal { get; set; } = 8;
+
         /// <summary>Food from the town each scout takes on a trip.</summary>
         public int ScoutProvisions { get; set; } = 1;
         /// <summary>Heroes below this fraction of their HP after a fight want healing.</summary>
@@ -300,6 +315,11 @@ namespace HeroTown.Simulation
         public CombatRow PreferredRow { get; set; }
         /// <summary>What the hero must have met before they'll fight (any item meeting the need will do).</summary>
         public NeedType[] Needs { get; set; } = Array.Empty<NeedType>();
+        /// <summary>Tier (1-5) of the armour and weapon they arrive with.</summary>
+        public int ArmourTier { get; set; } = 1;
+        public int WeaponTier { get; set; } = 1;
+        /// <summary>Upgrades they arrive hoping for (only ever below the best tier their level allows).</summary>
+        public GearSlot[] GearWants { get; set; } = Array.Empty<GearSlot>();
         /// <summary>Lowest item quality the hero is happy with; less still meets the need but costs stars.</summary>
         public int ExpectedQuality => 1 + (Level - 1) / 3;
         public int Gold { get; set; } = 10;
