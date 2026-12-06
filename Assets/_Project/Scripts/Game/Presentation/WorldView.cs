@@ -88,8 +88,11 @@ namespace HeroTown.Game
                 if (!shown) continue;
                 bool known = area == world.Home || world.IsVisible(area);
                 bool frontier = world.IsFrontier(area);
-                var colour = known ? BiomeColour(area.Biome) : Placeholders.Fog;
-                if (frontier) colour = Color.Lerp(colour, Placeholders.Fog, 0.35f);
+                // The Dark Forest shows through black mist until it's yours: you'll need lanterns to go in.
+                bool dark = !area.Claimed && Biomes.EntryItem(area.Biome) != null;
+                var fog = dark ? Color.Lerp(Placeholders.Fog, Color.black, 0.75f) : Placeholders.Fog;
+                var colour = known ? BiomeColour(area.Biome) : fog;
+                if (frontier) colour = Color.Lerp(colour, fog, 0.35f);
                 visual.Renderer.sharedMaterial = Placeholders.Mat(colour);
 
                 int groups = session.KnownGroupsIn(area).Count();
@@ -110,7 +113,7 @@ namespace HeroTown.Game
 
             if (!known)
             {
-                Placeholders.Mist(t, area.WorldCoord.GetHashCode()).transform.localScale = Vector3.one * 1.1f;
+                Placeholders.Mist(t, area.WorldCoord.GetHashCode(), area.Biome).transform.localScale = Vector3.one * 1.1f;
                 return root;
             }
 
@@ -156,7 +159,7 @@ namespace HeroTown.Game
 
             if (frontier)
             {
-                var mist = Placeholders.Mist(t, area.WorldCoord.GetHashCode());
+                var mist = Placeholders.Mist(t, area.WorldCoord.GetHashCode(), area.Biome);
                 mist.transform.localScale = new Vector3(1f, 0.5f, 1f);
                 if (groups > 0)
                 {

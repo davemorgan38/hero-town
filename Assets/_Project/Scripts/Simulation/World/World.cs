@@ -26,6 +26,12 @@ namespace HeroTown.Simulation
                 default: return 1;
             }
         }
+
+        /// <summary>
+        /// What scouts and heroes must carry to go in (one each, used up), or null if anyone can. Made from what the
+        /// biome before gives: lanterns for the Dark Forest. Later biomes get theirs as they're built.
+        /// </summary>
+        public static string EntryItem(Biome biome) => biome == Biome.DarkForest ? Ids.Lantern : null;
     }
 
     /// <summary>How much scouts have learned about an area. Each trip moves it up a stage.</summary>

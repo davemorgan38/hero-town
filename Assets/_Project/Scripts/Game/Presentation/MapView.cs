@@ -126,7 +126,7 @@ namespace HeroTown.Game
 
                 if (tile.Fogged && visual.Mist == null)
                 {
-                    visual.Mist = Placeholders.Mist(visual.Go.transform, tile.Coord.GetHashCode());
+                    visual.Mist = Placeholders.Mist(visual.Go.transform, tile.Coord.GetHashCode(), Biome);
                 }
                 else if (!tile.Fogged && visual.Mist != null)
                 {

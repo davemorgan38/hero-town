@@ -31,8 +31,18 @@ namespace HeroTown.Simulation
             }
         }
 
-        /// <summary>Going into an area: the first visit to a biome brings word to the species that live there.</summary>
+        /// <summary>
+        /// Going into an area: the first visit to a biome brings word to the species that live there. Looking into a
+        /// gated biome (the Dark Forest without lanterns) doesn't count; a scout or a party going in does.
+        /// </summary>
         public void VisitArea(Area area)
+        {
+            if (area == null || EntryItem(area) != null) return;
+            Reached(area);
+        }
+
+        /// <summary>Someone from town has really been there (a scout, or heroes fighting).</summary>
+        void Reached(Area area)
         {
             if (area == null) return;
             foreach (var species in Content.Species.All.Where(s => s.Unlock == SpeciesUnlock.Biome && s.UnlockBiome == area.Biome))

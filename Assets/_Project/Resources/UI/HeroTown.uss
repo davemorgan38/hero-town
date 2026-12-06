@@ -316,6 +316,7 @@
 }
 
 .ok { color: rgb(150, 220, 120); }
+.warning { color: rgb(240, 170, 90); white-space: normal; }
 .missing { color: rgb(240, 120, 100); }
 
 .progress {

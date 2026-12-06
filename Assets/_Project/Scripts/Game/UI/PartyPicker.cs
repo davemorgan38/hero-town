@@ -17,6 +17,7 @@ namespace HeroTown.Game.UI
 
         readonly GameSession session;
         readonly Action<Hero[]> fight;
+        readonly EnemyGroup group;
         readonly Hero[] party = new Hero[Slots];
         readonly VisualElement frame;
         readonly VisualElement slotsRow = El("party__slots");
@@ -36,6 +37,7 @@ namespace HeroTown.Game.UI
         {
             this.session = session;
             this.fight = fight;
+            this.group = group;
 
             var enemies = El("party__enemies");
             foreach (var spec in group.Members) enemies.Add(EnemyCard(spec));
@@ -102,11 +104,15 @@ namespace HeroTown.Game.UI
             else if (waiting.Count == 0) roster.Add(Text("Everyone ready is in the party.", "subtle"));
 
             int count = Team().Length;
-            fightButton.SetEnabled(count > 0);
-            fightButton.text = count == 0 ? "Choose heroes" : "Fight!";
-            partyInfo.text = count == 0
+            // Gated biomes (the Dark Forest): every hero going in uses up an entry item.
+            string gate = session.FightProblem(group, Math.Max(1, count));
+            string item = session.EntryItem(session.AreaOf(group.Map));
+            fightButton.SetEnabled(count > 0 && gate == null);
+            fightButton.text = count == 0 ? "Choose heroes" : gate != null ? "Need " + session.Content.ItemName(item).ToLowerInvariant() + "s" : "Fight!";
+            partyInfo.text = gate ?? (count == 0
                 ? "Each hero brings their cards and an extra point of energy."
-                : $"Each round: {Math.Min(5, 2 + count)} energy and {Math.Min(7, 3 + count)} cards, from a deck of {Team().Sum(h => h.Def.CardIds.Length)}.";
+                : $"Each round: {Math.Min(5, 2 + count)} energy and {Math.Min(7, 3 + count)} cards, from a deck of {Team().Sum(h => h.Def.CardIds.Length)}.")
+                + (gate == null && item != null ? $" Each hero uses up a {session.Content.ItemName(item).ToLowerInvariant()} going in (you have {session.EntryItemsHeld(item)})." : string.Empty);
         }
 
         VisualElement HeroCard(Hero hero)
