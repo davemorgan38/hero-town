@@ -85,7 +85,8 @@ namespace HeroTown.Game.UI
                         if (group == next)
                         {
                             var fightButton = Btn("Fight", () => fight(group));
-                            fightButton.SetEnabled(session.ReadyHeroes.Any() && session.CanFight(group));
+                            fightButton.SetEnabled(session.ReadyHeroes.Any() && session.CanFight(group) && session.FightProblem(group, 1) == null);
+                            fightButton.tooltip = session.FightProblem(group, 1);
                             row.Add(fightButton);
                         }
                         body.Add(row);
@@ -95,6 +96,16 @@ namespace HeroTown.Game.UI
                         body.Add(Text(area.Scouting == ScoutStage.Unknown ? "Unknown. Send a scout to find the undead before you can fight them."
                             : next != null && !next.Spotted ? $"About {groups.Count} group(s) here. Scout again to spot the next one."
                             : $"About {unseen} more group(s) the scouts haven't spotted yet.", "subtle"));
+                }
+
+                // A gated biome: say what it takes to go in, and whether you have it.
+                string entry = session.EntryItem(area);
+                if (entry != null)
+                {
+                    string name = session.Content.ItemName(entry).ToLowerInvariant();
+                    string gate = session.GateProblem(area, 1, "A scout");
+                    body.Add(Text(gate ?? $"Every scout and every hero going in uses up a {name}. You have {session.EntryItemsHeld(entry)}.",
+                        gate != null ? "warning" : "subtle"));
                 }
 
                 var actions = El("row");

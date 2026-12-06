@@ -54,7 +54,7 @@ namespace HeroTown.Simulation
             if (Scouts == 0) return "The Ranger's Lodge needs a worker: workers there are your scouts.";
             if (ScoutsHome == 0) return "Every scout is out on a trip.";
             if (FoodInTownStock() < Rules.ScoutProvisions) return $"A scout needs {Rules.ScoutProvisions} food from the town for the trip.";
-            return null;
+            return GateProblem(area, 1, "Your scout");
         }
 
         public bool CanSendScout(Area area) => ScoutProblem(area) == null;
@@ -64,6 +64,7 @@ namespace HeroTown.Simulation
         {
             if (!CanSendScout(area)) return false;
             EatFood(Rules.ScoutProvisions);
+            PayEntry(area, 1);
             scoutTrips.Add(new ScoutTrip(area, ScoutHours(area)));
             Raise(GameEventType.ScoutsSent, area, $"A scout sets off for {area.Name}. Back in about {ScoutHours(area):0} game hours.");
             Touch();
@@ -85,6 +86,7 @@ namespace HeroTown.Simulation
         void ScoutReturned(Area area)
         {
             area.ScoutTrips++;
+            Reached(area);
             var before = area.Scouting;
             if (!area.Claimed && area.Scouting < ScoutStage.Mapped) SetScouting(area, area.Scouting + 1);
             Raise(GameEventType.ScoutsReturned, area, $"A scout is back from {area.Name}. {Report(area, before)}");

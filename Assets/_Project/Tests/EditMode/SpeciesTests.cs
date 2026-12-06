@@ -110,16 +110,17 @@ namespace HeroTown.Tests
         public void VisitingABiome_ForTheFirstTime_BringsItsSpecies()
         {
             var session = OpeningScenario.CreateSession(content);
-            var forest = session.World.Areas.First(a => a.Biome == Biome.DarkForest);
-            var sylvan = content.SpeciesNamed("Sylvan");
-            Assert.That(session.IsSpeciesUnlocked(sylvan), Is.False);
+            // An ungated biome: looking into the Dark Forest without lanterns doesn't count (see DarkForestGateTests).
+            var mountains = session.World.Areas.First(a => a.Biome == Biome.Mountains);
+            var minotaur = content.SpeciesNamed("Minotaur");
+            Assert.That(session.IsSpeciesUnlocked(minotaur), Is.False);
             var events = new List<GameEvent>();
             session.EventRaised += events.Add;
-            session.VisitArea(forest);
-            session.VisitArea(forest);
-            Assert.That(session.IsSpeciesUnlocked(sylvan), Is.True);
-            Assert.That(events.Count(e => e.Type == GameEventType.SpeciesUnlocked), Is.EqualTo(1), "only the first visit");
-            Assert.That(session.UnlockedSpecies.Select(s => s.Name), Has.Member("Sylvan"));
+            session.VisitArea(mountains);
+            session.VisitArea(mountains);
+            Assert.That(session.IsSpeciesUnlocked(minotaur), Is.True);
+            Assert.That(events.Count(e => e.Type == GameEventType.SpeciesUnlocked && e.Subject == minotaur), Is.EqualTo(1), "only the first visit");
+            Assert.That(session.UnlockedSpecies.Select(s => s.Name), Has.Member("Minotaur"));
         }
 
         // ---------- twists ----------

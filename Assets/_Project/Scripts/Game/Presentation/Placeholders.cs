@@ -398,11 +398,14 @@ namespace HeroTown.Game
         }
 
         /// <summary>Low-poly mist puffs that sit on fogged tiles.</summary>
-        public static GameObject Mist(Transform parent, int seed)
+        /// <summary>Mist colour: ordinary white mist, or black over the Dark Forest (too dark to go in without a lantern).</summary>
+        public static Color MistColour(Biome biome) => biome == Biome.DarkForest ? new Color(0.1f, 0.1f, 0.12f) : new Color(0.86f, 0.88f, 0.92f);
+
+        public static GameObject Mist(Transform parent, int seed, Biome biome = Biome.Meadows)
         {
             var root = Root("Mist", parent);
             var rand = new System.Random(seed);
-            var color = new Color(0.86f, 0.88f, 0.92f);
+            var color = MistColour(biome);
             for (int i = 0; i < 3; i++)
             {
                 var pos = new Vector3((float)rand.NextDouble() - 0.5f, 0.15f, (float)rand.NextDouble() - 0.5f) * 1.1f;

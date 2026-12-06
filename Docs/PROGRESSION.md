@@ -130,8 +130,8 @@ Each area's knowledge goes up a stage with each trip:
 - The town's area and The Shanty Fields start mapped, and claiming an area maps it.
 - The area panel shows the stage, scouts on the way and why a scout can't go; the lodge's panel shows each
   trip. A new last step in the tutorial builds the lodge and sends a first scout.
-- **Not built yet:** lodge levels and trip focus, entry items for gated biomes (and the mist recolouring),
-  and hidden extras at Mapped.
+- **Not built yet:** lodge levels and trip focus, and hidden extras at Mapped (apart from bosses, which only show up
+  at Mapped). Entry items for gated biomes are built: see Biomes, The Dark Forest gate.
 
 ## Resting heroes
 
@@ -213,8 +213,15 @@ Each area's knowledge goes up a stage with each trip:
     (Recipe > By-product). Not from gathering by hand. A steadier supply (a resin tapper, pines) is for later.
   - **Flint** lies on the shore: 2-3 Flint Beds in a Lake area, 1-2 on the Coast. Every world has at least
     one Lake in the Meadows. Gather by hand, or build a Flint Digger next to one. Flint knives and axes later.
-- **Not built yet:** the Dark Forest gate itself (scouts and fighting parties using up lanterns, the black
-  mist), a real boar model (it's primitive shapes for now), the deer park template, Coast fishing, and
+- **The Dark Forest gate:** the Dark Forest needs lanterns (Biomes.EntryItem; later biomes get theirs as
+  they're built). Every scout sent there uses one, and so does every hero in a party fighting there. They
+  come from your cards first, then the town. Nothing is used up on a fight that doesn't start. Without
+  enough, the area panel and party picker say why in orange: before the boar is beaten "beat The Barrow
+  Boar to learn how to make them"; after, how many you have and "make more at the Chandler". Areas you hold
+  need nothing. Unclaimed Dark Forest areas sit under black mist, on the world map and in the area itself.
+  Looking into a gated area no longer counts as visiting the biome (for species unlocks): a scout coming
+  back from it, or a party fighting there, does.
+- **Not built yet:** a real boar model (it's primitive shapes for now), the deer park template, Coast fishing, and
   templates for the other biomes.
 
 ### Meadows (starting biome)
