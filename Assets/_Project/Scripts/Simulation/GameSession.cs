@@ -334,6 +334,7 @@ namespace HeroTown.Simulation
                 case BattleOutcome.Victory:
                     RemoveEnemyGroup(group);
                     Raise(GameEventType.BattleWon, group, $"{group.Name} defeated!");
+                    foreach (var boss in battle.DefeatedEnemies.Where(e => e.Def.IsBoss).Select(e => e.Def.Id).Distinct().ToList()) BeatBoss(boss);
                     foreach (var unit in survivors)
                     {
                         unit.Hero.WonFight = true;

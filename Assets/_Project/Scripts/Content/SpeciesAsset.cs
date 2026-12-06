@@ -25,7 +25,7 @@ namespace HeroTown.Content
 
         [BoxGroup("Unlock")] public SpeciesUnlock Unlock;
         [BoxGroup("Unlock"), ShowIf(nameof(Unlock), SpeciesUnlock.Rating), Range(1f, 5f)] public float UnlockRating = 3f;
-        [BoxGroup("Unlock"), ShowIf(nameof(Unlock), SpeciesUnlock.Biome)] public Biome UnlockBiome = Biome.Forest;
+        [BoxGroup("Unlock"), ShowIf(nameof(Unlock), SpeciesUnlock.Biome)] public Biome UnlockBiome = Biome.DarkForest;
 
         public SpeciesDef ToSim() => new SpeciesDef
         {

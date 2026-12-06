@@ -21,8 +21,6 @@ MonoBehaviour:
   BiomePrefabs:
   - Biome: 2
     Prefab: {fileID: 6107735814121659179, guid: ed548ba7373c1ba458150962d8ac42d5, type: 3}
-  - Biome: 3
-    Prefab: {fileID: 8052733023173210906, guid: 866f78de83be9554799abca4a1ad8d91, type: 3}
   - Biome: 4
     Prefab: {fileID: 5488033957935027454, guid: d8c96894f2fc1a2459469b4b4ba2c114, type: 3}
   - Biome: 5

@@ -39,6 +39,8 @@ namespace HeroTown.Simulation
         /// <summary>Rounds left shrugging off stuns: nobody can be stunned two turns running.</summary>
         internal int StunImmune;
         public bool ShrugsOffStun => StunImmune > 0;
+        /// <summary>Has already called for help at half health (it only does once).</summary>
+        internal bool CalledForHelp;
 
         /// <summary>Out of cards: has dropped out of the fight (alive, and ignored by the enemies).</summary>
         public bool Exhausted { get; internal set; }
@@ -605,6 +607,7 @@ namespace HeroTown.Simulation
                     if (def.DealsDamage && def.DamageType == DamageType.Blunt && e.StatusOf(StatusType.Staggered) == 0 && Hand.Any(c => c != card && c.Def.DamageType == DamageType.Slash && c.Def.DealsDamage)) dmg += 2f;
                     dmg *= e.Enemy.Def.DamageMultiplier(def.DamageType);
                     if (def.DamageType.IsPhysical()) dmg *= 1f - e.Enemy.Def.DodgeChance;
+                    if (dmg > 0f) dmg = Math.Max(1f, dmg - e.Enemy.Def.Hide);
                     float value = Math.Min(dmg, e.Hp + e.Block);
                     if (dmg >= e.Hp + e.Block) value += 4f; // finishing one off stops its attack
                     if (def.Status == StatusType.Stun && !e.ShrugsOffStun && IntentOf(e).Kind == EnemyMoveKind.Attack) value += IntentOf(e).Max;
@@ -981,16 +984,36 @@ namespace HeroTown.Simulation
 
         void Summon(CombatUnit summoner, EnemyMove move)
         {
-            if (!content.Enemies.TryGet(move.SummonId ?? string.Empty, out var def) || Enemies.Count(e => e.Alive) >= MaxEnemiesOnField)
-            {
+            if (BringIn(summoner, move.SummonId, $"{summoner.Name} raises a") == null)
                 Add(new BattleEvent { Type = BattleEventType.Rested, Source = summoner, Target = summoner, Text = $"{summoner.Name}'s spell fizzles." });
-                return;
-            }
-            var spec = new EnemySpec(def, level: Math.Max(def.Level, summoner.Enemy.Level - 2));
+        }
+
+        /// <summary>
+        /// Adds an enemy to the fight on another's behalf (raised by a spell, or called in), a little weaker than the
+        /// one who brought it. Null if there's no such enemy or no room on the field.
+        /// </summary>
+        CombatUnit BringIn(CombatUnit by, string enemyId, string verb)
+        {
+            if (!content.Enemies.TryGet(enemyId ?? string.Empty, out var def) || Enemies.Count(e => e.Alive) >= MaxEnemiesOnField) return null;
+            var spec = new EnemySpec(def, level: Math.Max(def.Level, by.Enemy.Level - 2));
             var unit = new CombatUnit(spec, rng.Next(Math.Max(1, def.Moves.Length)));
             Enemies.Add(unit);
             PickIntentTarget(unit);
-            Add(new BattleEvent { Type = BattleEventType.Summoned, Source = summoner, Target = unit, HpAfter = unit.Hp, Text = $"{summoner.Name} raises a {unit.Name}!" });
+            Add(new BattleEvent { Type = BattleEventType.Summoned, Source = by, Target = unit, HpAfter = unit.Hp, Text = $"{verb} {unit.Name}!" });
+            return unit;
+        }
+
+        /// <summary>The first time an enemy that calls for help drops to half health, its friends join the fight (a boss's second phase).</summary>
+        void CallForHelp(CombatUnit enemy)
+        {
+            var def = enemy.Enemy?.Def;
+            if (def == null || enemy.CalledForHelp || !enemy.Alive || def.HalfHpSummonId == null || def.HalfHpSummonCount <= 0) return;
+            if (enemy.Hp * 2 > enemy.MaxHp) return;
+            enemy.CalledForHelp = true;
+            int came = 0;
+            for (int i = 0; i < def.HalfHpSummonCount; i++)
+                if (BringIn(enemy, def.HalfHpSummonId, $"{enemy.Name} squeals for help: in comes a") != null) came++;
+            if (came == 0) Add(new BattleEvent { Type = BattleEventType.Rested, Source = enemy, Target = enemy, Text = $"{enemy.Name} squeals, but nothing comes." });
         }
 
         void EndOfRound()
@@ -1009,6 +1032,7 @@ namespace HeroTown.Simulation
                     });
                     CheatDeath(unit);
                     if (!unit.Alive) Died(unit);
+                    else CallForHelp(unit);
                 }
                 if (!unit.Alive) continue;
 
@@ -1074,6 +1098,9 @@ namespace HeroTown.Simulation
             amount *= multiplier;
             if (target.StatusOf(StatusType.Vulnerable) > 0) amount *= 1.5f;
             int damage = multiplier <= 0f ? 0 : Math.Max(1, (int)Math.Round(amount, MidpointRounding.AwayFromZero));
+            // Thick hide takes the edge off every hit (but something always gets through).
+            int hide = damage > 0 ? Math.Min(enemyDef?.Hide ?? 0, damage - 1) : 0;
+            damage -= hide;
 
             int blocked = Math.Min(target.Block, damage);
             target.Block -= blocked;
@@ -1086,6 +1113,7 @@ namespace HeroTown.Simulation
             if (effectiveness == Effectiveness.Effective) note += " It's very effective!";
             if (effectiveness == Effectiveness.Resisted) note += " It shrugs some of it off.";
             if (effectiveness == Effectiveness.Immune) note += " It has no effect!";
+            if (hide > 0) note += $" ({hide} turned by its hide)";
             if (blocked > 0) note += $" ({blocked} blocked)";
             Add(new BattleEvent
             {
@@ -1095,6 +1123,7 @@ namespace HeroTown.Simulation
             });
             CheatDeath(target);
             if (!target.Alive) Died(target);
+            else CallForHelp(target);
         }
 
         void Died(CombatUnit unit)

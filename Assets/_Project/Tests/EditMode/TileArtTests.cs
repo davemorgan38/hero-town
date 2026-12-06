@@ -34,10 +34,10 @@ namespace HeroTown.Tests
         {
             var art = TestContent.Load().TileArt;
             Material Grass(Biome biome) => art.TryGetGround(TileKind.Grass, biome, out _, out var m) ? m : null;
-            var biomes = new[] { Biome.Grassland, Biome.Forest, Biome.Hills, Biome.Marsh, Biome.Mountains, Biome.Necropolis };
+            var biomes = new[] { Biome.Meadows, Biome.DarkForest, Biome.Coast, Biome.Swamp, Biome.Mountains, Biome.Volcano };
             Assert.That(Array.ConvertAll(biomes, Grass), Is.Unique.And.No.Null);
-            Assert.That(Grass(Biome.Town), Is.EqualTo(Grass(Biome.Grassland)), "the fields round the town are ordinary grass");
-            Assert.That(art.TryGetGround(TileKind.Fertile, Biome.Marsh, out _, out var fertile), Is.True);
+            Assert.That(Grass(Biome.Town), Is.EqualTo(Grass(Biome.Meadows)), "the fields round the town are ordinary grass");
+            Assert.That(art.TryGetGround(TileKind.Fertile, Biome.Swamp, out _, out var fertile), Is.True);
             Assert.That(fertile, Is.EqualTo(art.For(TileKind.Fertile).Material), "farmland looks the same everywhere, so it's easy to spot");
         }
 

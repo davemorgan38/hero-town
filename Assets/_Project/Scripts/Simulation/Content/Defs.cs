@@ -73,6 +73,10 @@ namespace HeroTown.Simulation
         public ItemAmount Output { get; set; }
         /// <summary>Real seconds per craft.</summary>
         public float CraftSeconds { get; set; } = 3f;
+        /// <summary>Something extra that sometimes comes with the output (resin when felling trees), or null.</summary>
+        public ItemAmount? Byproduct { get; set; }
+        /// <summary>Chance (0..1) per batch of getting the by-product.</summary>
+        public float ByproductChance { get; set; }
     }
 
     public sealed class BuildingDef : IDef
@@ -108,6 +112,8 @@ namespace HeroTown.Simulation
         public int MaxCount { get; set; }
         /// <summary>Shown in the Build menu (false for things the map places, like the town).</summary>
         public bool Buildable { get; set; } = true;
+        /// <summary>Stays locked until this boss (an enemy id) has been beaten, e.g. the Chandler after the Barrow Boar. Null = no boss needed.</summary>
+        public string UnlockedByBoss { get; set; }
     }
 
     /// <summary>Global tuning numbers that aren't tied to one piece of content.</summary>
@@ -373,6 +379,13 @@ namespace HeroTown.Simulation
         /// <summary>HP regained at the end of each round, unless it was hit by one of <see cref="RegenStoppedBy"/>.</summary>
         public int Regen { get; set; }
         public DamageType[] RegenStoppedBy { get; set; } = Array.Empty<DamageType>();
+        /// <summary>Thick hide: every hit on it does this much less (never below 1).</summary>
+        public int Hide { get; set; }
+        /// <summary>The first time it drops to half HP it calls in <see cref="HalfHpSummonCount"/> of these (an enemy id), or null.</summary>
+        public string HalfHpSummonId { get; set; }
+        public int HalfHpSummonCount { get; set; }
+        /// <summary>Only ever raised or called in by another enemy (piglets), never rolled into groups.</summary>
+        public bool SummonOnly { get; set; }
 
         public float DamageMultiplier(DamageType type) => DamageTaken.TryGetValue(type, out var m) ? m : 1f;
 
@@ -391,13 +404,15 @@ namespace HeroTown.Simulation
                 string stop = RegenStoppedBy.Length > 0 ? $" unless hit by {string.Join(" or ", RegenStoppedBy)} that round" : string.Empty;
                 yield return ("Regenerates", $"Heals {Regen} at the end of each round{stop}.");
             }
+            if (Hide > 0) yield return ("Thick Hide", $"Every hit on it does {Hide} less (at least 1). Save your strongest blows for it.");
+            if (HalfHpSummonId != null && HalfHpSummonCount > 0) yield return ("Calls for help", "When it drops to half health, more join the fight.");
             if (Speed <= 0) yield return ("Slow", "Always acts last.");
             if (Speed >= 4) yield return ("Quick", "Acts before most heroes.");
         }
         /// <summary>Loot heroes might pocket when they defeat one.</summary>
         public string[] LootItemIds { get; set; } = Array.Empty<string>();
-        /// <summary>World ring (distance from town) from which this enemy starts appearing in generated areas.</summary>
-        public int FirstRing { get; set; } = 1;
+        /// <summary>The first biome step (1 Meadows, 2 Dark Forest, 3 Swamp...) where this enemy turns up in generated areas.</summary>
+        public int FirstStep { get; set; } = 1;
         /// <summary>Boss enemies are only placed by hand (the Necromancer), never rolled into ordinary groups.</summary>
         public bool IsBoss { get; set; }
     }

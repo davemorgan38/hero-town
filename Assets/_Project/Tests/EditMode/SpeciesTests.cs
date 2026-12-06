@@ -110,7 +110,7 @@ namespace HeroTown.Tests
         public void VisitingABiome_ForTheFirstTime_BringsItsSpecies()
         {
             var session = OpeningScenario.CreateSession(content);
-            var forest = session.World.Areas.First(a => a.Biome == Biome.Forest);
+            var forest = session.World.Areas.First(a => a.Biome == Biome.DarkForest);
             var sylvan = content.SpeciesNamed("Sylvan");
             Assert.That(session.IsSpeciesUnlocked(sylvan), Is.False);
             var events = new List<GameEvent>();

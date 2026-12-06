@@ -231,7 +231,7 @@ namespace HeroTown.Game
         TileArtAsset tileArt;
 
         /// <summary>Which biome's colours to draw the ground in.</summary>
-        Biome Biome => map.Kind == MapKind.Town ? Biome.Town : session.AreaOf(map)?.Biome ?? Biome.Grassland;
+        Biome Biome => map.Kind == MapKind.Town ? Biome.Town : session.AreaOf(map)?.Biome ?? Biome.Meadows;
 
         void DrawGround(HexTile tile, TileVisual visual)
         {

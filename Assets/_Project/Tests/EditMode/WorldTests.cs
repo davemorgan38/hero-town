@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using HeroTown.Simulation;
@@ -57,20 +58,73 @@ namespace HeroTown.Tests
         }
 
         [Test]
-        public void World_HasRingsOfAreas_AroundTheTown()
+        public void World_HasFiveRingsOfAreas_AroundTheTown()
         {
             var world = session.World;
-            Assert.That(world.Areas.Count(), Is.EqualTo(37), "three rings around the town");
+            Assert.That(world.Areas.Count(), Is.EqualTo(91), "five rings around the town");
             Assert.That(Home.Map, Is.EqualTo(session.AreaMap));
             Assert.That(world.Areas.Where(a => a != Home).All(a => !a.Claimed && a.Map.Tiles.All(t => t.Fogged)), Is.True);
 
-            var lair = world.Areas.Single(a => a.Biome == Biome.Necropolis);
-            Assert.That(lair.Ring, Is.EqualTo(3), "the Necromancer is always in the outer ring");
+            var lair = world.Areas.Single(a => a.Name == "The Necromancer's Lair");
+            Assert.That(lair.Biome, Is.EqualTo(Biome.Volcano));
+            Assert.That(lair.Ring, Is.EqualTo(world.Areas.Where(a => a.Biome == Biome.Volcano).Max(a => a.Ring)), "as far out in the Volcano as it goes");
             Assert.That(session.GroupsIn(lair).Any(g => g.IsBoss), Is.True);
+        }
 
-            double Avg(int ring) => world.Areas.Where(a => a.Ring == ring && a.Biome != Biome.Necropolis)
-                .Average(a => session.GroupsIn(a).Sum(g => g.Members.Sum(m => m.MaxHp)));
-            Assert.That(Avg(3), Is.GreaterThan(Avg(1)), "further out is more dangerous");
+        [TestCase(21)] [TestCase(22)] [TestCase(5)] [TestCase(99)] [TestCase(2)] [TestCase(4)] [TestCase(16)] [TestCase(19)]
+        public void Biomes_GrowOutwards_AsJoinedUpRegions_EachNextToTheOneBefore(int seed)
+        {
+            var world = OpeningScenario.CreateSession(TestContent.Load().Build(), seed: seed).World;
+            var byCoord = world.Areas.ToDictionary(a => a.WorldCoord);
+            Assert.That(world.Areas.Where(a => a.Ring is 1 or 2).All(a => a.Biome == Biome.Meadows), Is.True, "the Meadows are the town and the two rings round it");
+            Assert.That(world.Areas.Where(a => a.Ring >= 3).All(a => a.Biome != Biome.Meadows), Is.True);
+
+            bool Touches(Biome biome, Biome other) => world.Areas.Where(a => a.Biome == biome)
+                .Any(a => a.WorldCoord.Neighbors().Any(n => byCoord.TryGetValue(n, out var b) && b.Biome == other));
+            Assert.That(Touches(Biome.DarkForest, Biome.Meadows), Is.True);
+            Assert.That(Touches(Biome.Swamp, Biome.DarkForest), Is.True);
+            Assert.That(Touches(Biome.Mountains, Biome.Swamp), Is.True);
+            Assert.That(Touches(Biome.Volcano, Biome.Mountains), Is.True);
+
+            int Count(Biome b) => world.Areas.Count(a => a.Biome == b);
+            Assert.That(Count(Biome.DarkForest), Is.InRange(15, 21));
+            Assert.That(Count(Biome.Volcano), Is.InRange(5, 11));
+            Assert.That(Count(Biome.Meadows), Is.EqualTo(18), "rings 1 and 2");
+
+            // Each biome is one region: every area can reach every other of its biome without leaving it.
+            foreach (var biome in new[] { Biome.DarkForest, Biome.Swamp, Biome.Mountains, Biome.Volcano })
+            {
+                var region = world.Areas.Where(a => a.Biome == biome).Select(a => a.WorldCoord).ToHashSet();
+                var seen = new HashSet<HexCoord> { region.First() };
+                var queue = new Queue<HexCoord>(seen);
+                while (queue.Count > 0)
+                    foreach (var n in queue.Dequeue().Neighbors().Where(n => region.Contains(n) && seen.Add(n))) queue.Enqueue(n);
+                Assert.That(seen.Count, Is.EqualTo(region.Count), $"{biome} is joined up");
+            }
+        }
+
+        [Test]
+        public void TheUndead_GetStronger_BiomeByBiome()
+        {
+            double Level(Biome biome) => session.World.Areas.Where(a => a.Biome == biome && a.Name != "The Necromancer's Lair")
+                .SelectMany(a => session.GroupsIn(a)).SelectMany(g => g.Members).Average(m => m.Level);
+            Assert.That(Level(Biome.Meadows), Is.LessThan(Level(Biome.DarkForest)));
+            Assert.That(Level(Biome.DarkForest), Is.LessThan(Level(Biome.Swamp)));
+            Assert.That(Level(Biome.Swamp), Is.LessThan(Level(Biome.Mountains)));
+            Assert.That(Level(Biome.Mountains), Is.LessThan(Level(Biome.Volcano)));
+        }
+
+        [Test]
+        public void MeadowAreas_HaveTemplates_SoTheyDiffer()
+        {
+            var meadows = session.World.Areas.Where(a => a.Biome == Biome.Meadows).ToList();
+            Assert.That(meadows.All(a => a.Template != null), Is.True);
+            Assert.That(meadows.Select(a => a.Template).Distinct().Count(), Is.GreaterThanOrEqualTo(3));
+            Assert.That(session.World.StoryArea.Template, Is.EqualTo(WorldGenerator.Quarry));
+            foreach (var lake in meadows.Where(a => a.Template == WorldGenerator.Lake))
+                Assert.That(lake.Map.Tiles.Count(t => t.Terrain == Terrain.Water), Is.GreaterThanOrEqualTo(2));
+            foreach (var quarry in meadows.Where(a => a.Template == WorldGenerator.Quarry))
+                Assert.That(session.Nodes.Count(n => n.Map == quarry.Map && n.Def.Id == Ids.StoneOutcrop), Is.GreaterThanOrEqualTo(2));
         }
 
         [Test]

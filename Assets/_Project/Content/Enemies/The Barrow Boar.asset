@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5021be8e1af37aa4fb2169554b14a94d, type: 3}
+  m_Name: The Barrow Boar
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.EnemyAsset
+  id: barrow_boar
+  displayName: The Barrow Boar
+  Level: 3
+  MaxHp: 170
+  AttackType: 2
+  Speed: 1
+  Moves:
+  - Name: Gore
+    Kind: 0
+    Amount: 7
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: 'Paws the ground: it''s about to charge!'
+    Kind: 3
+    Amount: 0
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Charge
+    Kind: 0
+    Amount: 16
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Gore
+    Kind: 0
+    Amount: 7
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Roots about
+    Kind: 1
+    Amount: 6
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  DamageTaken:
+  - Type: 4
+    Multiplier: 1.5
+  DodgeChance: 0
+  Regen: 0
+  RegenStoppedBy: 
+  Hide: 3
+  CallsAtHalfHealth: {fileID: 11400000, guid: ae8efe2d6ade53148ac075061daaea8f, type: 2}
+  HowMany: 2
+  FirstStep: 1
+  IsBoss: 1
+  SummonOnly: 0
+  Loot: []
+  Prefab: {fileID: 5145101486634404434, guid: e1503192855034940bdeee9f96903c5f, type: 3}

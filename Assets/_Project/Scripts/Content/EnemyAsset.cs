@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HeroTown.Simulation;
 using Sirenix.OdinInspector;
+using UnityEngine.Serialization;
 using UnityEngine;
 
 namespace HeroTown.Content
@@ -28,11 +29,19 @@ namespace HeroTown.Content
         public int Regen;
         [BoxGroup("Traits"), ShowIf(nameof(Regen)), Tooltip("Being hit by any of these stops that round's regeneration.")]
         public List<DamageType> RegenStoppedBy = new List<DamageType>();
+        [BoxGroup("Traits"), MinValue(0), Tooltip("Thick hide: every hit on it does this much less (never below 1).")]
+        public int Hide;
+        [BoxGroup("Traits"), Tooltip("The first time it drops to half health, these join the fight (a boss's second phase).")]
+        public EnemyAsset CallsAtHalfHealth;
+        [BoxGroup("Traits"), ShowIf(nameof(CallsAtHalfHealth)), MinValue(1)]
+        public int HowMany = 2;
 
-        [BoxGroup("World"), MinValue(1), Tooltip("Ring of the world map (distance from town) where it starts turning up.")]
-        public int FirstRing = 1;
+        [BoxGroup("World"), MinValue(1), FormerlySerializedAs("FirstRing"), Tooltip("Biome step where it starts turning up: 1 Meadows, 2 Dark Forest, 3 Swamp, 4 Mountains, 5 Volcano.")]
+        public int FirstStep = 1;
         [BoxGroup("World"), Tooltip("Placed by hand only (the Necromancer), never rolled into ordinary groups.")]
         public bool IsBoss;
+        [BoxGroup("World"), Tooltip("Only ever raised or called in by another enemy, never rolled into ordinary groups.")]
+        public bool SummonOnly;
         [BoxGroup("World"), Tooltip("Loot heroes might pocket when they defeat one.")]
         public List<ItemAsset> Loot = new List<ItemAsset>();
 
@@ -85,8 +94,12 @@ namespace HeroTown.Content
             DodgeChance = DodgeChance,
             Regen = Regen,
             RegenStoppedBy = RegenStoppedBy.Distinct().ToArray(),
-            FirstRing = FirstRing,
+            FirstStep = FirstStep,
             IsBoss = IsBoss,
+            SummonOnly = SummonOnly,
+            Hide = Hide,
+            HalfHpSummonId = CallsAtHalfHealth != null ? CallsAtHalfHealth.Id : null,
+            HalfHpSummonCount = CallsAtHalfHealth != null ? HowMany : 0,
             LootItemIds = Loot.Where(l => l != null).Select(l => l.Id).ToArray(),
         };
 

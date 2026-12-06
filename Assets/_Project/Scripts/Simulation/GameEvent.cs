@@ -30,6 +30,8 @@ namespace HeroTown.Simulation
         TownLevelUp,
         /// <summary>A new species of hero can now visit (subject: the SpeciesDef).</summary>
         SpeciesUnlocked,
+        /// <summary>A boss was destroyed (the subject is its EnemyDef).</summary>
+        BossBeaten,
         /// <summary>A warning for the player (output full, not enough resources...).</summary>
         Notice,
     }

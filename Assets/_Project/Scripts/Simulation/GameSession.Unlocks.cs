@@ -41,7 +41,8 @@ namespace HeroTown.Simulation
         /// <summary>What a building makes (the same recipe whether workers or you make it).</summary>
         IEnumerable<string> RecipeOutputs(BuildingDef def) =>
             new[] { def.AutoRecipeId }.Where(id => id != null && Content.Recipes.TryGet(id, out _))
-                .Select(id => Content.Recipes.Get(id).Output.ItemId);
+                .Select(id => Content.Recipes.Get(id))
+                .SelectMany(r => r.Byproduct is ItemAmount extra ? new[] { r.Output.ItemId, extra.ItemId } : new[] { r.Output.ItemId });
 
         /// <summary>Every material a building involves: what it costs, what it uses, and what its node gives.</summary>
         public IEnumerable<string> MaterialsFor(BuildingDef def)
@@ -56,13 +57,30 @@ namespace HeroTown.Simulation
         }
 
         /// <summary>Shown in the Build menu (and buildable) once every material it involves is discovered.</summary>
-        public bool IsUnlocked(BuildingDef def) => def.Buildable && (WorkersUnlocked || !NeedsWorkers(def)) && MaterialsFor(def).All(IsDiscovered);
+        public bool IsUnlocked(BuildingDef def) => def.Buildable && (WorkersUnlocked || !NeedsWorkers(def))
+            && (def.UnlockedByBoss == null || BeatenBosses.Contains(def.UnlockedByBoss)) && MaterialsFor(def).All(IsDiscovered);
 
         /// <summary>
         /// False until the townsfolk from the shanty camp come home (in the tutorial); until then you serve
         /// heroes by hand and buildings that only work with workers stay hidden.
         /// </summary>
         public bool WorkersUnlocked { get; set; } = true;
+
+        readonly HashSet<string> beatenBosses = new HashSet<string>();
+
+        /// <summary>Bosses (enemy ids) the town's heroes have beaten. Each one unlocks something (the Barrow Boar: lanterns).</summary>
+        public IReadOnlyCollection<string> BeatenBosses => beatenBosses;
+
+        /// <summary>Marks a boss as beaten and announces what it unlocks. Done when its group falls; also handy for testing.</summary>
+        public void BeatBoss(string enemyId)
+        {
+            if (enemyId == null || !beatenBosses.Add(enemyId)) return;
+            var unlocked = Content.Buildings.All.Where(b => b.UnlockedByBoss == enemyId).Select(b => b.Name).ToList();
+            string name = Content.Enemies.TryGet(enemyId, out var def) ? def.Name : enemyId;
+            Raise(GameEventType.BossBeaten, def, unlocked.Count == 0 ? $"{name} is destroyed!"
+                : $"{name} is destroyed! You can now build: {string.Join(", ", unlocked)}.");
+            Touch();
+        }
 
         /// <summary>The camp in the story area has been visited and its people have agreed to work for you.</summary>
         public bool CampVisited { get; private set; }

@@ -47,6 +47,18 @@ namespace HeroTown.Simulation
         public const string Zombie = "zombie";
         public const string Wraith = "wraith";
         public const string Necromancer = "necromancer";
+        /// <summary>The Meadows' boss: beating it unlocks lanterns (the way into the Dark Forest).</summary>
+        public const string BarrowBoar = "barrow_boar";
+        public const string RottingPiglet = "rotting_piglet";
+
+        public const string Resin = "resin";
+        public const string Flint = "flint";
+        public const string Lantern = "lantern";
+        public const string FlintBed = "flint_bed";
+        public const string FlintDigger = "flint_digger";
+        public const string Chandler = "chandler";
+        public const string LanternRecipe = "make_lantern";
+        public const string ChopWood = "chop_wood";
 
         public const string PowerStrike = "power_strike";
         public const string ShieldUp = "shield_up";

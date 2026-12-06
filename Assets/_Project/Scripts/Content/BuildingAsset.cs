@@ -51,6 +51,9 @@ namespace HeroTown.Content
         [TableList, Tooltip("Models that take over as the town levels up (the town square's landmark is rebuilt this way). Below the lowest level it uses Prefab.")]
         public List<LevelModel> LevelPrefabs = new List<LevelModel>();
 
+        [Tooltip("Stays locked until this boss has been beaten (the Chandler after the Barrow Boar). Empty = no boss needed.")]
+        public EnemyAsset UnlockedByBoss;
+
         public BuildingDef ToSim() => new BuildingDef
         {
             Id = Id,
@@ -71,6 +74,7 @@ namespace HeroTown.Content
             MaxCount = MaxCount,
             Buildable = Buildable,
             BuysLoot = BuysLoot,
+            UnlockedByBoss = UnlockedByBoss != null ? UnlockedByBoss.Id : null,
         };
 
         public override void Validate(List<string> errors)

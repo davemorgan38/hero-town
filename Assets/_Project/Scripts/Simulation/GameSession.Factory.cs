@@ -274,6 +274,9 @@ namespace HeroTown.Simulation
 
             if (building.Output.SpaceFor(output.ItemId) < output.Amount) return Full(building);
             building.Output.Add(output.ItemId, output.Amount);
+            // Sometimes something extra comes with it (resin from felled trees), if there's room for it.
+            if (recipe.Byproduct is ItemAmount extra && recipe.ByproductChance > 0f && rng.NextDouble() < recipe.ByproductChance)
+                building.Output.Add(extra.ItemId, Math.Min(extra.Amount, building.Output.SpaceFor(extra.ItemId)));
             building.AutoProgress = 0f;
             building.AutoCycleStarted = false;
             Touch();
