@@ -45,7 +45,7 @@ namespace HeroTown.Game.UI
                         body.Add(Text($"A scout is on the way: back in about {Math.Max(0f, trip.HoursLeft):0.#} game hours.", "ok"));
                 }
 
-                body.Add(Text(area.SizeKnown || home ? $"A {area.SizeName} {area.Biome.ToString().ToLowerInvariant()} area." : $"{area.Biome} land of unknown size.", "body-text"));
+                body.Add(Text(area.SizeKnown || home ? $"A {area.SizeName} {Biomes.Name(area.Biome).ToLowerInvariant()} area." : $"{Biomes.Name(area.Biome)} land of unknown size.", "body-text"));
 
                 // Resources: everything once it's yours, otherwise only what scouts have found.
                 var nodes = session.Nodes.Where(n => n.Map == area.Map && (area.Claimed || home || n.Map.Get(n.Coord).Scouted)).ToList();
@@ -57,9 +57,13 @@ namespace HeroTown.Game.UI
                 body.Add(Text(resources.Count == 0 ? (area.Scouting >= ScoutStage.Surveyed || area.Claimed ? "Nothing to gather." : "Unknown until scouts survey it.") : string.Join(", ", resources), "body-text"));
 
                 // Undead: only what scouts have spotted can be fought.
-                var groups = session.GroupsIn(area).ToList();
+                var groups = session.KnownGroupsIn(area).ToList();
                 body.Add(Text("Undead", "unit__name"));
-                if (groups.Count == 0)
+                if (groups.Count == 0 && session.HidesBoss(area))
+                {
+                    body.Add(Text("Something big still stirs here. Scout until the area is fully mapped to find it.", "subtle"));
+                }
+                else if (groups.Count == 0)
                 {
                     body.Add(Text(area.Scouting >= ScoutStage.Glimpsed || area.Claimed || home ? "None. The area is clear." : "Unknown. Send a scout to find out.", groups.Count == 0 && (area.Claimed || home) ? "ok" : "subtle"));
                 }

@@ -19,3 +19,8 @@ MonoBehaviour:
     Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
     Amount: 1
   CraftSeconds: 5
+  HasByproduct: 1
+  Byproduct:
+    Item: {fileID: 11400000, guid: cc910a6d29456e24c811b80319c93c00, type: 2}
+    Amount: 1
+  ByproductChance: 0.2

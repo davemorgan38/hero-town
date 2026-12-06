@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5021be8e1af37aa4fb2169554b14a94d, type: 3}
+  m_Name: Rotting Piglet
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.EnemyAsset
+  id: rotting_piglet
+  displayName: Rotting Piglet
+  Level: 1
+  MaxHp: 12
+  AttackType: 2
+  Speed: 3
+  Moves:
+  - Name: Nip
+    Kind: 0
+    Amount: 3
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Nip
+    Kind: 0
+    Amount: 3
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  - Name: Squeal
+    Kind: 1
+    Amount: 2
+    Target: 0
+    Status: 0
+    StatusAmount: 1
+    Summon: {fileID: 0}
+  DamageTaken:
+  - Type: 4
+    Multiplier: 1.5
+  DodgeChance: 0
+  Regen: 0
+  RegenStoppedBy: 
+  Hide: 0
+  CallsAtHalfHealth: {fileID: 0}
+  HowMany: 2
+  FirstStep: 1
+  IsBoss: 0
+  SummonOnly: 1
+  Loot: []
+  Prefab: {fileID: 5454123366480907056, guid: 0018e584200d2d04a9d47950fc1c7a44, type: 3}

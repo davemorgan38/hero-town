@@ -25,7 +25,7 @@ namespace HeroTown.Simulation
             switch (species.Unlock)
             {
                 case SpeciesUnlock.Rating: return $"Reach a {species.UnlockRating:0.#}-star town rating";
-                case SpeciesUnlock.Biome: return $"Visit the {species.UnlockBiome}";
+                case SpeciesUnlock.Biome: return $"Visit the {Biomes.Name(species.UnlockBiome)}";
                 case SpeciesUnlock.TechTree: return "The tech tree (coming later)";
                 default: return "Available from the start";
             }
@@ -36,7 +36,7 @@ namespace HeroTown.Simulation
         {
             if (area == null) return;
             foreach (var species in Content.Species.All.Where(s => s.Unlock == SpeciesUnlock.Biome && s.UnlockBiome == area.Biome))
-                UnlockSpecies(species, $"you ventured into the {area.Biome}");
+                UnlockSpecies(species, $"you ventured into the {Biomes.Name(area.Biome)}");
         }
 
         void CheckRatingUnlocks()

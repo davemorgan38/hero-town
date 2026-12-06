@@ -93,12 +93,12 @@ namespace HeroTown.Simulation
         /// <summary>What a scout tells you about an area they've just reached a new stage in.</summary>
         string Report(Area area, ScoutStage before)
         {
-            var groups = GroupsIn(area).ToList();
+            var groups = KnownGroupsIn(area).ToList();
             switch (area.Scouting)
             {
                 case ScoutStage.Glimpsed when before < ScoutStage.Glimpsed:
                     var next = NextGroup(area);
-                    return $"It's a {area.SizeName} {area.Biome.ToString().ToLowerInvariant()} area with " +
+                    return $"It's a {area.SizeName} {Biomes.Name(area.Biome).ToLowerInvariant()} area with " +
                            (groups.Count == 0 ? "no undead." : groups.Count == 1 ? "one group of undead" : $"about {groups.Count} groups of undead") +
                            (next != null ? $". They spotted the {next.Name}: you can fight it now." : string.Empty);
                 case ScoutStage.Surveyed when before < ScoutStage.Surveyed:
@@ -106,7 +106,9 @@ namespace HeroTown.Simulation
                     return $"Every group of undead is spotted ({groups.Count})" +
                            (nodes.Count > 0 ? $", and they found {string.Join(", ", nodes)}." : ", and there's nothing much to gather.");
                 case ScoutStage.Mapped when before < ScoutStage.Mapped:
-                    return "They've mapped every corner of it.";
+                    var boss = GroupsIn(area).FirstOrDefault(g => g.IsBoss);
+                    return boss == null ? "They've mapped every corner of it."
+                        : $"They've mapped every corner of it, and found something terrible: {boss.Name}. Beat it and the way on will open.";
                 default:
                     return "Nothing new to report.";
             }
@@ -123,15 +125,26 @@ namespace HeroTown.Simulation
         /// <summary>Spots and reveals what the area's scouting stage shows: the next group once glimpsed, everything once surveyed.</summary>
         void ApplyScouting(Area area)
         {
-            if (area.Scouting >= ScoutStage.Glimpsed && NextGroup(area) is EnemyGroup next) next.Spotted = true;
+            // A boss keeps out of sight until the area is fully mapped.
+            bool Seen(EnemyGroup g) => !g.IsBoss || area.Scouting >= ScoutStage.Mapped;
+            if (area.Scouting >= ScoutStage.Glimpsed && NextGroup(area) is EnemyGroup next && Seen(next)) next.Spotted = true;
             if (area.Scouting < ScoutStage.Surveyed) return;
-            foreach (var group in GroupsIn(area))
+            foreach (var group in GroupsIn(area).Where(Seen))
             {
                 group.Spotted = true;
                 group.Revealed = true;
             }
             foreach (var tile in area.Map.Tiles.Where(t => t.Node != null)) tile.Scouted = true;
         }
+
+        /// <summary>
+        /// The groups the player knows about in an area: everything but a boss that scouts haven't found yet
+        /// (bosses only show up once an area is fully mapped).
+        /// </summary>
+        public IEnumerable<EnemyGroup> KnownGroupsIn(Area area) => GroupsIn(area).Where(g => !g.IsBoss || g.Spotted);
+
+        /// <summary>Something big is still hidden here: a boss the scouts haven't found.</summary>
+        public bool HidesBoss(Area area) => GroupsIn(area).Any(g => g.IsBoss && !g.Spotted);
 
         /// <summary>Can heroes fight this group? Only once scouts have spotted it.</summary>
         public bool CanFight(EnemyGroup group) => group != null && group.Spotted && EnemyGroups.Contains(group);

@@ -739,7 +739,7 @@ namespace HeroTown.Game
                     break;
                 default:
                     focus = AreaView(CurrentArea).Origin;
-                    location = CurrentArea == Session.World.Home ? "Around town" : $"{CurrentArea.Name} ({CurrentArea.Biome})";
+                    location = CurrentArea == Session.World.Home ? "Around town" : $"{CurrentArea.Name} ({Biomes.Name(CurrentArea.Biome)})";
                     break;
             }
             float zoom = view == GameView.World ? 8.5f : 7f;

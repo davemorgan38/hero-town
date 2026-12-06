@@ -179,11 +179,51 @@ Each area's knowledge goes up a stage with each trip:
 | 5 | Volcano | 8 | Frost Salve | The Necromancer: the final battle |
 | — | Coast (optional) | 14 | Nothing; it borders Meadows and Dark Forest | Fishing and trade |
 
+### Built so far
+- The world has 5 rings (Rules > World Radius = 5, 91 areas). The town and the 2 rings round it are Meadows.
+  The land beyond is cut into wedges round the town, from a random angle in each world: Coast (14), Dark
+  Forest (18), Swamp (16) and Mountains (24, minus the Volcano). So each region touches the Meadows and the
+  one before it, and the Coast sits between the Mountains and the Dark Forest. The Volcano is a run of 8
+  tiles along the outer ring in the middle of the Mountains, and the Necromancer's Lair is its farthest tile.
+- Enemy strength follows the biome's step (Meadows and Coast 1, Dark Forest 2, Swamp 3, Mountains 4,
+  Volcano 5). Undead types appear from a step (Enemy > First Step: skeletons 1, zombies 2, wraiths and the
+  necromancer 3). Levels are +2 per step, plus 1 in the outer Meadows ring and 0–1 at random elsewhere.
+- Meadows areas get a template: Mixed 35%, Farmland 20%, Quarry 15%, Lake 15%, Barren 15%. The Shanty
+  Fields is always a Quarry. Lakes have a big clustered pool, Farmland lots of fertile land, Quarries stone,
+  Barren little of anything.
+- Resources and terrain differ by biome (oaks thick in the Dark Forest, water in the Swamp and on the
+  Coast, stone and silver in the Mountains). The Minotaur species now unlocks in the Mountains.
+- World map and ground colours for the new Coast (sand and sea) and Volcano (dark rock, a smoking cone).
+- **The Meadows boss, The Barrow Boar,** sits alone in a random area of the outer Meadows ring (the Meadows
+  are only 2 rings, so never next to the town). Scouts only find it once the area is fully Mapped (Surveyed
+  finds everything else), and it's always the last group to fight there; until then the area panel hints that
+  "something big still stirs here", and once found it gets a purple marker on the world map.
+  - In battle: 170 HP, Speed 1, weak to Holy. **Thick Hide** (Enemy > Hide 3): every hit does 3 less, never
+    below 1, so weak hits barely scratch it (bleed gets through untouched). **Charge**: it paws the ground
+    one round (shown as its intent), then charges for 16 the next. **Calls for help** (Enemy > Calls At Half
+    Health): the first time it drops to half health, 2 Rotting Piglets join (Summon Only, never in groups).
+    The half-health call-in is general, so later bosses (the Necromancer) can use it.
+  - Balance (auto-play, 200 fights each): 3 level-2 heroes win 25%, 4 level-2 75%, 3 level-3 53%,
+    4 level-3 93%. A three-skeleton patrol from the same ring is 69% for 3 level-2 heroes.
+  - Beating a boss is recorded (BeatenBosses), and buildings can wait on one (Building > Unlocked By Boss).
+    The boar unlocks the **Chandler**.
+- **Lanterns:** 1 flint + 1 resin + 1 wood, made at the Chandler (in town, from the town's stock; a worker
+  or right-click by hand).
+  - **Resin** is a by-product: each batch a Woodcutter's Lodge chops has a 20% chance of 1 resin too
+    (Recipe > By-product). Not from gathering by hand. A steadier supply (a resin tapper, pines) is for later.
+  - **Flint** lies on the shore: 2-3 Flint Beds in a Lake area, 1-2 on the Coast. Every world has at least
+    one Lake in the Meadows. Gather by hand, or build a Flint Digger next to one. Flint knives and axes later.
+- **Not built yet:** the Dark Forest gate itself (scouts and fighting parties using up lanterns, the black
+  mist), a real boar model (it's primitive shapes for now), the deer park template, Coast fishing, and
+  templates for the other biomes.
+
 ### Meadows (starting biome)
 - The town tile and every tile around it, in every world.
 - Area templates: **Quarry** (stone-heavy, like The Shanty Fields today), **Farmland** (lots of fertile
-  land), **Lake** (fishing), **Deer park** (hunting lodges), **Mixed**, and **Barren** (little of use).
-- One tile ends with the biome's boss; beating it unlocks the lantern recipe.
+  land), **Lake** (flint on the shore, fishing later), **Deer park** (hunting lodges), **Mixed**, and **Barren** (little of use).
+- **Decided:** the boss is The Barrow Boar (an undead boar: charge, thick hide, calls in piglets), in an area
+  well away from the town, found only once that area is fully scouted. Beating it unlocks the Chandler and
+  lanterns (flint + resin + wood). Resin is a woodcutting by-product; flint comes from lake shores.
 
 ### Dark Forest
 - Without lanterns, scouts report it's too dark to scout; the mist over it turns black.
@@ -211,8 +251,8 @@ Each area's knowledge goes up a stage with each trip:
 
 | | Meadows | Dark Forest | Swamp | Mountains | Volcano |
 |---|---|---|---|---|---|
-| **Wood** | Wood | Finewood | Petrified wood | Ironbark | Emberwood |
-| **Stone and metal** | Stone, clay | Copper | Iron | Silver, mithril | Obsidian, adamantite |
+| **Wood** | Wood, resin | Finewood | Petrified wood | Ironbark | Emberwood |
+| **Stone and metal** | Stone, clay, flint | Copper | Iron | Silver, mithril | Obsidian, adamantite |
 | **Cloth and hide** | Flax, wool, hides | Spider silk, amber | Scaled hide | Furs | Fire silk, dragon scale |
 | **Food** | Wheat, lemons, berries, fish, venison, honey, sugar cane | Mushrooms, nuts | Eels, wild rice | Goat cheese | Fire peppers |
 | **Alchemy** | Herbs | Nightshade, moonleaf | Bog moss, toxins | Frost lily, crystals | Sulphur, fire bloom |
@@ -257,4 +297,3 @@ Gear tiers follow the rows:
 - How many provisions a scouting trip takes, and how long trips last.
 - The bosses: who they are, and what makes each fight memorable.
 - How many area templates each biome needs, and what's in each.
-- How the current world (3 rings, biomes chosen by ring) moves to 5 rings of joined-up biome regions.

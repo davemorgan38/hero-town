@@ -66,11 +66,11 @@ namespace HeroTown.Game
             switch (biome)
             {
                 case Biome.Town: return new Color(0.68f, 0.68f, 0.66f);
-                case Biome.Forest: return new Color(0.27f, 0.5f, 0.27f);
-                case Biome.Hills: return new Color(0.6f, 0.62f, 0.4f);
-                case Biome.Marsh: return new Color(0.36f, 0.48f, 0.42f);
+                case Biome.DarkForest: return new Color(0.27f, 0.5f, 0.27f);
+                case Biome.Coast: return new Color(0.82f, 0.76f, 0.52f);
+                case Biome.Swamp: return new Color(0.36f, 0.48f, 0.42f);
                 case Biome.Mountains: return new Color(0.62f, 0.62f, 0.66f);
-                case Biome.Necropolis: return new Color(0.3f, 0.22f, 0.33f);
+                case Biome.Volcano: return new Color(0.3f, 0.17f, 0.14f);
                 default: return Placeholders.Grass;
             }
         }
@@ -92,16 +92,17 @@ namespace HeroTown.Game
                 if (frontier) colour = Color.Lerp(colour, Placeholders.Fog, 0.35f);
                 visual.Renderer.sharedMaterial = Placeholders.Mat(colour);
 
-                int groups = session.GroupsIn(area).Count();
-                string key = !known ? "fog" : $"{area.Biome}|{area.Claimed}|{frontier}|{groups}";
+                int groups = session.KnownGroupsIn(area).Count();
+                bool boss = session.KnownGroupsIn(area).Any(g => g.IsBoss);
+                string key = !known ? "fog" : $"{area.Biome}|{area.Claimed}|{frontier}|{groups}|{boss}";
                 if (key == visual.DecorKey) continue;
                 if (visual.Decor != null) Destroy(visual.Decor);
-                visual.Decor = BuildDecor(area, known, frontier, groups);
+                visual.Decor = BuildDecor(area, known, frontier, groups, boss);
                 visual.DecorKey = key;
             }
         }
 
-        GameObject BuildDecor(Area area, bool known, bool frontier, int groups)
+        GameObject BuildDecor(Area area, bool known, bool frontier, int groups, bool boss)
         {
             var root = new GameObject("Decor");
             root.transform.SetParent(visuals[area].Go.transform, false);
@@ -119,7 +120,7 @@ namespace HeroTown.Game
                     var town = Placeholders.Building(Ids.Town, t);
                     town.transform.localScale = Vector3.one * 0.7f;
                     break;
-                case Biome.Forest:
+                case Biome.DarkForest:
                     foreach (var p in new[] { new Vector3(-0.3f, 0, 0.2f), new Vector3(0.3f, 0, -0.1f), new Vector3(0, 0, -0.4f) })
                     {
                         var tree = Placeholders.Node(Ids.OakTree, t);
@@ -127,11 +128,11 @@ namespace HeroTown.Game
                         tree.transform.localScale = Vector3.one * 0.55f;
                     }
                     break;
-                case Biome.Hills:
-                    Placeholders.Part(t, PrimitiveType.Sphere, new Color(0.5f, 0.55f, 0.35f), new Vector3(-0.2f, 0f, 0.1f), new Vector3(0.8f, 0.4f, 0.7f));
-                    Placeholders.Part(t, PrimitiveType.Sphere, new Color(0.55f, 0.58f, 0.38f), new Vector3(0.3f, 0f, -0.2f), new Vector3(0.6f, 0.3f, 0.5f));
+                case Biome.Coast:
+                    // The sea's edge: water along one side of the sand.
+                    Placeholders.Part(t, PrimitiveType.Cylinder, Placeholders.Water, new Vector3(0.25f, 0.01f, -0.2f), new Vector3(0.9f, 0.01f, 0.7f));
                     break;
-                case Biome.Marsh:
+                case Biome.Swamp:
                     Placeholders.Part(t, PrimitiveType.Cylinder, Placeholders.Water, new Vector3(0.1f, 0.01f, 0.1f), new Vector3(0.9f, 0.01f, 0.6f));
                     break;
                 case Biome.Mountains:
@@ -139,9 +140,11 @@ namespace HeroTown.Game
                     Placeholders.Part(t, PrimitiveType.Cube, new Color(0.9f, 0.92f, 0.95f), new Vector3(-0.15f, 0.55f, 0f), new Vector3(0.2f, 0.2f, 0.2f), new Vector3(45, 20, 45));
                     Placeholders.Part(t, PrimitiveType.Cube, new Color(0.5f, 0.5f, 0.55f), new Vector3(0.35f, 0.15f, 0.25f), new Vector3(0.35f, 0.35f, 0.35f), new Vector3(45, 60, 45));
                     break;
-                case Biome.Necropolis:
-                    Placeholders.Part(t, PrimitiveType.Cube, new Color(0.2f, 0.16f, 0.22f), new Vector3(0, 0.4f, 0), new Vector3(0.35f, 0.8f, 0.35f));
-                    Placeholders.Part(t, PrimitiveType.Cube, new Color(0.55f, 0.2f, 0.6f), new Vector3(0, 0.9f, 0), new Vector3(0.18f, 0.18f, 0.18f), new Vector3(45, 0, 45));
+                case Biome.Volcano:
+                    // A smoking cone with fire at the top.
+                    Placeholders.Part(t, PrimitiveType.Cylinder, new Color(0.18f, 0.12f, 0.1f), new Vector3(0, 0.3f, 0), new Vector3(0.6f, 0.3f, 0.6f));
+                    Placeholders.Part(t, PrimitiveType.Cylinder, new Color(0.22f, 0.14f, 0.11f), new Vector3(0, 0.65f, 0), new Vector3(0.35f, 0.15f, 0.35f));
+                    Placeholders.Part(t, PrimitiveType.Sphere, new Color(1f, 0.45f, 0.1f), new Vector3(0, 0.82f, 0), new Vector3(0.22f, 0.12f, 0.22f));
                     break;
             }
 
@@ -157,7 +160,7 @@ namespace HeroTown.Game
                 mist.transform.localScale = new Vector3(1f, 0.5f, 1f);
                 if (groups > 0)
                 {
-                    var marker = Placeholders.Marker(t, area.Biome == Biome.Necropolis ? new Color(0.6f, 0.2f, 0.7f) : new Color(0.9f, 0.2f, 0.2f));
+                    var marker = Placeholders.Marker(t, boss ? new Color(0.6f, 0.2f, 0.7f) : new Color(0.9f, 0.2f, 0.2f));
                     marker.transform.localPosition = new Vector3(0, 1.2f, 0);
                     marker.transform.localScale = Vector3.one * (1f + 0.25f * Mathf.Min(groups, 4));
                 }

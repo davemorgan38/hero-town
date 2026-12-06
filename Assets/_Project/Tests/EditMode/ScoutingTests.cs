@@ -16,7 +16,13 @@ namespace HeroTown.Tests
             session = OpeningScenario.CreateSession(TestContent.Load().Build(), seed: 21);
             session.HeroArrivalsEnabled = false;
             session.ClaimArea(session.World.Home);
-            area = session.World.Areas.First(a => a.Ring == 1 && !a.IsStoryArea && session.GroupsIn(a).Count() >= 2);
+            area = session.World.Areas.Where(a => a.Ring == 1 && !a.IsStoryArea).OrderByDescending(a => session.GroupsIn(a).Count()).First();
+            // Two groups, so a glimpse can be seen to spot just the next one.
+            if (session.GroupsIn(area).Count() < 2)
+            {
+                var spot = area.Map.Tiles.First(t => t.IsEmpty && t.Terrain != Terrain.Water && t.Coord != HexCoord.Zero);
+                session.AddEnemyGroup("Extra Skeleton", area.Map, spot.Coord, Ids.Skeleton);
+            }
             session.TownStock.Add(Ids.Berries, 10);
         }
 

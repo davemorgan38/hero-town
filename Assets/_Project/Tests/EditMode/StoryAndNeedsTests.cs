@@ -75,7 +75,7 @@ namespace HeroTown.Tests
             var story = session.World.StoryArea;
             Assert.That(story, Is.Not.Null);
             Assert.That(story.Ring, Is.EqualTo(1));
-            Assert.That(story.Biome, Is.EqualTo(Biome.Grassland));
+            Assert.That(story.Biome, Is.EqualTo(Biome.Meadows));
             var groups = session.GroupsIn(story).ToList();
             Assert.That(groups.Count, Is.EqualTo(2));
             Assert.That(groups.Select(g => g.Members.Count), Is.EqualTo(new[] { 2, 4 }), "2 skeletons first, then 4");

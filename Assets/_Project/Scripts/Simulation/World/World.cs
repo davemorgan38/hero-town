@@ -3,7 +3,30 @@ using System.Linq;
 
 namespace HeroTown.Simulation
 {
-    public enum Biome { Town, Grassland, Forest, Hills, Marsh, Mountains, Necropolis }
+    /// <summary>The biomes, in the order they open up (the numbers are stored in content assets: don't reorder them).</summary>
+    public enum Biome { Town = 0, Meadows = 1, DarkForest = 2, Coast = 3, Swamp = 4, Mountains = 5, Volcano = 6 }
+
+    public static class Biomes
+    {
+        /// <summary>The name players see, e.g. "Dark Forest".</summary>
+        public static string Name(Biome biome) => biome == Biome.DarkForest ? "Dark Forest" : biome.ToString();
+
+        /// <summary>
+        /// How far along the game a biome is: 1 for the Meadows (and the optional Coast beside them), then the Dark
+        /// Forest, the Swamp, the Mountains and the Volcano. Sets how strong its undead are.
+        /// </summary>
+        public static int Step(Biome biome)
+        {
+            switch (biome)
+            {
+                case Biome.DarkForest: return 2;
+                case Biome.Swamp: return 3;
+                case Biome.Mountains: return 4;
+                case Biome.Volcano: return 5;
+                default: return 1;
+            }
+        }
+    }
 
     /// <summary>How much scouts have learned about an area. Each trip moves it up a stage.</summary>
     public enum ScoutStage
@@ -37,6 +60,8 @@ namespace HeroTown.Simulation
         public bool SizeKnown => Scouting >= ScoutStage.Glimpsed || Claimed;
         /// <summary>The story area next to town with the shanty camp (where workers come from).</summary>
         public bool IsStoryArea { get; internal set; }
+        /// <summary>What kind of place it is within its biome (a quarry, a lake...), or null.</summary>
+        public string Template { get; internal set; }
 
         public Area(HexCoord worldCoord, string name, Biome biome, HexMap map)
         {
