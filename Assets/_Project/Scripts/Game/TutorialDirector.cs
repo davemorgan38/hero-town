@@ -81,6 +81,22 @@ namespace HeroTown.Game
             }, () => GoTo(Step.GetLemon));
         }
 
+        /// <summary>The step it's on, for saving.</summary>
+        public string StepName => step.ToString();
+
+        /// <summary>Carries on from a saved step (the session already holds everything the earlier steps did).</summary>
+        public void Resume(string stepName)
+        {
+            if (!System.Enum.TryParse(stepName, out Step saved) || saved == Step.Intro || saved == Step.Failed)
+            {
+                Begin(); // saved before it really started: just play it from the top
+                return;
+            }
+            if (saved == Step.InBattle) saved = Step.Fight; // a fight can't be saved half-way, so it's back to picking one
+            brannoc = Session.Heroes.Concat(Session.DepartedHeroes).FirstOrDefault(h => h.Def.Id == Ids.Brannoc);
+            GoTo(saved);
+        }
+
         // ------------------------------------------------------------------ hooks from the game
 
         /// <summary>True while the objective lists what each waiting hero wants (so the game skips its own tips).</summary>

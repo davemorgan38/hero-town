@@ -14,6 +14,9 @@ namespace HeroTown.Simulation
             TotalMinutes = startMinutes;
         }
 
+        /// <summary>Sets the time outright (loading a save).</summary>
+        internal void SetTime(double totalMinutes) => TotalMinutes = totalMinutes;
+
         public int Day => 1 + (int)(TotalMinutes / MinutesPerDay);
         public int Hour => (int)(TotalMinutes % MinutesPerDay) / 60;
         public int Minute => (int)(TotalMinutes % 60);
