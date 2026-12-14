@@ -1,5 +1,7 @@
 # Combat redesign
 
+> Being replaced: see [REWORK.md](REWORK.md) for the agreed zone-and-pile combat with a town deck.
+
 Status: built (first pass, 2D battle screen). The proposal is kept below; "What was built" lists where it differs.
 
 ## What's wrong today
