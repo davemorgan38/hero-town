@@ -97,6 +97,15 @@ namespace HeroTown.Simulation
         /// <summary>How much: damage, healing, or the stat increase.</summary>
         public int Amount { get; set; }
         public DamageType DamageType { get; set; } = DamageType.Blunt;
+
+        /// <summary>The class whose guild unlocks it (a class id), or null for a general town card.</summary>
+        public string ClassId { get; set; }
+        /// <summary>The guild level that unlocks it for buying: 1 once the guild is built, 2 after its first upgrade. 0: not sold (starting cards).</summary>
+        public int GuildLevel { get; set; }
+        /// <summary>Town points to buy a copy.</summary>
+        public int Price { get; set; } = 1;
+        /// <summary>Copies the town owns from the start (the Starter deck is made from these).</summary>
+        public int StarterCopies { get; set; }
     }
 
     /// <summary>One card in a battle: a town card, or a hero (who has a card of their own made for the fight).</summary>

@@ -22,6 +22,12 @@ namespace HeroTown.Content
         [BoxGroup("Combat"), Tooltip("Cards this class adds to the battle deck. Duplicates allowed.")]
         public List<CardAsset> Cards = new List<CardAsset>();
 
+        [BoxGroup("Zone battles"), MinValue(0), Tooltip("Attack at level 1 in zone battles.")] public int BattleAttack = 3;
+        [BoxGroup("Zone battles"), MinValue(0), Tooltip("Extra attack per level after the first (rounded down).")] public float BattleAttackPerLevel = 1f;
+        [BoxGroup("Zone battles"), MinValue(0)] public int BattleShield;
+        [BoxGroup("Zone battles"), MinValue(0), Tooltip("Hits back for this much when struck.")] public int BattleRetaliate;
+        [BoxGroup("Zone battles"), MinValue(1), Tooltip("How many of the nearest foes each attack hits.")] public int BattleMultiTarget = 1;
+
         [BoxGroup("Town"), MinValue(0), Tooltip("Patience lost per game hour while waiting, at level 1. Higher levels lose it faster.")]
         public float PatienceDrainPerHour = 0.4f;
         [BoxGroup("Combat"), Range(0f, 1f), Tooltip("Chance per defeated enemy to pocket some loot (and want to sell it after).")]
@@ -46,6 +52,11 @@ namespace HeroTown.Content
             CardIds = Cards.Where(c => c != null).Select(c => c.Id).ToArray(),
             PatienceDrainPerHour = PatienceDrainPerHour,
             LootChance = LootChance,
+            BattleAttack = BattleAttack,
+            BattleAttackPerLevel = BattleAttackPerLevel,
+            BattleShield = BattleShield,
+            BattleRetaliate = BattleRetaliate,
+            BattleMultiTarget = Mathf.Max(1, BattleMultiTarget),
         };
 
         public override void Validate(List<string> errors)

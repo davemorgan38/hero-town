@@ -32,6 +32,11 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4b0d6fa22f5b1ae4ca1402aee102ac90, type: 2}
   - {fileID: 11400000, guid: 4b0d6fa22f5b1ae4ca1402aee102ac90, type: 2}
   - {fileID: 11400000, guid: 8c55fb02e1da5cf4093d548525691bce, type: 2}
+  BattleAttack: 3
+  BattleAttackPerLevel: 0.5
+  BattleShield: 1
+  BattleRetaliate: 1
+  BattleMultiTarget: 1
   PatienceDrainPerHour: 0.3
   LootChance: 0.1
   Colour: {r: 0.93, g: 0.9, b: 0.78, a: 1}

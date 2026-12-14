@@ -262,6 +262,10 @@ namespace HeroTown.Game
             Hud.WorldRequested += () => SwitchView(CurrentView == GameView.World ? GameView.Area : GameView.World, instant: false);
             Hud.PauseToggled += TogglePause;
             Hud.PathToolToggled += () => SetPathTool(!pathTool);
+            Hud.DeckClicked += () =>
+            {
+                if (!Dialogue.IsOpen && !Session.InBattle) TownDeckPanel.Open(Modal, Session);
+            };
             Hud.ReviewsClicked += () =>
             {
                 if (!Dialogue.IsOpen) Panels.OpenReviews(Modal, Session);

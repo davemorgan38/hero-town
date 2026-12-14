@@ -2032,3 +2032,118 @@
 .zb__camp .zb__forecast {
     top: 4px;
 }
+
+/* ---------------------------------------------------------------- town deck */
+
+.td {
+    width: 1300px;
+    max-width: 95%;
+}
+
+.td__info {
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.td__info .subtle {
+    margin-left: 16px;
+    flex-shrink: 1;
+    white-space: normal;
+}
+
+.td__body {
+    flex-direction: row;
+    height: 640px;
+}
+
+.td__left {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.td__right {
+    width: 300px;
+    margin-left: 14px;
+    padding-left: 14px;
+    border-left-width: 2px;
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+.td__grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.td__card {
+    width: 128px;
+    height: 176px;
+    margin: 4px;
+}
+
+.td__card .zb__card-text {
+    font-size: 12px;
+}
+
+.td__card .zb__card-name {
+    font-size: 13px;
+}
+
+.td__card .zb__cost {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+    margin-right: 4px;
+}
+
+.td__card--spent {
+    opacity: 0.7;
+}
+
+.td__card--locked {
+    opacity: 0.6;
+    background-color: rgb(190, 180, 165);
+}
+
+.td__shop-item {
+    align-items: center;
+}
+
+.td__buy {
+    margin-top: 2px;
+    min-width: 110px;
+}
+
+.td__saved {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.td__right .party__heading {
+    white-space: normal;
+}
+
+.td__deck-list {
+    flex-grow: 1;
+}
+
+.td__deck-row {
+    -unity-text-align: middle-left;
+    margin: 1px 0;
+}
+
+.td__name-row {
+    align-items: center;
+    margin-top: 6px;
+}
+
+.td__name-row .save-name {
+    flex-grow: 1;
+    margin-left: 8px;
+}
+
+.party__decks {
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}

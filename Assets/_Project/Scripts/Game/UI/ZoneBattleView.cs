@@ -266,7 +266,7 @@ namespace HeroTown.Game.UI
         {
             if (card.Hero != null)
             {
-                var s = ZoneBattle.HeroStats(card.Hero);
+                var s = battle.StatsFor(card.Hero);
                 return $"HP {card.Hero.Hp}/{s.MaxHp}\nATK {s.Attack} {s.AttackType}" + (s.Shield > 0 ? $"\nShield {s.Shield}" : string.Empty)
                     + (card.Cost == 0 ? "\nYour lead hero" : string.Empty);
             }

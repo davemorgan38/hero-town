@@ -38,9 +38,10 @@ namespace HeroTown.Simulation
 
         /// <param name="speciesAvailable">Which species can turn up (unlocked ones); null allows the starting species.</param>
         public static HeroDef Generate(ContentDb content, Random rng, int townLevel, string id, Func<BuildingDef, bool> available = null,
-            Func<SpeciesDef, bool> speciesAvailable = null)
+            Func<SpeciesDef, bool> speciesAvailable = null, Func<HeroClassDef, bool> classAvailable = null)
         {
-            var classes = content.HeroClasses.All;
+            var classes = content.HeroClasses.All.Where(c => classAvailable == null || classAvailable(c)).ToList();
+            if (classes.Count == 0) classes = content.HeroClasses.All.ToList(); // nothing on offer: anyone will do rather than nobody
             if (classes.Count == 0) throw new InvalidOperationException("No hero classes in the content");
             var heroClass = classes[rng.Next(classes.Count)];
 

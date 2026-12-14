@@ -58,6 +58,7 @@ namespace HeroTown.Game.UI
         public event Action BuildClicked;
         public event Action TownStockClicked;
         public event Action ReviewsClicked;
+        public event Action DeckClicked;
         public event Action WorldRequested;
         public event Action AreaInfoClicked;
         public event Action ScoutClicked;
@@ -99,6 +100,8 @@ namespace HeroTown.Game.UI
             pauseButton = Btn("Pause", () => PauseToggled?.Invoke(), "btn btn--secondary");
             pathsButton = Btn("Paths", () => PathToolToggled?.Invoke(), "btn btn--secondary");
             reviewsButton = Btn("Reviews", () => ReviewsClicked?.Invoke(), "btn btn--secondary");
+            var deckButton = Btn("Deck", () => DeckClicked?.Invoke(), "btn btn--secondary");
+            deckButton.tooltip = "The town deck: the cards your heroes fight with, and guild cards to buy.";
             workers = Text("", "top-bar__item");
             // Town level, with a bar towards the next one. The score behind it stays hidden.
             townLevel = Text("", "town-level__label");
@@ -109,7 +112,7 @@ namespace HeroTown.Game.UI
             stockBar.OpenTownClicked += () => TownStockClicked?.Invoke();
             // No title text: the town stock needs the room.
             root.Add(El("top-bar", clock, townLevelBox, gold, workers, stockBar.Root, status,
-                El("top-bar__spacer"), locationLabel, areaInfoButton, scoutButton, reviewsButton, pathsButton, worldButton, viewButton, pauseButton));
+                El("top-bar__spacer"), locationLabel, areaInfoButton, scoutButton, deckButton, reviewsButton, pathsButton, worldButton, viewButton, pauseButton));
 
             Button ViewBtn(string label, string tip, Action click)
             {

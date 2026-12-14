@@ -66,6 +66,8 @@ namespace HeroTown.Simulation
 
         public const string Brannoc = "brannoc";
         public const string Skeleton = "skeleton";
+        public const string FightersGuild = "fighters_guild";
+        public const string FightersGuildFlag = "fighters_guild_flag";
     }
 
     /// <summary>
@@ -101,7 +103,8 @@ namespace HeroTown.Simulation
             session.AddNode(Ids.BerryBush, session.AreaMap, new HexCoord(1, 3));
             session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, -3));
 
-            session.AddEnemyGroup("Lone Skeleton", session.AreaMap, new HexCoord(3, -1), Ids.Skeleton);
+            // Brannoc's first fight. The skeleton carries the Fighters Guild Flag: beating it lets the town build the guild.
+            session.AddEnemyGroup("Lone Skeleton", session.AreaMap, new HexCoord(3, -1), Ids.Skeleton).Reward = Ids.FightersGuildFlag;
 
             // Town side: a dirt road leads in from the entrance.
             for (int r = 0; r <= session.TownMap.Radius; r++)
