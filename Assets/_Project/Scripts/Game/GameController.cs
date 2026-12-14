@@ -57,9 +57,20 @@ namespace HeroTown.Game
             if (problems.Count > 0)
                 Debug.LogError("Content Database has problems:\n- " + string.Join("\n- ", problems), content);
 #endif
-            Session = OpeningScenario.CreateSession(content.Build(), seed);
-            Session.HeroArrivalsEnabled = !playTutorial; // the opening only has Brannoc; the tutorial switches arrivals on afterwards
-            Session.EarlyArrivals = playTutorial;       // quicker tutorial pace until the tutorial is done
+            // Loading a save reloads the scene with the save waiting here; otherwise it's a new game.
+            var save = SaveSystem.Pending;
+            SaveSystem.Pending = null;
+            var loadWarnings = new System.Collections.Generic.List<string>();
+            if (save != null)
+            {
+                Session = GameSession.Restore(content.Build(), save, loadWarnings);
+            }
+            else
+            {
+                Session = OpeningScenario.CreateSession(content.Build(), seed);
+                Session.HeroArrivalsEnabled = !playTutorial; // the opening only has Brannoc; the tutorial switches arrivals on afterwards
+                Session.EarlyArrivals = playTutorial;       // quicker tutorial pace until the tutorial is done
+            }
             Session.EventRaised += OnGameEvent;
 
             SetUpLighting();
@@ -81,6 +92,11 @@ namespace HeroTown.Game
             pointer.SetActive(false);
 
             CreateUi();
+            if (save != null)
+            {
+                ResumeFrom(save, loadWarnings);
+                return;
+            }
             SwitchView(playTutorial ? GameView.Town : GameView.Area, instant: true);
 
             if (playTutorial)
@@ -88,6 +104,103 @@ namespace HeroTown.Game
                 tutorial = new TutorialDirector(this);
                 tutorial.Begin();
             }
+        }
+
+        // ------------------------------------------------------------------ saving and loading
+
+        bool pauseMenuOpen;
+
+        /// <summary>Picks a loaded game up where it was saved: the same view, and the tutorial step it was on.</summary>
+        void ResumeFrom(SaveData save, System.Collections.Generic.List<string> warnings)
+        {
+            var parts = (save.Area ?? string.Empty).Split(',');
+            if (parts.Length == 2 && int.TryParse(parts[0], out int q) && int.TryParse(parts[1], out int r))
+            {
+                var area = Session.World.At(new HexCoord(q, r));
+                if (area != null && Session.CanView(area)) CurrentArea = area;
+            }
+            var view = System.Enum.TryParse(save.View, out GameView saved) ? saved : GameView.Area;
+            SwitchView(view, instant: true);
+
+            if (!string.IsNullOrEmpty(save.Tutorial))
+            {
+                tutorial = new TutorialDirector(this);
+                tutorial.Resume(save.Tutorial);
+            }
+            Hud.Toast($"Loaded \"{save.Name}\".");
+            foreach (var warning in warnings) Debug.LogWarning("Loading save: " + warning);
+            if (warnings.Count > 0) Hud.Toast($"{warnings.Count} thing(s) in the save are no longer in the game and were left out.", warning: true);
+        }
+
+        /// <summary>Why the game can't be saved right now (null if it can).</summary>
+        public string SaveProblem() =>
+            Session.SaveProblem ?? (Dialogue.IsOpen ? "Finish the conversation first." : null);
+
+        /// <summary>Saves under a name (replacing a save with the same name). Returns an error, or null when it worked.</summary>
+        public string SaveGame(string name)
+        {
+            var problem = SaveProblem();
+            if (problem != null) return problem;
+            if (string.IsNullOrWhiteSpace(name)) return "Give the save a name.";
+            var data = Session.Capture(name.Trim());
+            data.Tutorial = tutorial?.StepName ?? string.Empty;
+            data.View = CurrentView.ToString();
+            data.Area = CurrentArea == null ? string.Empty : $"{CurrentArea.WorldCoord.Q},{CurrentArea.WorldCoord.R}";
+            try
+            {
+                SaveSystem.Write(data);
+                return null;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                return $"Couldn't write the save: {e.Message}";
+            }
+        }
+
+        /// <summary>Loads a save: the scene restarts and picks it up.</summary>
+        public void LoadGame(SaveData data)
+        {
+            var problem = GameSession.LoadProblem(data);
+            if (problem != null)
+            {
+                Hud.Toast(problem, warning: true);
+                return;
+            }
+            SaveSystem.Pending = data;
+            Restart();
+        }
+
+        void QuickSave()
+        {
+            var error = SaveGame(SaveSystem.QuickSaveName);
+            Hud.Toast(error ?? "Quick saved (F9 to load it).", warning: error != null);
+        }
+
+        void QuickLoad()
+        {
+            var path = SaveSystem.PathFor(SaveSystem.QuickSaveName);
+            if (!System.IO.File.Exists(path))
+            {
+                Hud.Toast("There's no quick save yet. Press F5 to make one.", warning: true);
+                return;
+            }
+            LoadGame(SaveSystem.TryRead(path));
+        }
+
+        /// <summary>Opens the pause menu (the clock stops until it's closed).</summary>
+        public void OpenPauseMenu()
+        {
+            if (pauseMenuOpen) return;
+            if (Modal.IsOpen) Modal.Close();
+            bool wasPaused = Session.Clock.Paused;
+            Session.Clock.Paused = true;
+            pauseMenuOpen = true;
+            Panels.OpenPauseMenu(Modal, SaveProblem, SaveGame, entry => LoadGame(SaveSystem.TryRead(entry.Path)), () =>
+            {
+                pauseMenuOpen = false;
+                Session.Clock.Paused = wasPaused;
+            });
         }
 
         MapView CreateMapView(string name, HexMap map, Vector3 origin)
@@ -198,8 +311,11 @@ namespace HeroTown.Game
             if (keyboard.escapeKey.wasPressedThisFrame && blueprint != null && !Modal.IsOpen) CancelBlueprint();
             else if (keyboard.escapeKey.wasPressedThisFrame && Modal.IsOpen && Session.ActiveBattle == null) Modal.Close();
             else if (keyboard.escapeKey.wasPressedThisFrame && pathTool) SetPathTool(false);
+            else if (keyboard.escapeKey.wasPressedThisFrame && !Dialogue.IsOpen && Session.ActiveBattle == null) OpenPauseMenu();
             if (keyboard.rKey.wasPressedThisFrame && !Modal.IsOpen) SetPathTool(!pathTool);
-            if (keyboard.pKey.wasPressedThisFrame) TogglePause();
+            if (keyboard.pKey.wasPressedThisFrame && !pauseMenuOpen) TogglePause(); // (P typed into the save name isn't a pause)
+            if (keyboard.f5Key.wasPressedThisFrame) QuickSave();
+            if (keyboard.f9Key.wasPressedThisFrame && !Dialogue.IsOpen) QuickLoad();
             if (keyboard.tabKey.wasPressedThisFrame && !Modal.IsOpen)
                 if (CurrentView == GameView.Town) LeaveTown(); else EnterTown();
             if (keyboard.mKey.wasPressedThisFrame && !Modal.IsOpen && !Dialogue.IsOpen)
@@ -851,9 +967,15 @@ namespace HeroTown.Game
                 canScout ? $"Send a scout ({Session.ScoutHours(CurrentArea):0}h)" : "Scout", problem);
         }
 
+        /// <summary>
+        /// Pause (the button or P): opens the pause menu, or closes it if it's open. While another window is up (a
+        /// battle, a building) it just stops or starts the clock.
+        /// </summary>
         public void TogglePause()
         {
-            Session.Clock.Paused = !Session.Clock.Paused;
+            if (pauseMenuOpen) Modal.Close();
+            else if (Modal.IsOpen || Dialogue.IsOpen || Session.ActiveBattle != null) Session.Clock.Paused = !Session.Clock.Paused;
+            else OpenPauseMenu();
         }
 
         /// <summary>Shows a bouncing arrow over a world object (null hides it).</summary>

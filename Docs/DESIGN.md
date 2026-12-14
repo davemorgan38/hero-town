@@ -158,3 +158,11 @@ Next steps to consider:
 - The town is KayKit's town hall: the castle was tall enough to hide the Lemon Tree behind it.
 - **Props by biome**: nodes can have a different model per biome (BiomePrefabs on the node asset). Oak trees are dark pines in the Forest, autumn-orange trees in the Hills, teal cypresses in the Marsh, KayKit's winter (teal, frosted) pines in the Mountains and dead trees in the Necropolis; Grassland keeps the hex-pack groves. Stone outcrops and silver veins are about twice the size they were (they were hard to see), the herb patch is grass tufts with small pink flowers, and enemy groups stand in a spaced-out formation so they can be counted.
 - Not done yet: coasts, rivers and slopes, carriers (still placeholders), building variety per level, and the battle screen (2D).
+
+## Saving (current)
+
+- **Pause menu** (Pause button, P or Esc): the clock stops while it is open. Save under a name (the same name replaces that save), or load or delete a save. **F5** quick saves to "Quick Save" and **F9** loads it. You cannot save during a battle or a conversation.
+- Saves are JSON files in the player data folder (`%USERPROFILE%/AppData/LocalLow/DefaultCompany/hero-town/Saves` in the editor). A save holds the whole game, tile by tile, with content referred to by id, so nothing is generated again on load. Loading restarts the scene and picks the save up, along with the view and the tutorial step it was on.
+- Things that are only in motion are settled rather than saved. Carriers start fresh. A hero walking to a shop goes back to waiting for it. Arriving and leaving heroes walk on from where they stood. A removed item or building is left out, with a warning.
+- **Old saves are thrown away, not converted.** Bump `SaveData.CurrentVersion` whenever the save format changes. Older saves stay listed but cannot be loaded; make new ones.
+- Code: `Simulation/Save` (`SaveData`, `GameSession.Capture` / `Restore`), `Game/SaveSystem.cs` (files) and `Game/UI/PauseMenu.cs`. `SaveTests` checks that a save loaded and saved again gives the same file.

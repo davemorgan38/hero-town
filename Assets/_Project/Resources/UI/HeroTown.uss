@@ -1744,3 +1744,8 @@
     margin: 2px 4px;
     background-color: rgb(200, 80, 90);
 }
+
+/* The save name box in the pause menu: dark text on the light field. */
+.save-name .unity-text-element {
+    color: rgb(40, 30, 20);
+}
