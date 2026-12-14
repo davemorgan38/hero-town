@@ -17,7 +17,7 @@ namespace HeroTown.Simulation
         const string TownMapKey = "town", HomeMapKey = "home";
 
         /// <summary>Why the game can't be saved right now (null if it can).</summary>
-        public string SaveProblem => ActiveBattle != null ? "You can't save during a battle." : null;
+        public string SaveProblem => InBattle ? "You can't save during a battle." : null;
 
         // ------------------------------------------------------------------ capture
 

@@ -290,7 +290,7 @@ namespace HeroTown.Simulation
 
         public Battle StartBattle(EnemyGroup group, IEnumerable<Hero> heroes)
         {
-            if (ActiveBattle != null) return null;
+            if (InBattle) return null;
             var team = heroes.Where(h => h.State == HeroState.Ready).ToList();
             if (team.Count == 0 || !CanFight(group) || FightProblem(group, team.Count) != null) return null;
             PayEntry(AreaOf(group.Map), team.Count); // a lantern each into the Dark Forest

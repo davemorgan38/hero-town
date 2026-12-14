@@ -309,9 +309,9 @@ namespace HeroTown.Game
             if (keyboard == null) return;
             if (keyboard.spaceKey.wasPressedThisFrame && Dialogue.IsOpen) Dialogue.Advance();
             if (keyboard.escapeKey.wasPressedThisFrame && blueprint != null && !Modal.IsOpen) CancelBlueprint();
-            else if (keyboard.escapeKey.wasPressedThisFrame && Modal.IsOpen && Session.ActiveBattle == null) Modal.Close();
+            else if (keyboard.escapeKey.wasPressedThisFrame && Modal.IsOpen && !Session.InBattle) Modal.Close();
             else if (keyboard.escapeKey.wasPressedThisFrame && pathTool) SetPathTool(false);
-            else if (keyboard.escapeKey.wasPressedThisFrame && !Dialogue.IsOpen && Session.ActiveBattle == null) OpenPauseMenu();
+            else if (keyboard.escapeKey.wasPressedThisFrame && !Dialogue.IsOpen && !Session.InBattle) OpenPauseMenu();
             if (keyboard.rKey.wasPressedThisFrame && !Modal.IsOpen) SetPathTool(!pathTool);
             if (keyboard.pKey.wasPressedThisFrame && !pauseMenuOpen) TogglePause(); // (P typed into the save name isn't a pause)
             if (keyboard.f5Key.wasPressedThisFrame) QuickSave();
@@ -610,9 +610,9 @@ namespace HeroTown.Game
 
         void StartBattle(EnemyGroup group, Hero[] team)
         {
-            var battle = Session.StartBattle(group, team);
+            var battle = Session.StartZoneBattle(group, team);
             if (battle == null) return;
-            BattleView.Open(Modal, battle, () => Session.FinishBattle());
+            ZoneBattleView.Open(Modal, battle, group.Name, () => Session.FinishZoneBattle());
         }
 
         // ------------------------------------------------------------------ building placement
@@ -974,7 +974,7 @@ namespace HeroTown.Game
         public void TogglePause()
         {
             if (pauseMenuOpen) Modal.Close();
-            else if (Modal.IsOpen || Dialogue.IsOpen || Session.ActiveBattle != null) Session.Clock.Paused = !Session.Clock.Paused;
+            else if (Modal.IsOpen || Dialogue.IsOpen || Session.InBattle) Session.Clock.Paused = !Session.Clock.Paused;
             else OpenPauseMenu();
         }
 

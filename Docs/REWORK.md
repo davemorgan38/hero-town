@@ -1,6 +1,6 @@
 # The big rework: zone combat, the town deck, and one continuous world
 
-Status: agreed design. The battle engine (step 2) is built: `Simulation/Combat/Zones`, tested in `ZoneBattleTests`; nothing in the game uses it yet. Where something below is marked *(default)*, it's my suggestion to start with
+Status: agreed design. Steps 2 and 3 are built: the engine in `Simulation/Combat/Zones` (tested in `ZoneBattleTests` and `ZoneBattleSessionTests`) and the battle screen. Where something below is marked *(default)*, it's my suggestion to start with
 and is open to change once we can play it. Everything else was decided in discussion.
 
 Why:
@@ -13,7 +13,7 @@ Why:
 
 1. This spec. Done.
 2. The new battle engine (simulation only, with tests and the auto-play balance harness). Done.
-3. The battle screen: cards on the board, forecasts, red X, Undo, Fight.
+3. The battle screen: cards on the board, forecasts, red X, Undo, Fight. First pass done: `Game/UI/ZoneBattleView.cs`. The game now fights with it; the town deck is a 10-card stand-in (`StarterDeck`: militia with clubs, Throw Rock, Bandage, Sharpen, Shield Up, Regroup) and the first party slot is the lead hero. The old battle code is still there, unused, until step 4 replaces hero cards.
 4. The town deck: classes, town cards, town points, deck building and saved decks, the Fighters Guild and its flag.
 5. The continuous world: equal-size areas, WASD camera, T to centre, buildings anywhere.
 6. Gathering: marked resources, workers carrying to the nearest store, huts as upgrades, then stables and carts.
@@ -196,6 +196,7 @@ specialist for that biome's key building (replacing `BuildingDef.UnlockedByBoss`
 ## Still open (decide when we get there)
 
 - **Heroes' battle stats need rescaling.** They were made small for the old system, where cards did the damage: Brannoc hits a skeleton for 1 a round and loses the tutorial fight on his own. In the new system units do most of the damage, so class stats (and the tutorial fight, which must be a sure win) get tuned with the class decks in step 4.
+- Camp health: 20 at town level 1, plus 5 a level (`GameRules.CampHpBase`, `CampHpPerTownLevel`).
 - Pile health is a stand-in (10 + 5 per member) until piles are their own content.
 - Hand size, energy per round, and camp health per town level (to be balanced with the auto-play harness).
 - How often piles spawn, and their budgets per biome.

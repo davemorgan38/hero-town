@@ -84,7 +84,8 @@ namespace HeroTown.Game.UI
             {
                 var slot = El("party__slot");
                 slot.userData = i;
-                if (party[i] == null) slot.Add(Text("Empty slot", "party__slot-empty"));
+                if (i == 0) slot.Add(Text("Lead hero", "party__heading"));
+                if (party[i] == null) slot.Add(Text(i == 0 ? "Lead: in hand, free" : "Empty slot", "party__slot-empty"));
                 else
                 {
                     var card = HeroCard(party[i]);
@@ -110,23 +111,20 @@ namespace HeroTown.Game.UI
             fightButton.SetEnabled(count > 0 && gate == null);
             fightButton.text = count == 0 ? "Choose heroes" : gate != null ? "Need " + session.Content.ItemName(item).ToLowerInvariant() + "s" : "Fight!";
             partyInfo.text = gate ?? (count == 0
-                ? "Each hero brings their cards and an extra point of energy."
-                : $"Each round: {Math.Min(5, 2 + count)} energy and {Math.Min(7, 3 + count)} cards, from a deck of {Team().Sum(h => h.Def.CardIds.Length)}.")
+                ? "The first slot is your lead hero: always in your opening hand, and free to play."
+                : $"{Team()[0].Name} leads. Your deck: {session.TownDeck.Count} town cards and {count} hero card(s). Camp: {session.CampHp} health.")
                 + (gate == null && item != null ? $" Each hero uses up a {session.Content.ItemName(item).ToLowerInvariant()} going in (you have {session.EntryItemsHeld(item)})." : string.Empty);
         }
 
         VisualElement HeroCard(Hero hero)
         {
             var def = hero.Def;
-            var deck = string.Join(", ", def.CardIds.GroupBy(id => id).Select(g =>
-                (session.Content.Cards.TryGet(g.Key, out var c) ? c.Name : g.Key) + (g.Count() > 1 ? $" x{g.Count()}" : string.Empty)));
+            var stats = ZoneBattle.HeroStats(hero, session.Content.Rules);
             var card = El("party__hero",
                 Text(hero.Name, "party__hero-name"),
                 Text($"Lv {hero.Level} {def.Species} {def.HeroClass}", "party__hero-sub"),
-                Text($"HP {def.MaxHp}   ·   {def.PreferredRow} row   ·   Speed {def.Speed}", "party__hero-stat"),
-                Text($"Own attack {def.Attack}-{def.Attack + 1} {def.AttackType}", "party__hero-stat"),
-                Text($"{hero.WeaponName} {Gear.Roman(hero.WeaponTier)}   ·   {hero.ArmourName} {Gear.Roman(hero.ArmourTier)}" + (hero.Consumable != null ? "   ·   potion" : string.Empty), "party__hero-stat"),
-                Text(deck, "party__hero-deck"));
+                Text($"HP {hero.Hp}/{stats.MaxHp}   ·   ATK {stats.Attack} {stats.AttackType}" + (stats.Shield > 0 ? $"   ·   Shield {stats.Shield}" : string.Empty), "party__hero-stat"),
+                Text($"{hero.WeaponName} {Gear.Roman(hero.WeaponTier)}   ·   {hero.ArmourName} {Gear.Roman(hero.ArmourTier)}" + (hero.Consumable != null ? "   ·   potion" : string.Empty), "party__hero-stat"));
             var signature = Panels.SignatureText(session, def, brief: true);
             if (signature != null)
             {
