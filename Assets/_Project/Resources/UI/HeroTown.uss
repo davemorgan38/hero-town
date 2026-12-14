@@ -1749,3 +1749,286 @@
 .save-name .unity-text-element {
     color: rgb(40, 30, 20);
 }
+
+/* ---------- zone battle (Docs/REWORK.md) ---------- */
+
+.zb__field {
+    flex-direction: row;
+    flex-grow: 1;
+    margin: 6px 0;
+}
+
+.zb__zones {
+    flex-grow: 1;
+    justify-content: center;
+}
+
+.zb__zone {
+    flex-direction: row;
+    align-items: stretch;
+    margin: 4px 0;
+    padding: 6px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border-radius: 10px;
+}
+
+.zb__slot {
+    width: 150px;
+    min-height: 168px;
+    margin: 0 4px;
+    padding-top: 26px;
+    border-radius: 8px;
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(0, 0, 0, 0.18);
+}
+
+.zb__slot--enemy {
+    background-color: rgba(60, 70, 90, 0.25);
+}
+
+.zb__slot-label {
+    font-size: 12px;
+    color: rgb(150, 140, 120);
+    -unity-text-align: middle-center;
+    margin-top: 50px;
+}
+
+.zb__divider {
+    width: 4px;
+    margin: 0 10px;
+    border-radius: 2px;
+    background-color: rgba(255, 214, 120, 0.25);
+}
+
+.zb__unit {
+    flex-grow: 1;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(255, 255, 255, 0.08);
+    transition-property: translate, background-color, border-color, opacity;
+    transition-duration: 0.12s;
+}
+
+.zb__unit--hero { background-color: rgba(70, 110, 190, 0.35); }
+.zb__unit--friendly { background-color: rgba(110, 140, 80, 0.3); }
+.zb__unit--enemy { background-color: rgba(150, 160, 180, 0.2); }
+.zb__unit--risen { background-color: rgba(140, 80, 170, 0.35); }
+.zb__unit--moving { border-color: rgb(120, 200, 255); }
+
+.zb__unit--warning {
+    border-color: rgba(240, 170, 90, 0.7);
+    background-color: rgba(240, 170, 90, 0.12);
+    align-items: center;
+    justify-content: center;
+}
+
+.zb__question {
+    font-size: 56px;
+    -unity-font-style: bold;
+    color: rgb(240, 170, 90);
+}
+
+.zb__name {
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: rgb(240, 230, 205);
+    white-space: normal;
+}
+
+.zb__hp {
+    font-size: 17px;
+    -unity-font-style: bold;
+    color: rgb(130, 220, 120);
+}
+
+.zb__shield {
+    font-size: 14px;
+    color: rgb(150, 195, 255);
+}
+
+.zb__stat {
+    font-size: 12px;
+    color: rgb(200, 190, 165);
+    white-space: normal;
+}
+
+.zb__stat--warn {
+    color: rgb(240, 170, 90);
+    -unity-font-style: bold;
+}
+
+/* the forecast floats above each unit, pile and the camp */
+.zb__forecast {
+    position: absolute;
+    top: -26px;
+    left: 0;
+    right: 0;
+    height: 24px;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+}
+
+.zb__damage {
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: rgb(255, 150, 120);
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(30, 15, 5);
+}
+
+.zb__x {
+    font-size: 26px;
+    -unity-font-style: bold;
+    color: rgb(235, 40, 30);
+    margin-right: 6px;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(60, 0, 0);
+}
+
+.zb__pile {
+    width: 150px;
+    margin-left: 10px;
+    margin-top: 26px;
+    padding: 8px;
+    border-radius: 40px 40px 8px 8px;
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(120, 100, 80, 0.45);
+    justify-content: center;
+    align-items: center;
+}
+
+.zb__pile--destroyed {
+    opacity: 0.35;
+}
+
+.zb__camp {
+    width: 120px;
+    align-self: center;
+    min-height: 200px;
+    margin-right: 10px;
+    padding: 30px 8px 8px 8px;
+    border-radius: 8px;
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(200, 160, 90, 0.15);
+    justify-content: center;
+    align-items: center;
+}
+
+.zb__tent-box {
+    width: 80px;
+    height: 46px;
+    overflow: hidden;
+    align-items: center;
+}
+
+.zb__tent {
+    position: absolute;
+    width: 56px;
+    height: 56px;
+    left: 12px;
+    top: 18px;
+    rotate: 45deg;
+    background-color: rgb(205, 160, 90);
+    border-width: 3px;
+    border-color: rgb(120, 85, 40);
+}
+
+.zb__log {
+    width: 260px;
+    flex-grow: 0;
+}
+
+.zb--targetable {
+    border-color: rgb(255, 214, 120);
+    background-color: rgba(255, 214, 120, 0.2);
+}
+
+.zb--targetable:hover {
+    background-color: rgba(255, 214, 120, 0.4);
+}
+
+.zb__float {
+    left: 40px;
+}
+
+.zb__hand {
+    flex-wrap: nowrap;
+}
+
+.zb__card {
+    width: 140px;
+    height: 190px;
+    margin: 0 5px;
+    padding: 6px;
+    border-radius: 10px;
+    border-width: 3px;
+    border-color: rgb(90, 70, 45);
+    background-color: rgb(235, 220, 190);
+    transition-property: translate, border-color;
+    transition-duration: 0.1s;
+}
+
+.zb__card:hover {
+    translate: 0 -10px;
+}
+
+.zb__card--hero {
+    background-color: rgb(200, 215, 245);
+    border-color: rgb(60, 95, 170);
+}
+
+.zb__card--selected {
+    translate: 0 -22px;
+    border-color: rgb(255, 200, 60);
+}
+
+.zb__card-top {
+    flex-direction: row;
+    align-items: center;
+}
+
+.zb__cost {
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background-color: rgb(255, 200, 60);
+    border-width: 2px;
+    border-color: rgb(140, 95, 20);
+    font-size: 17px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: rgb(60, 35, 10);
+    margin-right: 6px;
+}
+
+.zb__card-name {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: rgb(50, 35, 20);
+    white-space: normal;
+    flex-shrink: 1;
+}
+
+.zb__card-text {
+    flex-grow: 1;
+    margin-top: 8px;
+    font-size: 13px;
+    color: rgb(60, 45, 30);
+    white-space: normal;
+}
+
+.zb__card-kind {
+    font-size: 11px;
+    color: rgb(110, 90, 60);
+    -unity-text-align: middle-center;
+}
+
+.zb__camp .zb__forecast {
+    top: 4px;
+}

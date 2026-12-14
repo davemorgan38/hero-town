@@ -353,6 +353,8 @@ namespace HeroTown.Simulation
         public int SourceId, TargetId;
         public int Zone;
         public int Amount;
+        /// <summary>The target's health and shield straight after (a unit, a pile, or the camp), for playing the fight back.</summary>
+        public int HpAfter, ShieldAfter;
         public string Text;
 
         public override string ToString() => Text;

@@ -329,6 +329,7 @@ namespace HeroTown.Simulation
             int healed = Math.Min(amount, unit.MaxHp - unit.Hp);
             unit.Hp += healed;
             Log(ZoneBattleEvent.EventKind.Healed, 0, unit.Id, unit.Zone, healed, $"{unit.Name} heals {healed}.");
+            Stamp(unit.Hp, unit.Stats.Shield);
         }
 
         void HealCamp(int amount)
@@ -336,6 +337,7 @@ namespace HeroTown.Simulation
             int healed = Math.Min(amount, CampMaxHp - CampHp);
             CampHp += healed;
             Log(ZoneBattleEvent.EventKind.Healed, 0, 0, 0, healed, $"The camp is patched up (+{healed}).");
+            Stamp(CampHp, 0);
         }
 
         // ------------------------------------------------------------------ the fight
@@ -429,6 +431,7 @@ namespace HeroTown.Simulation
             target.Hp -= damage - soaked;
             damageTaken[target.Id] = (damageTaken.TryGetValue(target.Id, out var d) ? d : 0) + damage;
             if (text != null) Log(ZoneBattleEvent.EventKind.Hit, source?.Id ?? 0, target.Id, target.Zone, damage, text);
+            Stamp(target.Hp, target.Stats.Shield);
             if (!target.Alive) Die(target);
             else if (target.Side == ZoneSide.Enemy) MaybeCallForHelp(target);
         }
@@ -439,6 +442,7 @@ namespace HeroTown.Simulation
             pile.Hp = Math.Max(0, pile.Hp - amount);
             pileDamage[pile.Zone] = (pileDamage.TryGetValue(pile.Zone, out var d) ? d : 0) + amount;
             Log(ZoneBattleEvent.EventKind.PileHit, source?.Id ?? 0, 0, pile.Zone, amount, $"{source?.Name ?? "A card"} hits the {pile.Name} for {amount}.");
+            Stamp(pile.Hp, 0);
             if (!pile.Destroyed) return;
             Log(ZoneBattleEvent.EventKind.PileDestroyed, 0, 0, pile.Zone, 0, $"The {pile.Name} is destroyed!");
             if (piles.All(p => p.Destroyed)) Win();
@@ -450,6 +454,7 @@ namespace HeroTown.Simulation
             CampHp -= damage;
             campDamage += damage;
             Log(ZoneBattleEvent.EventKind.CampHit, source.Id, 0, source.Zone, damage, $"{source.Name} reaches the camp and hits it for {damage}.");
+            Stamp(CampHp, 0);
             if (CampHp > 0) return;
             Outcome = ZoneBattleOutcome.Defeat;
             Log(ZoneBattleEvent.EventKind.Lost, 0, 0, 0, 0, "The camp has fallen.");
@@ -557,6 +562,14 @@ namespace HeroTown.Simulation
                 int j = rng.Next(i + 1);
                 (cards[i], cards[j]) = (cards[j], cards[i]);
             }
+        }
+
+        /// <summary>Notes the health (and shield) the last event left its target on.</summary>
+        void Stamp(int hp, int shield)
+        {
+            var last = events[events.Count - 1];
+            last.HpAfter = Math.Max(0, hp);
+            last.ShieldAfter = shield;
         }
 
         void Log(ZoneBattleEvent.EventKind kind, int source, int target, int zone, int amount, string text) =>

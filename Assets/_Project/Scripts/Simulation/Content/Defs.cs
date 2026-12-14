@@ -174,6 +174,11 @@ namespace HeroTown.Simulation
         public int ArmourBlockPerTier { get; set; } = 2;
         /// <summary>Extra damage on the hero's cards (and own attack) per weapon tier above I.</summary>
         public int WeaponDamagePerTier { get; set; } = 1;
+
+        /// <summary>The camp's health in a zone battle at town level 1.</summary>
+        public int CampHpBase { get; set; } = 20;
+        /// <summary>Extra camp health for each town level after the first.</summary>
+        public int CampHpPerTownLevel { get; set; } = 5;
         /// <summary>HP a healing potion gives back in battle.</summary>
         public int PotionHeal { get; set; } = 8;
 

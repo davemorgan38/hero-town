@@ -102,36 +102,6 @@ namespace HeroTown.Game
         /// <summary>True while the objective lists what each waiting hero wants (so the game skips its own tips).</summary>
         public bool ListsHeroTasks => step == Step.ServeTwo || step == Step.ServeThree;
 
-        /// <summary>
-        /// Advice for Brannoc's first fight, worked out from what the skeleton is about to do and what's left in
-        /// his hand: defend against an attack, go all out while it guards, heal when he's hurt.
-        /// </summary>
-        static string CoachFirstFight(Battle b)
-        {
-            var hero = b.Heroes.FirstOrDefault(h => h.Alive);
-            var skeleton = b.Enemies.FirstOrDefault(e => e.Alive);
-            if (hero == null || skeleton == null) return null;
-            bool Has(string id) => b.Hand.Any(c => c.Def.Id == id && b.CanPlay(c));
-            var intent = b.IntentOf(skeleton);
-            bool attacking = intent.Kind == EnemyMoveKind.Attack && skeleton.StatusOf(StatusType.Stun) == 0;
-
-            if (b.Energy == 0 || !b.Hand.Any(b.CanPlay))
-                return attacking && hero.Block > 0
-                    ? $"Brannoc will block {hero.Block} of the skeleton's hit. Press Fight! to play out the round."
-                    : "Out of energy. Press Fight! to play out the round.";
-            if (attacking && hero.Block == 0 && Has("shield_up"))
-                return $"The red label says the skeleton will hit Brannoc for {intent.Range}. Defend first: play Shield Up to block 5 of it.";
-            if (attacking && hero.Hp <= hero.MaxHp / 2 && Has("second_wind"))
-                return "Brannoc is hurt. Second Wind heals him for 4.";
-            if (Has("shield_bash"))
-                return attacking
-                    ? "Now hit back. Shield Bash is a Blunt hit, and skeletons crumble to Blunt (50% more damage). It blocks a little too."
-                    : "The skeleton is raising its shield instead of attacking, so there's nothing to block this round. All-out attack! Start with Shield Bash: skeletons crumble to Blunt.";
-            if (Has("power_strike"))
-                return "Spend what's left on Power Strike. Blades only do half to skeletons, but it all adds up. Then press Fight!";
-            return "You still have energy left: play another card, or press Fight! to play out the round.";
-        }
-
         public void OnAreaOpened(Area area)
         {
             if (area == StoryArea) openedStoryArea = true;
@@ -210,13 +180,11 @@ namespace HeroTown.Game
                     }, () => GoTo(Step.Fight));
                     break;
                 case Step.Fight:
-                    UI.BattleView.Coach = CoachFirstFight;
-                    if (Session.ActiveBattle != null) GoTo(Step.InBattle);
+                    if (Session.InBattle) GoTo(Step.InBattle);
                     else if (Session.AreaCleared) GoTo(Step.ServeTwo);
                     break;
 
                 case Step.ServeTwo:
-                    UI.BattleView.Coach = null;
                     if (servedThisStep.Count >= 2) GoTo(Step.ClearFirst);
                     break;
                 case Step.ClearFirst:
@@ -449,13 +417,13 @@ namespace HeroTown.Game
                     hud.SetObjective("Fight the skeleton", "Leave town and click the skeleton at the edge of the mist.",
                         () => new[]
                         {
-                            Task("Leave town", game.CurrentView != GameView.Town || Session.ActiveBattle != null),
-                            Task("Click the skeleton, choose Brannoc and fight", Session.ActiveBattle != null),
+                            Task("Leave town", game.CurrentView != GameView.Town || Session.InBattle),
+                            Task("Click the skeleton, choose Brannoc and fight", Session.InBattle),
                         });
                     game.PointAt(Session.EnemyGroups.FirstOrDefault(g => g.Map == Session.AreaMap));
                     break;
                 case Step.InBattle:
-                    hud.SetObjective("Defeat the skeleton", "Play cards, then press Fight! to play out the round.",
+                    hud.SetObjective("Destroy the pile of bones", "Brannoc is in your hand: click his card, then a slot (the front one is hit first). The numbers above everyone show what the round will do. Press Fight! when you're happy; Undo takes it all back.",
                         () => new[] { Task("Win the fight", Session.AreaCleared) });
                     game.PointAt(null);
                     break;
