@@ -51,7 +51,7 @@ namespace HeroTown.Tests
             session.TownStock.Add(Ids.Berries, 12);
             session.AddGold(55);
             Assert.That(session.CreateBuildingCard(Ids.RangersLodge), Is.True);
-            var lodge = session.PlaceBuildingCard(session.BuildingCards.Last(), session.TownMap, new HexCoord(2, -1));
+            var lodge = session.PlaceBuildingCard(session.BuildingCards.Last(), session.Map, new HexCoord(2, -1));
             Set(session, nameof(GameSession.Workers), 2);
             session.AssignWorker(lodge);
             session.BeatBoss(Ids.BarrowBoar);
@@ -101,8 +101,9 @@ namespace HeroTown.Tests
             foreach (var node in loaded.Nodes) Assert.That(node.Map.Get(node.Coord).Node, Is.SameAs(node));
             foreach (var b in loaded.Buildings) Assert.That(b.Map.Get(b.Coord).Building, Is.SameAs(b));
             foreach (var g in loaded.EnemyGroups) Assert.That(g.Map.Get(g.Coord).Enemy, Is.SameAs(g));
-            Assert.That(loaded.World.Home.Map, Is.SameAs(loaded.AreaMap));
-            Assert.That(loaded.World.Areas.Select(a => a.Map).Distinct().Count(), Is.EqualTo(loaded.World.Areas.Count()), "each area has its own map");
+            Assert.That(loaded.World.Home.Map, Is.SameAs(loaded.Map));
+            Assert.That(loaded.World.Areas.All(a => a.Map == loaded.Map), Is.True, "one map for everything");
+            Assert.That(loaded.Map.Tiles.Select(t => (t.Coord, t.Terrain, t.Fogged, t.HasPath)), Is.EquivalentTo(session.Map.Tiles.Select(t => (t.Coord, t.Terrain, t.Fogged, t.HasPath))));
         }
 
         [Test]
@@ -117,7 +118,7 @@ namespace HeroTown.Tests
             Assert.That(loaded.ScoutTrips.Count, Is.EqualTo(0), "the scout came home");
 
             // Anything new gets an id of its own.
-            var node = loaded.AddNode(Ids.OakTree, loaded.TownMap, new HexCoord(-3, 0));
+            var node = loaded.AddNode(Ids.OakTree, loaded.Map, new HexCoord(-3, 0));
             var ids = loaded.Nodes.Select(n => n.Id).Concat(loaded.Buildings.Select(b => b.Id)).Concat(loaded.EnemyGroups.Select(g => g.Id)).ToList();
             Assert.That(ids.Count(id => id == node.Id), Is.EqualTo(1));
         }
@@ -144,7 +145,7 @@ namespace HeroTown.Tests
             Assert.That(session.SaveProblem, Is.Null);
             var hero = session.SpawnHero(HeroGenerator.Generate(session.Content, new System.Random(1), 2, "fighter"));
             Set(hero, nameof(Hero.State), HeroState.Ready);
-            var group = session.EnemyGroups.First(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.First(g => session.SameArea(g.Coord, HexCoord.Zero));
             Assert.That(session.StartBattle(group, new[] { hero }), Is.Not.Null);
             Assert.That(session.SaveProblem, Does.Contain("battle"));
         }

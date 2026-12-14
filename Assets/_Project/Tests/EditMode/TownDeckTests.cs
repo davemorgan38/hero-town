@@ -20,7 +20,7 @@ namespace HeroTown.Tests
             session.HeroArrivalsEnabled = false;
         }
 
-        Building BuildGuild() => session.AddBuilding(Ids.FightersGuild, session.TownMap, new HexCoord(2, -1));
+        Building BuildGuild() => session.AddBuilding(Ids.FightersGuild, session.Map, new HexCoord(2, -1));
 
         static BattleCardDef FirstFor(ContentDb content, int guildLevel) =>
             content.TownCards.All.First(c => c.ClassId == GameSession.FirstClassId && c.GuildLevel == guildLevel);
@@ -105,7 +105,7 @@ namespace HeroTown.Tests
 
             var brannoc = session.SpawnHero(Ids.Brannoc);
             typeof(Hero).GetProperty(nameof(Hero.State)).SetValue(brannoc, HeroState.Ready);
-            var battle = session.StartZoneBattle(session.EnemyGroups.First(g => g.Map == session.AreaMap), new[] { brannoc });
+            var battle = session.StartZoneBattle(session.EnemyGroups.First(g => session.SameArea(g.Coord, HexCoord.Zero)), new[] { brannoc });
             var all = battle.Hand.Concat(battle.DrawPile).Where(c => c.Hero == null).Select(c => c.Def.Id).ToList();
             Assert.That(all, Is.EquivalentTo(ids));
         }
@@ -119,7 +119,7 @@ namespace HeroTown.Tests
             Assert.That(guild.Cost.Any(c => c.ItemId == Ids.FightersGuildFlag), Is.True, "the guild needs the flag");
             Assert.That(session.IsUnlocked(guild), Is.False);
 
-            var battle = session.StartZoneBattle(session.EnemyGroups.First(g => g.Map == session.AreaMap), new[] { brannoc });
+            var battle = session.StartZoneBattle(session.EnemyGroups.First(g => session.SameArea(g.Coord, HexCoord.Zero)), new[] { brannoc });
             Assert.That(ZoneAutoPlay.PlayOut(battle), Is.EqualTo(ZoneBattleOutcome.Victory));
             session.FinishZoneBattle();
             Assert.That(session.TownStock.Has(Ids.FightersGuildFlag, 1), Is.True);
@@ -173,19 +173,6 @@ namespace HeroTown.Tests
             Assert.That(loaded.ActiveDeckName, Is.EqualTo("Saved"));
             Assert.That(loaded.ActiveDeck.CardIds, Is.EqualTo(ids));
             Assert.That(loaded.GuildLevel(GameSession.FirstClassId), Is.EqualTo(2));
-        }
-
-        [Test]
-        public void SavesFromBeforeTheTownDeck_GetTheStarterCollection()
-        {
-            var data = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(session.Capture("test")));
-            data.Version = 1;
-            data.OwnedCards.Clear();
-            data.Decks.Clear();
-            data.ActiveDeck = null;
-            var loaded = GameSession.Restore(content, data);
-            Assert.That(loaded.TownDeck.Count, Is.EqualTo(GameSession.DeckSize));
-            Assert.That(loaded.Owned("militia"), Is.EqualTo(4));
         }
     }
 }

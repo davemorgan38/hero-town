@@ -17,11 +17,11 @@ namespace HeroTown.Tests
             for (float t = 0; t < seconds; t += step) session.Tick(step);
         }
 
-        EnemyGroup HomeGroup() => session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+        EnemyGroup HomeGroup() => session.EnemyGroups.Single(g => session.SameArea(g.Coord, HexCoord.Zero));
 
         void HarvestTimes(string nodeId, int times)
         {
-            var node = session.Nodes.First(n => n.Def.Id == nodeId && !session.AreaMap.Get(n.Coord).Fogged);
+            var node = session.Nodes.First(n => n.Def.Id == nodeId && !session.Map.Get(n.Coord).Fogged);
             for (int i = 0; i < times; i++)
             {
                 Assert.That(session.Harvest(node), Is.True, "harvest should start");
@@ -38,7 +38,7 @@ namespace HeroTown.Tests
 
             Assert.That(session.CreateBuildingCard(Ids.LemonadeStand), Is.True);
             var standDef = session.BuildingCards.Single();
-            var stand = session.PlaceBuildingCard(standDef, session.TownMap, new HexCoord(2, -1));
+            var stand = session.PlaceBuildingCard(standDef, session.Map, new HexCoord(2, -1));
             Assert.That(stand, Is.Not.Null);
 
             Assert.That(session.WorkByHand(stand), Is.True);
@@ -60,7 +60,7 @@ namespace HeroTown.Tests
             Assert.That(session.PlayerInventory.Count(Ids.Lemon), Is.EqualTo(1));
             Assert.That(session.HarvestingNode, Is.Null);
 
-            var hidden = session.Nodes.First(n => session.AreaMap.Get(n.Coord).Fogged);
+            var hidden = session.Nodes.First(n => session.Map.Get(n.Coord).Fogged);
             Assert.That(session.Harvest(hidden), Is.False);
         }
 
@@ -68,7 +68,7 @@ namespace HeroTown.Tests
         public void Harvest_SwitchingNodes_CancelsTheFirst()
         {
             var lemon = session.Nodes.First(n => n.Def.Id == Ids.LemonTree);
-            var oak = session.Nodes.First(n => n.Def.Id == Ids.OakTree && !session.AreaMap.Get(n.Coord).Fogged);
+            var oak = session.Nodes.First(n => n.Def.Id == Ids.OakTree && !session.Map.Get(n.Coord).Fogged);
             session.Harvest(lemon);
             Run(lemon.Def.HarvestSeconds * 0.5f);
             Assert.That(session.Harvest(oak), Is.True);
@@ -86,8 +86,8 @@ namespace HeroTown.Tests
             Assert.That(session.PlayerInventory.Count(Ids.Wood), Is.EqualTo(0));
 
             var def = session.BuildingCards.Single();
-            Assert.That(session.CanPlace(def, session.AreaMap, HexCoord.Zero), Is.False, "town building on factory map");
-            Assert.That(session.PlaceBuildingCard(def, session.TownMap, new HexCoord(1, 0)), Is.Not.Null);
+            Assert.That(session.CanPlace(def, session.Map, HexCoord.Zero), Is.False, "town building on factory map");
+            Assert.That(session.PlaceBuildingCard(def, session.Map, new HexCoord(1, 0)), Is.Not.Null);
             Assert.That(session.BuildingCards, Is.Empty);
         }
 
@@ -115,7 +115,7 @@ namespace HeroTown.Tests
 
             session.FinishBattle();
             Assert.That(session.AreaCleared, Is.True);
-            Assert.That(session.AreaMap.Tiles.Any(t => t.Fogged), Is.False);
+            Assert.That(session.World.Home.Tiles.Any(t => t.Fogged), Is.False);
             Assert.That(session.Reviews.Count, Is.EqualTo(1), "one review, on the way out, covering the whole visit");
             Assert.That(session.Reviews.All(r => r.Stars == 5), Is.True);
             Assert.That(hero.State, Is.EqualTo(HeroState.Leaving));
@@ -167,7 +167,7 @@ namespace HeroTown.Tests
         {
             session.PlayerInventory.Add(Ids.Wood, 3);
             session.CreateBuildingCard(Ids.LemonadeStand);
-            var stand = session.PlaceBuildingCard(session.BuildingCards.Single(), session.TownMap, new HexCoord(1, 0));
+            var stand = session.PlaceBuildingCard(session.BuildingCards.Single(), session.Map, new HexCoord(1, 0));
             stand.Output.Add(Ids.Lemonade, 4);
             session.PlayerInventory.Add(Ids.Lemon, 2);
             session.PlayerInventory.Add(Ids.SugarCane, 2);

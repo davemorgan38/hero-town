@@ -31,7 +31,7 @@ namespace HeroTown.Tests
             session.PlayerInventory.Add(Ids.Wood, 20);
             session.PlayerInventory.Add(Ids.Stone, 5);
             Assert.That(session.CreateBuildingCard(Ids.RangersLodge), Is.True);
-            var lodge = session.PlaceBuildingCard(session.BuildingCards.Last(), session.TownMap, new HexCoord(2, -1));
+            var lodge = session.PlaceBuildingCard(session.BuildingCards.Last(), session.Map, new HexCoord(2, -1));
             Set(session, nameof(GameSession.Workers), 2);
             session.AssignWorker(lodge);
             session.AssignWorker(lodge);

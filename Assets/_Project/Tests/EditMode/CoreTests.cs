@@ -26,7 +26,7 @@ namespace HeroTown.Tests
         [Test]
         public void Pathfinder_RoutesAroundBlockedTiles()
         {
-            var map = new HexMap("test", MapKind.Town, 3);
+            var map = new HexMap("test", 3);
             map.Get(new HexCoord(1, 0)).Terrain = Terrain.Water;
             var path = HexPathfinder.FindPath(map, HexCoord.Zero, new HexCoord(2, 0), t => t.IsWalkable);
             Assert.That(path, Is.Not.Null);

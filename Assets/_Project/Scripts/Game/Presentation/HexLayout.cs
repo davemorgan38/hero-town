@@ -13,6 +13,20 @@ namespace HeroTown.Game
         public static Vector3 ToWorld(HexCoord c, Vector3 origin) =>
             origin + new Vector3(Size * Sqrt3 * (c.Q + c.R / 2f), 0f, -Size * 1.5f * c.R);
 
+        /// <summary>The hex a world point is over (rounded to the nearest).</summary>
+        public static HexCoord FromWorld(Vector3 point, Vector3 origin)
+        {
+            var p = point - origin;
+            float r = -p.z / (1.5f * Size);
+            float q = p.x / (Sqrt3 * Size) - r / 2f;
+            float s = -q - r;
+            int rq = Mathf.RoundToInt(q), rr = Mathf.RoundToInt(r), rs = Mathf.RoundToInt(s);
+            float dq = Mathf.Abs(rq - q), dr = Mathf.Abs(rr - r), ds = Mathf.Abs(rs - s);
+            if (dq > dr && dq > ds) rq = -rr - rs;
+            else if (dr > ds) rr = -rq - rs;
+            return new HexCoord(rq, rr);
+        }
+
         /// <summary>Outlines of a set of tiles as one flat mesh, for a grid overlay.</summary>
         public static Mesh CreateGrid(System.Collections.Generic.IEnumerable<HexCoord> coords, float width, float y)
         {

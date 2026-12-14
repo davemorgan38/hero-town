@@ -8,7 +8,7 @@ namespace HeroTown.Simulation
     /// Builds the world from a seed. The town sits in the middle of the Meadows (the town's area and the two rings
     /// around it). Beyond them the other biomes grow outwards as joined-up regions, each next to the one before: the
     /// Dark Forest, the Swamp, the Mountains and, furthest out, the Volcano with the Necromancer's lair; the Coast
-    /// sits beside the Meadows as an optional side region. Each area gets a size, terrain, resources and undead
+    /// sits beside the Meadows as an optional side region. Every area is the same size (a hexagon of the one map); each gets terrain, resources and undead
     /// that are stronger the further along the biomes they are. Meadows areas also get a template (a quarry, a lake,
     /// farmland...) so they differ from world to world.
     /// </summary>
@@ -58,7 +58,7 @@ namespace HeroTown.Simulation
         {
             var rng = new Random(seed * 7919 + 17);
             var world = new WorldMap(seed, radius);
-            world.Add(new Area(HexCoord.Zero, "Hero Town", Biome.Town, session.AreaMap));
+            world.Add(new Area(HexCoord.Zero, "Hero Town", Biome.Town, session.Map));
 
             var biomes = AssignBiomes(radius, rng);
             // The story area: meadow next to town, like the start, with the shanty camp where workers come from.
@@ -89,15 +89,12 @@ namespace HeroTown.Simulation
 
             foreach (var coord in HexCoord.Range(HexCoord.Zero, radius).Where(c => c != HexCoord.Zero).OrderBy(c => c.DistanceTo(HexCoord.Zero)))
             {
-                int ring = coord.DistanceTo(HexCoord.Zero);
                 var biome = biomes[coord];
                 bool isLair = coord == lair, isStory = coord == story;
-                int size = isLair || isStory ? 3 : ring == 1 ? 2 + rng.Next(2) : 2 + rng.Next(3);
                 string name = isLair ? "The Necromancer's Lair" : isStory ? "The Shanty Fields" : UniqueName(biome, rng, usedNames);
 
-                var map = new HexMap(name, MapKind.Area, size);
-                foreach (var tile in map.Tiles) tile.Fogged = true;
-                var area = new Area(coord, name, biome, map) { IsStoryArea = isStory };
+                var area = new Area(coord, name, biome, session.Map) { IsStoryArea = isStory };
+                foreach (var tile in area.Tiles) tile.Fogged = true;
                 // The Shanty Fields: an ordinary mixed meadow with an old quarry on top.
                 if (isStory) area.Template = Mixed;
                 else if (biome == Biome.Meadows) area.Template = coord == lake ? Lake : PickTemplate(rng);
@@ -114,7 +111,7 @@ namespace HeroTown.Simulation
                 else PlaceEnemies(session, area, rng, isLair);
                 if (coord == barrow) PlaceBoss(session, area, rng, Ids.BarrowBoar);
                 if (isStory && session.Content.Buildings.TryGet(Ids.ShantyCamp, out _))
-                    session.AddBuilding(Ids.ShantyCamp, area.Map, HexCoord.Zero);
+                    session.AddBuilding(Ids.ShantyCamp, area.Map, area.Centre);
             }
             return world;
         }
@@ -177,30 +174,30 @@ namespace HeroTown.Simulation
             return $"{biome} {used.Count + 1}";
         }
 
-        static List<HexTile> FreeTiles(HexMap map, Random rng, bool avoidCentre = true) =>
-            map.Tiles.Where(t => t.IsEmpty && t.Terrain != Terrain.Water && (!avoidCentre || t.Coord != HexCoord.Zero))
+        static List<HexTile> FreeTiles(Area area, Random rng, bool avoidCentre = true) =>
+            area.Tiles.Where(t => t.IsEmpty && t.Terrain != Terrain.Water && (!avoidCentre || t.Coord != area.Centre))
                 .OrderBy(_ => rng.Next()).ToList();
 
         static void ShapeTerrain(Area area, Random rng)
         {
-            var tiles = area.Map.Tiles.OrderBy(_ => rng.Next()).ToList();
+            var tiles = area.Tiles.OrderBy(_ => rng.Next()).ToList();
             int Count(float fraction) => (int)Math.Round(tiles.Count * fraction);
             void Paint(Terrain terrain, int count)
             {
-                foreach (var t in tiles.Where(t => t.Terrain == Terrain.Grass && t.Coord != HexCoord.Zero).Take(count)) t.Terrain = terrain;
+                foreach (var t in tiles.Where(t => t.Terrain == Terrain.Grass && t.Coord != area.Centre).Take(count)) t.Terrain = terrain;
             }
             // Water gathers in one place (a lake, the sea's edge) rather than in scattered puddles.
             void Pool(int count)
             {
-                var start = tiles.FirstOrDefault(t => t.Coord.DistanceTo(HexCoord.Zero) >= 1);
+                var start = tiles.FirstOrDefault(t => t.Coord.DistanceTo(area.Centre) >= 1);
                 if (start == null) return;
                 var water = new List<HexTile> { start };
                 start.Terrain = Terrain.Water;
                 while (water.Count < count)
                 {
                     var next = water.SelectMany(t => t.Coord.Neighbors()).Distinct()
-                        .Select(c => area.Map.TryGet(c, out var t) ? t : null)
-                        .Where(t => t != null && t.Terrain != Terrain.Water && t.Coord != HexCoord.Zero)
+                        .Select(c => area.Contains(c) && area.Map.TryGet(c, out var t) ? t : null)
+                        .Where(t => t != null && t.Terrain != Terrain.Water && t.Coord != area.Centre)
                         .OrderBy(_ => rng.Next()).FirstOrDefault();
                     if (next == null) break;
                     next.Terrain = Terrain.Water;
@@ -255,16 +252,14 @@ namespace HeroTown.Simulation
             if (flint > 0 && session.Content.Nodes.TryGet(Ids.FlintBed, out _))
             {
                 bool Shore(HexTile t) => t.Coord.Neighbors().Any(c => area.Map.TryGet(c, out var n) && n.Terrain == Terrain.Water);
-                foreach (var tile in FreeTiles(area.Map, rng).Where(Shore).Take(flint)) session.AddNode(Ids.FlintBed, area.Map, tile.Coord);
+                foreach (var tile in FreeTiles(area, rng).Where(Shore).Take(flint)) session.AddNode(Ids.FlintBed, area.Map, tile.Coord);
             }
 
-            var free = new Queue<HexTile>(FreeTiles(area.Map, rng));
+            var free = new Queue<HexTile>(FreeTiles(area, rng));
             foreach (var (id, min, max) in wanted)
             {
                 if (!session.Content.Nodes.TryGet(id, out _)) continue;
                 int count = min + rng.Next(max - min + 1);
-                // Small areas really are less useful: fewer resources fit.
-                if (area.Map.Radius <= 2) count = Math.Min(count, Math.Max(min, 1));
                 for (int i = 0; i < count && free.Count > 0; i++) session.AddNode(id, area.Map, free.Dequeue().Coord);
             }
         }
@@ -281,7 +276,7 @@ namespace HeroTown.Simulation
 
             bool inner = area.Ring <= 1;
             int groups = isLair ? 2 : step == 1 ? (inner ? 1 + rng.Next(2) : 2 + rng.Next(2)) : 2 + rng.Next(2);
-            var free = new Queue<HexTile>(FreeTiles(area.Map, rng));
+            var free = new Queue<HexTile>(FreeTiles(area, rng));
             for (int g = 0; g < groups && free.Count > 0; g++)
             {
                 int members = step == 1 ? (inner ? 1 + rng.Next(2) : 2 + rng.Next(2)) : Math.Min(6, 2 + step / 2 + rng.Next(3));
@@ -293,7 +288,7 @@ namespace HeroTown.Simulation
 
             if (isLair && session.Content.Enemies.TryGet(NecromancerId, out var boss))
             {
-                var lair = session.AddEnemyGroup("The Necromancer", area.Map, HexCoord.Zero);
+                var lair = session.AddEnemyGroup("The Necromancer", area.Map, area.Centre);
                 lair.Members.Add(new EnemySpec(boss));
                 foreach (var guard in Enumerable.Range(0, 3).Select(_ => pool[rng.Next(pool.Count)]))
                     lair.Members.Add(new EnemySpec(guard, level: guard.Level + 2 * (step - 1) + 1));
@@ -307,7 +302,7 @@ namespace HeroTown.Simulation
         static void PlaceBoss(GameSession session, Area area, Random rng, string bossId)
         {
             if (!session.Content.Enemies.TryGet(bossId, out var boss)) return;
-            var tile = FreeTiles(area.Map, rng).OrderByDescending(t => t.Coord.DistanceTo(HexCoord.Zero)).FirstOrDefault();
+            var tile = FreeTiles(area, rng).OrderByDescending(t => t.Coord.DistanceTo(area.Centre)).FirstOrDefault();
             if (tile == null) return;
             var group = session.AddEnemyGroup(boss.Name, area.Map, tile.Coord);
             group.Members.Add(new EnemySpec(boss));
@@ -320,7 +315,7 @@ namespace HeroTown.Simulation
         static void PlaceQuarry(GameSession session, Area area, Random rng)
         {
             if (!session.Content.Nodes.TryGet(Ids.StoneOutcrop, out _)) return;
-            var free = FreeTiles(area.Map, rng).Where(t => t.Coord.DistanceTo(HexCoord.Zero) >= 1).ToList();
+            var free = FreeTiles(area, rng).Where(t => t.Coord.DistanceTo(area.Centre) >= 1).ToList();
             foreach (var tile in free.Where(t => t.Terrain == Terrain.Grass).Take(4)) tile.Terrain = Terrain.Stone;
             foreach (var tile in free.Where(t => t.IsEmpty).Take(3)) session.AddNode(Ids.StoneOutcrop, area.Map, tile.Coord);
         }
@@ -330,7 +325,7 @@ namespace HeroTown.Simulation
         {
             if (!session.Content.Enemies.TryGet(Ids.Skeleton, out var skeleton)) return;
             // Two free tiles on opposite sides of the camp.
-            var free = area.Map.Tiles.Where(t => t.IsEmpty && t.Terrain != Terrain.Water && t.Coord.DistanceTo(HexCoord.Zero) >= 2)
+            var free = area.Tiles.Where(t => t.IsEmpty && t.Terrain != Terrain.Water && t.Coord.DistanceTo(area.Centre) >= 2)
                 .OrderBy(t => t.Coord.Q).ThenBy(t => t.Coord.R).ToList();
             var sizes = new[] { (tile: free.First(), count: 2, name: "Skeleton Pair"), (tile: free.Last(), count: 4, name: "Skeleton Patrol") };
             foreach (var (tile, count, name) in sizes)

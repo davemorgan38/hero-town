@@ -29,24 +29,36 @@ namespace HeroTown.Simulation
         public bool IsWalkable => Terrain != Terrain.Water && Building == null && Node == null;
     }
 
+    /// <summary>
+    /// The world's tiles: one map for everything (Docs/REWORK.md). Areas are hexagons of it (see <see cref="AreaLayout"/>);
+    /// tiles are added area by area as the world is made.
+    /// </summary>
     public sealed class HexMap
     {
         readonly Dictionary<HexCoord, HexTile> tiles = new Dictionary<HexCoord, HexTile>();
 
         public string Name { get; }
-        public MapKind Kind { get; }
-        public int Radius { get; }
 
-        public HexMap(string name, MapKind kind, int radius)
+        public HexMap(string name)
         {
             Name = name;
-            Kind = kind;
-            Radius = radius;
-            foreach (var c in HexCoord.Range(HexCoord.Zero, radius))
-                tiles.Add(c, new HexTile(c, Terrain.Grass));
+        }
+
+        /// <summary>A map that starts as one hexagon of tiles round the centre.</summary>
+        public HexMap(string name, int radius) : this(name)
+        {
+            AddHexagon(HexCoord.Zero, radius);
+        }
+
+        /// <summary>Adds grass tiles for every coord within <paramref name="radius"/> of <paramref name="centre"/> that isn't on the map yet.</summary>
+        public void AddHexagon(HexCoord centre, int radius)
+        {
+            foreach (var c in HexCoord.Range(centre, radius))
+                if (!tiles.ContainsKey(c)) tiles.Add(c, new HexTile(c, Terrain.Grass));
         }
 
         public IEnumerable<HexTile> Tiles => tiles.Values;
+        public int Count => tiles.Count;
 
         public HexTile Get(HexCoord coord) =>
             tiles.TryGetValue(coord, out var tile) ? tile : throw new ArgumentOutOfRangeException(nameof(coord), $"{coord} is not on map {Name}");
@@ -67,23 +79,22 @@ namespace HeroTown.Simulation
             if (!map.Contains(start) || !map.Contains(goal)) return null;
             if (start == goal) return new List<HexCoord>();
 
-            var open = new List<HexCoord> { start };
+            // The world is one big map, so the open set is a heap (ordered by estimated total, then insertion order so
+            // ties resolve the same way every time).
+            var open = new SortedSet<(int f, int order, HexCoord c)>(Comparer<(int f, int order, HexCoord c)>.Create((a, b) =>
+                a.f != b.f ? a.f.CompareTo(b.f) : a.order.CompareTo(b.order)));
+            int order = 0;
+            open.Add((start.DistanceTo(goal), order++, start));
             var cameFrom = new Dictionary<HexCoord, HexCoord>();
             var g = new Dictionary<HexCoord, int> { [start] = 0 };
             var closed = new HashSet<HexCoord>();
 
             while (open.Count > 0)
             {
-                int best = 0;
-                for (int i = 1; i < open.Count; i++)
-                {
-                    int fi = g[open[i]] + open[i].DistanceTo(goal);
-                    int fb = g[open[best]] + open[best].DistanceTo(goal);
-                    if (fi < fb) best = i;
-                }
-
-                var current = open[best];
-                open.RemoveAt(best);
+                var best = open.Min;
+                open.Remove(best);
+                var current = best.c;
+                if (closed.Contains(current)) continue;
                 if (current == goal) return Reconstruct(cameFrom, start, goal);
                 closed.Add(current);
 
@@ -95,7 +106,7 @@ namespace HeroTown.Simulation
                     if (g.TryGetValue(next, out var known) && known <= cost) continue;
                     g[next] = cost;
                     cameFrom[next] = current;
-                    if (!open.Contains(next)) open.Add(next);
+                    open.Add((cost + next.DistanceTo(goal), order++, next));
                 }
             }
             return null;

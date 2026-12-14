@@ -42,7 +42,7 @@ namespace HeroTown.Game
 
         /// <summary>True if a staffed building is already making something for this need, or has it ready.</summary>
         public static bool AlreadyCovered(GameSession session, NeedType need) =>
-            session.Buildings.Any(b => b.Map == session.TownMap && (session.BestItemFor(b, need) != null || RunningOnItsOwn(session, b, need)));
+            session.Buildings.Any(b => (session.BestItemFor(b, need) != null || RunningOnItsOwn(session, b, need)));
 
         public static IEnumerable<string> For(GameSession session, Hero hero)
         {

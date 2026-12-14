@@ -37,7 +37,7 @@ namespace HeroTown.Simulation
 
         /// <summary>Why this many heroes can't fight this group, or null if they can (the group must also be spotted: see <see cref="CanFight"/>).</summary>
         public string FightProblem(EnemyGroup group, int heroes) =>
-            GateProblem(AreaOf(group?.Map), heroes, heroes == 1 ? "Your hero" : "Your heroes");
+            GateProblem(group == null ? null : AreaAt(group.Coord), heroes, heroes == 1 ? "Your hero" : "Your heroes");
 
         /// <summary>Uses up the entry items for this many people going into the area.</summary>
         void PayEntry(Area area, int people)

@@ -4,8 +4,8 @@ using UnityEngine.InputSystem;
 namespace HeroTown.Game
 {
     /// <summary>
-    /// Orthographic isometric camera. WASD/arrows pan, the mouse wheel zooms, Q/E rotate in 60-degree steps
-    /// (one hex side at a time). Buttons on screen call <see cref="ZoomBy"/> and <see cref="RotateBy"/>.
+    /// Orthographic isometric camera over the one world map. WASD/arrows pan (anywhere within the map's bounds), the
+    /// mouse wheel zooms (right out to an overview of the whole world), Q/E rotate in 60-degree steps (one hex side at a time). Buttons on screen call <see cref="ZoomBy"/> and <see cref="RotateBy"/>.
     /// </summary>
     public sealed class CameraRig : MonoBehaviour
     {
@@ -16,11 +16,11 @@ namespace HeroTown.Game
 
         public float PanSpeed = 8f;
         public float MinZoom = 3.5f;
-        public float MaxZoom = 14f;
-        public float PanLimit = 9f;
+        public float MaxZoom = 40f;
+        /// <summary>Where the camera can look: the map's extent on the ground (XZ). Empty means anywhere.</summary>
+        public Bounds Bounds { get; set; }
 
         Camera cam;
-        Vector3 anchor;
         Vector3 focus;
         Vector3 targetFocus;
         float targetZoom = 7f;
@@ -28,6 +28,9 @@ namespace HeroTown.Game
         float targetYaw = 30f;
 
         public Camera Camera => cam;
+        /// <summary>The ground point the camera is heading to look at.</summary>
+        public Vector3 Focus => targetFocus;
+        public float TargetZoom => targetZoom;
         public bool InputEnabled { get; set; } = true;
         /// <summary>While placing a building, Q/E turn the building instead of the camera.</summary>
         public bool RotationLocked { get; set; }
@@ -41,7 +44,7 @@ namespace HeroTown.Game
             cam.orthographicSize = targetZoom;
             cam.transform.rotation = Quaternion.Euler(Pitch, yaw, 0f);
             cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 200f;
+            cam.farClipPlane = 400f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.55f, 0.72f, 0.82f);
         }
@@ -59,7 +62,7 @@ namespace HeroTown.Game
         public void ZoomUnclamped(float size) => targetZoom = size;
 
         /// <summary>Positive zooms out, negative zooms in.</summary>
-        public void ZoomBy(float amount) => SetZoom(targetZoom + amount);
+        public void ZoomBy(float amount) => SetZoom(targetZoom + amount * Mathf.Max(1f, targetZoom / 7f));
 
         /// <summary>Turns the view around the point it's looking at; positive is clockwise.</summary>
         public void RotateBy(float degrees) => targetYaw += degrees;
@@ -67,10 +70,9 @@ namespace HeroTown.Game
         public void RotateStepLeft() => RotateBy(-RotateStep);
         public void RotateStepRight() => RotateBy(RotateStep);
 
-        /// <summary>Jumps to look at a map's centre (used when moving between town, areas and the world map).</summary>
+        /// <summary>Moves to look at a point (instantly, or gliding there).</summary>
         public void LookAt(Vector3 point, bool instant)
         {
-            anchor = point;
             targetFocus = point;
             if (instant) focus = point;
         }
@@ -95,8 +97,9 @@ namespace HeroTown.Game
                 var forward = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
                 var right = Vector3.ProjectOnPlane(cam.transform.right, Vector3.up).normalized;
                 targetFocus += (forward * input.y + right * input.x) * (PanSpeed * Time.unscaledDeltaTime * targetZoom / 7f);
-                var offset = Vector3.ClampMagnitude(targetFocus - anchor, PanLimit);
-                targetFocus = anchor + offset;
+                if (Bounds.size != Vector3.zero)
+                    targetFocus = new Vector3(Mathf.Clamp(targetFocus.x, Bounds.min.x, Bounds.max.x), targetFocus.y,
+                        Mathf.Clamp(targetFocus.z, Bounds.min.z, Bounds.max.z));
             }
 
             if (InputEnabled && mouse != null)
@@ -124,7 +127,7 @@ namespace HeroTown.Game
 
             var flatForward = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
             var aim = focus - flatForward * TrayOffset;
-            cam.transform.position = aim - cam.transform.forward * 40f;
+            cam.transform.position = aim - cam.transform.forward * 120f;
         }
     }
 }

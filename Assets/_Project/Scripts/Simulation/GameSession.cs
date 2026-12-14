@@ -22,9 +22,12 @@ namespace HeroTown.Simulation
         public Inventory PlayerInventory { get; } = new Inventory();
         public int Gold { get; private set; }
 
-        /// <summary>The town tile's factory side.</summary>
-        public HexMap AreaMap { get; }
-        public HexMap TownMap { get; }
+        /// <summary>
+        /// The one map everything is on (Docs/REWORK.md): the town's area round the centre, and every other area of the
+        /// world added round it by <see cref="GenerateWorld"/>.
+        /// </summary>
+        public HexMap Map { get; }
+        /// <summary>The gate: heroes come and go here.</summary>
         public HexCoord TownEntrance { get; set; }
         public HexCoord TownGatheringSpot { get; set; }
 
@@ -48,13 +51,12 @@ namespace HeroTown.Simulation
 
         public event Action<GameEvent> EventRaised;
 
-        public GameSession(ContentDb content, int seed, int areaRadius = 4, int townRadius = 3)
+        public GameSession(ContentDb content, int seed, int homeRadius = AreaLayout.Radius)
         {
             Content = content;
             rng = new Random(seed);
-            AreaMap = new HexMap("Area", MapKind.Area, areaRadius);
-            TownMap = new HexMap("Town", MapKind.Town, townRadius);
-            TownEntrance = new HexCoord(0, townRadius);
+            Map = new HexMap("World", homeRadius);
+            TownEntrance = new HexCoord(0, homeRadius);
             TownGatheringSpot = HexCoord.Zero;
             PlayerInventory.Changed += Touch;
             HookUnlockTracking();
@@ -88,7 +90,7 @@ namespace HeroTown.Simulation
         {
             var group = new EnemyGroup(name, map, coord) { Id = nextId++ };
             // Groups can only be fought once spotted: in an area scouts have already surveyed (or one without a world map, in tests) that's now.
-            var groupArea = World?.AreaOf(map);
+            var groupArea = World?.AreaAt(coord);
             group.Spotted = groupArea == null || groupArea.Claimed || groupArea.Scouting >= ScoutStage.Surveyed;
             foreach (var id in enemyIds) group.Members.Add(new EnemySpec(Content.Enemies.Get(id)));
             map.Get(coord).Enemy = group;
@@ -181,13 +183,12 @@ namespace HeroTown.Simulation
             def.MaxCount > 0 && Buildings.Count(b => b.Def == def) + BuildingCards.Count(d => d == def) >= def.MaxCount;
 
         public bool CanPlace(BuildingDef def, HexMap map, HexCoord coord) =>
-            def.Placement == map.Kind && map.TryGet(coord, out var tile) && tile.IsBuildable && !HeroStandsOn(map, coord)
+            map.TryGet(coord, out var tile) && tile.IsBuildable && !HeroStandsOn(map, coord)
             && (def.RequiredTerrain == null || tile.Terrain == def.RequiredTerrain);
 
         /// <summary>Why a building can't go on a tile, in words for the player (null if it can).</summary>
         public string PlacementProblem(BuildingDef def, HexMap map, HexCoord coord)
         {
-            if (def.Placement != map.Kind) return def.Placement == MapKind.Town ? $"A {def.Name} is built in town." : $"A {def.Name} is built out in the area, not in town.";
             if (!map.TryGet(coord, out var tile) || !tile.IsBuildable || HeroStandsOn(map, coord)) return "You can't build there.";
             if (def.RequiredTerrain != null && tile.Terrain != def.RequiredTerrain)
                 return $"A {def.Name} must be built on {def.RequiredTerrain} land.";
@@ -195,7 +196,7 @@ namespace HeroTown.Simulation
         }
 
         bool HeroStandsOn(HexMap map, HexCoord coord) =>
-            map == TownMap && Heroes.Any(h => h.Position == coord || h.NextStep == coord);
+            Heroes.Any(h => h.Position == coord || h.NextStep == coord);
 
         public Building PlaceBuildingCard(BuildingDef def, HexMap map, HexCoord coord, int rotation = 0)
         {
@@ -282,7 +283,7 @@ namespace HeroTown.Simulation
         void WalkIn(Hero hero)
         {
             var spots = HexCoord.Range(TownGatheringSpot, 1)
-                .Where(c => TownMap.TryGet(c, out var t) && t.IsWalkable)
+                .Where(c => Map.TryGet(c, out var t) && Walkable(t))
                 .OrderBy(c => Heroes.Count(h => h != hero && h.Position == c) * 10 + rng.Next(10))
                 .ToList();
             if (!SetPath(hero, spots.Count > 0 ? spots[0] : TownGatheringSpot)) hero.Path.Clear();
@@ -293,8 +294,8 @@ namespace HeroTown.Simulation
             if (InBattle) return null;
             var team = heroes.Where(h => h.State == HeroState.Ready).ToList();
             if (team.Count == 0 || !CanFight(group) || FightProblem(group, team.Count) != null) return null;
-            PayEntry(AreaOf(group.Map), team.Count); // a lantern each into the Dark Forest
-            Reached(AreaOf(group.Map));
+            PayEntry(AreaAt(group.Coord), team.Count); // a lantern each into the Dark Forest
+            Reached(AreaAt(group.Coord));
 
             foreach (var hero in team)
             {
@@ -344,7 +345,7 @@ namespace HeroTown.Simulation
                         RollLoot(unit.Hero, battle.DefeatedEnemies);
                         BeginAfterFight(unit.Hero);
                     }
-                    if (!EnemyGroups.Any(g => g.Map == group.Map)) ClearArea(group.Map);
+                    if (!EnemyGroups.Any(g => SameArea(g.Coord, group.Coord))) ClearAreaAt(group.Coord);
                     break;
                 case BattleOutcome.Retreated:
                     Raise(GameEventType.BattleRetreated, group, "Your heroes retreated");
@@ -383,7 +384,7 @@ namespace HeroTown.Simulation
 
         /// <summary>True if a building in town makes something that meets this need (e.g. an Apothecary for healing).</summary>
         public bool TownCanMeet(NeedType need) =>
-            Buildings.Where(b => b.Map == TownMap)
+            Buildings
                 .Select(b => b.Def.AutoRecipeId)
                 .Where(id => id != null && Content.Recipes.TryGet(id, out _))
                 .Select(id => Content.Recipes.Get(id).Output.ItemId)
@@ -408,7 +409,7 @@ namespace HeroTown.Simulation
             }
             if (!hero.Loot.IsEmpty)
             {
-                if (Buildings.Any(b => b.Map == TownMap && b.Def.BuysLoot)) hero.Needs.Add(new HeroNeed(NeedType.SellLoot));
+                if (Buildings.Any(b => b.Def.BuysLoot)) hero.Needs.Add(new HeroNeed(NeedType.SellLoot));
                 else Notify($"{hero.Name} found {LootText(hero)}, but there's no Trading Post to sell it to.");
             }
 
@@ -583,9 +584,10 @@ namespace HeroTown.Simulation
             foreach (var need in hero.Needs.Where(n => !n.Met))
             {
                 var building = need.IsSellLoot
-                    ? Buildings.FirstOrDefault(b => b.Map == TownMap && b.Def.BuysLoot)
-                    : Buildings.Where(b => b.Map == TownMap && BestItemFor(b, need.Type) != null)
+                    ? NearestTo(hero.Position, Buildings.Where(b => b.Def.BuysLoot))
+                    : Buildings.Where(b => BestItemFor(b, need.Type) != null)
                         .OrderByDescending(b => Content.Items.Get(BestItemFor(b, need.Type)).Quality)
+                        .ThenBy(b => b.Coord.DistanceTo(hero.Position))
                         .FirstOrDefault();
                 if (building == null) continue;
                 if (WalkTo(hero, building)) return;
@@ -598,7 +600,7 @@ namespace HeroTown.Simulation
 
         bool WalkTo(Hero hero, Building building)
         {
-            var path = HexPathfinder.FindPath(TownMap, hero.Position, building.Coord, t => t.IsWalkable);
+            var path = HexPathfinder.FindPath(Map, hero.Position, building.Coord, Walkable);
             if (path == null) return false;
             path.RemoveAt(path.Count - 1); // stand next to the building, not in it
             hero.Path.Clear();
@@ -737,7 +739,7 @@ namespace HeroTown.Simulation
         {
             hero.Path.Clear();
             hero.StepProgress = 0f;
-            var path = HexPathfinder.FindPath(TownMap, hero.Position, destination, t => t.IsWalkable);
+            var path = HexPathfinder.FindPath(Map, hero.Position, destination, Walkable);
             if (path == null) return false;
             hero.Path.AddRange(path);
             return true;
@@ -758,6 +760,13 @@ namespace HeroTown.Simulation
                 : $"{hero.Name} has fallen... and rises to join {group.Name}.");
         }
 
+        /// <summary>Heroes walk on open ground they can see (not through the mist).</summary>
+        static bool Walkable(HexTile tile) => tile.IsWalkable && !tile.Fogged;
+
+        /// <summary>The closest of some buildings to a spot (as the crow flies), or null.</summary>
+        static Building NearestTo(HexCoord from, IEnumerable<Building> buildings) =>
+            buildings.OrderBy(b => b.Coord.DistanceTo(from)).FirstOrDefault();
+
         void RemoveEnemyGroup(EnemyGroup group)
         {
             EnemyGroups.Remove(group);
@@ -765,13 +774,13 @@ namespace HeroTown.Simulation
         }
 
         /// <summary>Every group in an area is beaten: the mist lifts and the area is yours to build in.</summary>
-        void ClearArea(HexMap map)
+        void ClearAreaAt(HexCoord coord)
         {
-            var area = World?.AreaOf(map);
+            var area = AreaAt(coord);
             if (area != null) area.Claimed = true;
             if (area != null) area.Scouting = ScoutStage.Mapped;
-            if (map == AreaMap) AreaCleared = true;
-            foreach (var tile in map.Tiles) tile.Fogged = false;
+            if (area == null || area == World.Home) AreaCleared = true;
+            foreach (var tile in area?.Tiles ?? Map.Tiles) tile.Fogged = false;
             Raise(GameEventType.AreaCleared, area, $"The mists clear. {area?.Name ?? "This area"} is yours!");
         }
     }

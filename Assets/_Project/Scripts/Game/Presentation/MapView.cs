@@ -20,7 +20,10 @@ namespace HeroTown.Game
         [System.NonSerialized] public object Entity;
     }
 
-    /// <summary>Draws one <see cref="HexMap"/> and everything on it. Rebuilds pieces when the session version changes.</summary>
+    /// <summary>
+    /// Draws the world map and everything on it. Rebuilds pieces when the session version changes. Areas the tutorial
+    /// is keeping hidden aren't drawn at all; each tile takes its colours from its area's biome.
+    /// </summary>
     public sealed class MapView : MonoBehaviour
     {
         GameSession session;
@@ -51,6 +54,32 @@ namespace HeroTown.Game
 
         public HexMap Map => map;
         public Vector3 Origin => transform.position;
+
+        /// <summary>The ground the map covers (for keeping the camera over it).</summary>
+        public Bounds Bounds
+        {
+            get
+            {
+                var b = new Bounds(WorldOf(HexCoord.Zero), Vector3.zero);
+                foreach (var tile in map.Tiles) b.Encapsulate(WorldOf(tile.Coord));
+                return b;
+            }
+        }
+
+        readonly Dictionary<Area, GameObject> areaMarkers = new Dictionary<Area, GameObject>();
+
+        /// <summary>An empty object over an area's centre (the tutorial points at areas with it).</summary>
+        public GameObject AreaMarker(Area area)
+        {
+            if (!areaMarkers.TryGetValue(area, out var go))
+            {
+                go = new GameObject($"Area {area.Name}");
+                go.transform.SetParent(transform, false);
+                go.transform.position = WorldOf(area.Centre) + Vector3.up * 0.5f;
+                areaMarkers[area] = go;
+            }
+            return go;
+        }
 
         /// <param name="prefabFor">Returns the model for a content id, or null to use a placeholder.</param>
         public void Init(GameSession session, HexMap map, System.Func<string, GameObject> prefabFor, System.Func<string, Color> heroColour = null, TileArtAsset tileArt = null)
@@ -93,7 +122,7 @@ namespace HeroTown.Game
         {
             if (session == null) return;
             if (session.Version != seenVersion) Refresh();
-            if (map == session.TownMap) UpdateHeroes();
+            UpdateHeroes();
             UpdateCarters();
             UpdateFlashes();
         }
@@ -106,6 +135,9 @@ namespace HeroTown.Game
             foreach (var tile in map.Tiles)
             {
                 var visual = tiles[tile.Coord];
+                bool shown = IsShown(tile.Coord);
+                if (visual.Go.activeSelf != shown) visual.Go.SetActive(shown);
+                if (!shown) continue;
                 DrawGround(tile, visual);
 
                 string decor = tile.Fogged ? null
@@ -126,7 +158,7 @@ namespace HeroTown.Game
 
                 if (tile.Fogged && visual.Mist == null)
                 {
-                    visual.Mist = Placeholders.Mist(visual.Go.transform, tile.Coord.GetHashCode(), Biome);
+                    visual.Mist = Placeholders.Mist(visual.Go.transform, tile.Coord.GetHashCode(), BiomeAt(tile.Coord));
                 }
                 else if (!tile.Fogged && visual.Mist != null)
                 {
@@ -139,11 +171,11 @@ namespace HeroTown.Game
             foreach (var node in session.Nodes.Where(n => n.Map == map))
             {
                 var nodeTile = map.Get(node.Coord);
-                bool visible = !nodeTile.Fogged || nodeTile.Scouted;
+                bool visible = (!nodeTile.Fogged || nodeTile.Scouted) && IsShown(node.Coord);
                 if (!entities.TryGetValue(node, out var go))
                 {
                     // The biome's own model (snowy, dead...) if it has one.
-                    string key = node.Def.Id + "@" + Biome;
+                    string key = node.Def.Id + "@" + BiomeAt(node.Coord);
                     go = Visual(prefabFor?.Invoke(key) != null ? key : node.Def.Id, () => Placeholders.Node(node.Def.Id, transform));
                     Place(go, node.Coord, node);
                     entities[node] = go;
@@ -171,7 +203,7 @@ namespace HeroTown.Game
             foreach (var camp in session.Buildings.Where(b => b.Map == map && b.Def.Id == Ids.ShantyCamp))
             {
                 questionMarks.TryGetValue(camp, out var mark);
-                bool showMark = !session.CampVisited && session.AreaOf(camp.Map)?.Claimed == true; // only once both fights are won
+                bool showMark = !session.CampVisited && session.AreaAt(camp.Coord)?.Claimed == true; // only once both fights are won
                 if (showMark && mark == null)
                 {
                     mark = Placeholders.QuestionMark(transform);
@@ -206,9 +238,11 @@ namespace HeroTown.Game
 
             // Enemy groups are always visible, even in the mist. Rebuild when membership changes (risen heroes).
             // Out in unclaimed land you only see the groups your scouts have spotted.
-            var area = session.AreaOf(map);
-            var liveGroups = new HashSet<EnemyGroup>(session.EnemyGroups.Where(g => g.Map == map
-                && (area == null || area.Claimed || g.Spotted || area == session.World?.Home)));
+            var liveGroups = new HashSet<EnemyGroup>(session.EnemyGroups.Where(g =>
+            {
+                var area = session.AreaAt(g.Coord);
+                return IsShown(g.Coord) && (area == null || area.Claimed || g.Spotted || area == session.World?.Home);
+            }));
             foreach (var group in liveGroups)
             {
                 if (entities.TryGetValue(group, out var existing) && existing.transform.childCount == Mathf.Min(group.Members.Count, 4) + 1)
@@ -230,15 +264,25 @@ namespace HeroTown.Game
 
         TileArtAsset tileArt;
 
-        /// <summary>Which biome's colours to draw the ground in.</summary>
-        Biome Biome => map.Kind == MapKind.Town ? Biome.Town : session.AreaOf(map)?.Biome ?? Biome.Meadows;
+        /// <summary>Which biome's colours to draw a tile in (its area's).</summary>
+        Biome BiomeAt(HexCoord coord) => session.AreaAt(coord)?.Biome ?? Biome.Town;
+
+        /// <summary>The town's own area is paved grey (for now); everywhere else is countryside.</summary>
+        MapKind KindAt(HexCoord coord) => session.World != null && session.AreaAt(coord) == session.World.Home ? MapKind.Town : MapKind.Area;
+
+        /// <summary>Tiles in areas the tutorial is keeping hidden aren't drawn.</summary>
+        bool IsShown(HexCoord coord)
+        {
+            var area = session.AreaAt(coord);
+            return area == null || session.World.IsShown(area);
+        }
 
         void DrawGround(HexTile tile, TileVisual visual)
         {
             visual.IsRoad = false;
             if (tileArt != null && !tile.Fogged && tileArt.TryGetRoad(RoadEdges(tile), out var road, out float yaw))
             {
-                if (tileArt.TryGetGround(TileArtAsset.KindOf(tile, map.Kind, asRoad: true), Biome, out _, out var beside))
+                if (tileArt.TryGetGround(TileArtAsset.KindOf(tile, KindAt(tile.Coord), asRoad: true), BiomeAt(tile.Coord), out _, out var beside))
                 {
                     visual.IsRoad = true;
                     visual.Filter.sharedMesh = road;
@@ -249,7 +293,7 @@ namespace HeroTown.Game
                 }
             }
             visual.Filter.transform.localRotation = Quaternion.identity;
-            if (tileArt != null && tileArt.TryGetGround(TileArtAsset.KindOf(tile, map.Kind), Biome, out var mesh, out var material))
+            if (tileArt != null && tileArt.TryGetGround(TileArtAsset.KindOf(tile, KindAt(tile.Coord)), BiomeAt(tile.Coord), out var mesh, out var material))
             {
                 visual.Filter.sharedMesh = mesh;
                 visual.Renderer.sharedMaterial = material;
@@ -260,13 +304,12 @@ namespace HeroTown.Game
             visual.Filter.transform.localScale = Vector3.one;
             visual.Renderer.sharedMaterial = Placeholders.Mat(tile.Fogged ? Placeholders.Fog
                 : tile.HasPath ? Placeholders.PathColor
-                : map.Kind == MapKind.Town ? Placeholders.TownTileColor(tile.Terrain)
+                : KindAt(tile.Coord) == MapKind.Town ? Placeholders.TownTileColor(tile.Terrain)
                 : Placeholders.TerrainColor(tile.Terrain));
         }
 
-        /// <summary>Paths out in the areas, and the street through town.</summary>
-        bool IsRoad(HexTile tile) =>
-            !tile.Fogged && (tile.HasPath || (map.Kind == MapKind.Town && tile.Terrain == Terrain.Dirt));
+        /// <summary>Paths (the road into town is one too).</summary>
+        bool IsRoad(HexTile tile) => !tile.Fogged && tile.HasPath;
 
         /// <summary>
         /// The edges a road runs to (bit i is HexCoord.Neighbor(i)): other roads, buildings beside a path, and

@@ -104,7 +104,7 @@ namespace HeroTown.Simulation
                            (groups.Count == 0 ? "no undead." : groups.Count == 1 ? "one group of undead" : $"about {groups.Count} groups of undead") +
                            (next != null ? $". They spotted the {next.Name}: you can fight it now." : string.Empty);
                 case ScoutStage.Surveyed when before < ScoutStage.Surveyed:
-                    var nodes = Nodes.Where(n => n.Map == area.Map).GroupBy(n => n.Def.Name).Select(g => $"{g.Count()} {g.Key}").ToList();
+                    var nodes = Nodes.Where(n => area.Contains(n.Coord)).GroupBy(n => n.Def.Name).Select(g => $"{g.Count()} {g.Key}").ToList();
                     return $"Every group of undead is spotted ({groups.Count})" +
                            (nodes.Count > 0 ? $", and they found {string.Join(", ", nodes)}." : ", and there's nothing much to gather.");
                 case ScoutStage.Mapped when before < ScoutStage.Mapped:
@@ -136,7 +136,7 @@ namespace HeroTown.Simulation
                 group.Spotted = true;
                 group.Revealed = true;
             }
-            foreach (var tile in area.Map.Tiles.Where(t => t.Node != null)) tile.Scouted = true;
+            foreach (var tile in area.Tiles.Where(t => t.Node != null)) tile.Scouted = true;
         }
 
         /// <summary>

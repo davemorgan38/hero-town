@@ -1,6 +1,6 @@
 # The big rework: zone combat, the town deck, and one continuous world
 
-Status: agreed design. Steps 2 to 4 are built: the engine in `Simulation/Combat/Zones` (tested in `ZoneBattleTests`, `ZoneBattleSessionTests` and `TownDeckTests`), the battle screen, and the town deck. Where something below is marked *(default)*, it's my suggestion to start with
+Status: agreed design. Steps 2 to 5 are built: the engine in `Simulation/Combat/Zones` (tested in `ZoneBattleTests`, `ZoneBattleSessionTests` and `TownDeckTests`), the battle screen, the town deck and the continuous world. Where something below is marked *(default)*, it's my suggestion to start with
 and is open to change once we can play it. Everything else was decided in discussion.
 
 Why:
@@ -15,7 +15,7 @@ Why:
 2. The new battle engine (simulation only, with tests and the auto-play balance harness). Done.
 3. The battle screen: cards on the board, forecasts, red X, Undo, Fight. First pass done: `Game/UI/ZoneBattleView.cs`. The game fights with it.
 4. The town deck: classes, town cards, town points, deck building and saved decks, the Fighters Guild and its flag. First pass done: town cards are content (`Content/TownCards`, `TownCardAsset`), `GameSession.TownDeck.cs` holds the collection, town points (3 a town level), saved decks and guild levels, and `TownDeckPanel` is the deck screen (the Deck button, the party picker and the guild's panel open it). The Fighters Guild costs 5 stone, 5 wood and the flag, which the tutorial skeleton drops; it has two upgrades, and 8 Fighter cards are sold at guild levels 1 to 3. Hero battle stats now come from their class (`BattleAttack`, `BattleShield` and so on). Only Fighters come until a class has a guild. General cards (the Town Hall) and the class achievement are still to do.
-5. The continuous world: equal-size areas, WASD camera, T to centre, buildings anywhere.
+5. The continuous world: equal-size areas, WASD camera, T to centre, buildings anywhere. First pass done: the session has one `Map`, and each `Area` is a radius-3 hexagon on it, placed by `AreaLayout.Centre` (`session.AreaAt(coord)` finds a tile's area). One `MapView` draws everything; the town and world views, Tab and the gate arrow are gone. The camera pans with WASD, T recentres on town, M (or zooming out) gives the overview, and clicking the mist of a frontier area opens its panel. Shops can go anywhere you have cleared, and heroes walk to them. Saves are format 3 (older saves are refused). The town area is paved grey with nothing to gather; everything you start with (lemon tree, oaks, berry bush, fertile land, the quarry) is in The Shanty Fields next door, and both areas are in plain sight from the start. Brannoc's skeleton waits at the edge of town on the Shanty Fields side. Because the fields are visible, stone and berries count as found from the start (Worker Homes unlocked, heroes may ask for food). Tested in `ContinuousWorldTests`. Still to do: names and markers for areas in the overview, and cheaper mist (every fogged tile has its own mist object, about 20,000 objects; fine for now at 8 ms a frame in the editor).
 6. Gathering: marked resources, workers carrying to the nearest store, huts as upgrades, then stables and carts.
 7. The new opening: the Shanty Fields cutscene, the Elder's workers, Brannoc's fight, the Fighters Guild.
 

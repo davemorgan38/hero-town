@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace HeroTown.Simulation
 {
     /// <summary>
@@ -71,55 +74,94 @@ namespace HeroTown.Simulation
     }
 
     /// <summary>
-    /// Lays out the abandoned town tile the player wakes up on. Hand-placed for the opening;
-    /// later areas will come from seeded world generation.
+    /// Lays out the abandoned town the player wakes up in, and the Shanty Fields next door. The town is hand-placed;
+    /// the rest of the world comes from seeded world generation.
     /// </summary>
     public static class OpeningScenario
     {
         public static GameSession CreateSession(ContentDb content, int seed = 1)
         {
-            var session = new GameSession(content, seed, areaRadius: 4, townRadius: 3);
+            var session = new GameSession(content, seed);
+            var map = session.Map;
 
-            // The area around the town: the inner part is yours, the outer ring is shrouded in mist until the skeleton is beaten.
-            foreach (var tile in session.AreaMap.Tiles)
-                tile.Fogged = tile.Coord.DistanceTo(HexCoord.Zero) > 2;
-            session.AreaMap.Get(new HexCoord(2, 0)).Terrain = Terrain.Water;
-            session.AreaMap.Get(new HexCoord(-2, 0)).Terrain = Terrain.Dirt;
+            // Hero Town's area: paved over, with nothing to gather (for now). A road runs in from the gate.
+            var road = new[] { new HexCoord(0, 1), new HexCoord(0, 2), session.TownEntrance };
+            foreach (var tile in map.Tiles) tile.Fogged = false;
+            foreach (var c in road)
+            {
+                map.Get(c).Terrain = Terrain.Dirt;
+                map.Get(c).HasPath = c != session.TownEntrance; // a paved road, out through the gate
+            }
 
-            // The town sits at the centre of its own area: carters bring goods home to it.
-            session.AddBuilding(Ids.Town, session.AreaMap, HexCoord.Zero);
-
-            // Fertile land: farms can only go here. A little near the start (right-click a farm to grow sugar cane by hand), more once the mist clears.
-            foreach (var c in new[] { new HexCoord(1, 1), new HexCoord(0, 2), new HexCoord(2, 1), new HexCoord(3, 0), new HexCoord(2, 2) })
-                session.AreaMap.Get(c).Terrain = Terrain.Fertile;
-
-            session.AddNode(Ids.LemonTree, session.AreaMap, new HexCoord(1, -1));
-            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, 0));
-            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-2, 1));
-            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, 2));
-            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(0, -2));
-
-            // Hidden in the mist: rewards for clearing the area. (No stone here: that comes from the quarry in The Shanty Fields.)
-            session.AddNode(Ids.BerryBush, session.AreaMap, new HexCoord(1, 3));
-            session.AddNode(Ids.OakTree, session.AreaMap, new HexCoord(-1, -3));
-
-            // Brannoc's first fight. The skeleton carries the Fighters Guild Flag: beating it lets the town build the guild.
-            session.AddEnemyGroup("Lone Skeleton", session.AreaMap, new HexCoord(3, -1), Ids.Skeleton).Reward = Ids.FightersGuildFlag;
-
-            // Town side: a dirt road leads in from the entrance.
-            for (int r = 0; r <= session.TownMap.Radius; r++)
-                session.TownMap.Get(new HexCoord(0, r)).Terrain = Terrain.Dirt;
-
-            // The town square: the Town Landmark, in ruins for now. It's rebuilt, grander at every level, as the town levels up.
-            session.AddBuilding(Ids.TownLandmark, session.TownMap, HexCoord.Zero);
-
-            // The gate at the end of the road: heroes come and go through it, and clicking it takes you out of town.
-            session.AddBuilding(Ids.TownGate, session.TownMap, session.TownEntrance, rotation: 5); // arch across the road
+            // The town store at the heart of town: carriers bring goods here.
+            session.AddBuilding(Ids.Town, map, HexCoord.Zero);
+            // The town square beside it: the Town Landmark, in ruins for now. It's rebuilt, grander at every level, as the town levels up.
+            session.AddBuilding(Ids.TownLandmark, map, new HexCoord(-1, 1));
+            // The gate at the end of the road: heroes come and go through it.
+            session.AddBuilding(Ids.TownGate, map, session.TownEntrance, rotation: 5); // arch across the road
 
             // Everything beyond the town: rings of areas generated from the seed.
             session.GenerateWorld(seed);
+            var story = session.World.StoryArea;
+            if (story != null) LayOutTheShantyFields(session, story);
+
+            // Brannoc's first fight: a skeleton at the edge of town, on the Shanty Fields side. It carries the Fighters
+            // Guild Flag: beating it lets the town build the guild.
+            var towards = story?.Centre ?? new HexCoord(AreaLayout.Radius, -1);
+            var lurk = session.World.Home.Tiles
+                .Where(t => t.IsEmpty && t.Coord.DistanceTo(HexCoord.Zero) == AreaLayout.Radius && !road.Contains(t.Coord))
+                .OrderBy(t => t.Coord.DistanceTo(towards)).ThenBy(t => t.Coord.Q).ThenBy(t => t.Coord.R).First();
+            session.AddEnemyGroup("Lone Skeleton", map, lurk.Coord, Ids.Skeleton).Reward = Ids.FightersGuildFlag;
 
             return session;
+        }
+
+        /// <summary>
+        /// The Shanty Fields next door hold everything the town starts with: seen from the start (no mist), with fertile
+        /// land on the side nearest town, then a lemon tree, oaks and a berry bush, besides what the world made there.
+        /// Nothing is put where it would wall off part of the fields from the town.
+        /// </summary>
+        static void LayOutTheShantyFields(GameSession session, Area story)
+        {
+            var map = session.Map;
+            foreach (var tile in story.Tiles) tile.Fogged = false;
+            var near = story.Tiles.Where(t => t.IsEmpty && t.Terrain != Terrain.Water)
+                .OrderBy(t => t.Coord.DistanceTo(HexCoord.Zero)).ThenBy(t => t.Coord.Q).ThenBy(t => t.Coord.R).ToList();
+
+            // Fertile land: farms can only go here (right-click a farm to grow sugar cane by hand). It can be walked on.
+            foreach (var tile in near.Take(4)) tile.Terrain = Terrain.Fertile;
+
+            var start = new HexCoord(0, 1); // the road in town
+            var free = near.Skip(4).ToList();
+            foreach (var id in new[] { Ids.LemonTree, Ids.OakTree, Ids.OakTree, Ids.OakTree, Ids.BerryBush, Ids.OakTree })
+            {
+                // The nearest tile that cuts nothing off: every other open tile, and everything already there, can still be reached.
+                var before = Reachable(map, start, null);
+                var spot = free.FirstOrDefault(t =>
+                {
+                    var after = Reachable(map, start, t.Coord);
+                    return after.Count == before.Count - 1
+                        && t.Coord.Neighbors().Any(after.Contains)
+                        && session.Nodes.Where(n => story.Contains(n.Coord) && Touches(n.Coord, before)).All(n => Touches(n.Coord, after));
+                });
+                if (spot == null) break;
+                session.AddNode(id, map, spot.Coord);
+                free.Remove(spot);
+            }
+        }
+
+        static bool Touches(HexCoord coord, HashSet<HexCoord> tiles) => coord.Neighbors().Any(tiles.Contains);
+
+        /// <summary>The open tiles that can be walked to from a tile (pretending one more is blocked).</summary>
+        static HashSet<HexCoord> Reachable(HexMap map, HexCoord from, HexCoord? blocked)
+        {
+            bool Open(HexCoord c) => c != blocked && map.TryGet(c, out var t) && t.IsWalkable && !t.Fogged;
+            var seen = new HashSet<HexCoord> { from };
+            var queue = new Queue<HexCoord>(seen);
+            while (queue.Count > 0)
+                foreach (var next in queue.Dequeue().Neighbors())
+                    if (Open(next) && seen.Add(next)) queue.Enqueue(next);
+            return seen;
         }
     }
 }

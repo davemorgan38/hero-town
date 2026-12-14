@@ -38,7 +38,7 @@ namespace HeroTown.Tests
         {
             session.PlayerInventory.Add(Ids.Wood, 3);
             session.CreateBuildingCard(Ids.LemonadeStand);
-            var stand = session.PlaceBuildingCard(session.BuildingCards.Last(), session.TownMap, new HexCoord(2, -1));
+            var stand = session.PlaceBuildingCard(session.BuildingCards.Last(), session.Map, new HexCoord(2, -1));
             stand.Output.Add(Ids.Lemonade, 2);
             return stand;
         }
@@ -105,8 +105,8 @@ namespace HeroTown.Tests
         [Test]
         public void Stone_ComesFromTheShantyFieldsQuarry_NotTheStartingArea()
         {
-            Assert.That(session.Nodes.Any(n => n.Def.Id == Ids.StoneOutcrop && n.Map == session.AreaMap), Is.False);
-            Assert.That(session.Nodes.Count(n => n.Def.Id == Ids.StoneOutcrop && n.Map == session.World.StoryArea.Map), Is.GreaterThanOrEqualTo(2));
+            Assert.That(session.Nodes.Any(n => n.Def.Id == Ids.StoneOutcrop && session.SameArea(n.Coord, HexCoord.Zero)), Is.False);
+            Assert.That(session.Nodes.Count(n => n.Def.Id == Ids.StoneOutcrop && session.World.StoryArea.Contains(n.Coord)), Is.GreaterThanOrEqualTo(2));
         }
 
         [Test]
