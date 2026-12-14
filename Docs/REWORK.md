@@ -1,6 +1,6 @@
 # The big rework: zone combat, the town deck, and one continuous world
 
-Status: agreed design, not built yet. Where something below is marked *(default)*, it's my suggestion to start with
+Status: agreed design. The battle engine (step 2) is built: `Simulation/Combat/Zones`, tested in `ZoneBattleTests`; nothing in the game uses it yet. Where something below is marked *(default)*, it's my suggestion to start with
 and is open to change once we can play it. Everything else was decided in discussion.
 
 Why:
@@ -11,8 +11,8 @@ Why:
 
 ## Order of work
 
-1. This spec. ✔
-2. The new battle engine (simulation only, with tests and the auto-play balance harness).
+1. This spec. Done.
+2. The new battle engine (simulation only, with tests and the auto-play balance harness). Done.
 3. The battle screen: cards on the board, forecasts, red X, Undo, Fight.
 4. The town deck: classes, town cards, town points, deck building and saved decks, the Fighters Guild and its flag.
 5. The continuous world: equal-size areas, WASD camera, T to centre, buildings anywhere.
@@ -65,7 +65,7 @@ Enemies stay where they spawned: they don't march forward. Curveball enemies tha
 
 ## A round
 
-1. **Plan.** Draw up to 5 cards and get 3 energy *(default numbers)*. Play cards:
+1. **Plan.** Draw up to 5 cards and get 3 energy (agreed to start with). Play cards:
    - **Unit**: put a hero or militia unit into an empty friendly slot.
    - **Modifier**: raise a friendly unit's stat (max health, attack, shield, retaliate, multi-target).
    - **Direct damage**: hit a chosen enemy or pile straight away.
@@ -78,7 +78,7 @@ Enemies stay where they spawned: they don't march forward. Curveball enemies tha
 3. **Undo** takes back every card played this round (energy and cards return to how the round started).
 4. **Fight!** The round plays out:
    - In each zone, ranks fight in turn from the front: friendly slot 3 and enemy slot 1 first, then the next rank back,
-     then the last. At each rank the friendly unit strikes, then the enemy *(default order)*. A unit killed before its
+     then the last. At each rank the friendly unit strikes, then the enemy (agreed). A unit killed before its
      turn doesn't strike.
    - Zones resolve top to bottom.
 5. **Spawn.** Piles with a warning showing spawn their units into their enemy slots, ready for next round.
@@ -91,14 +91,15 @@ you draw cards in.
 ## Summoning piles
 
 - Each pile has **health**, a **spawn list** (what it raises, in order) and a **spawn budget** (how many more it can
-  raise). It works through the list on a fixed schedule, e.g. one every other round *(default)*.
+  raise). It works through the list on a fixed schedule, e.g. one every other round (agreed).
+- **Staggered starts** (agreed): with several piles, a random one starts raising in round 1, another in round 2, the next in round 3, and so on (the order is picked as the fight starts). Each then raises every other round, so with three piles: round 1 the first, round 2 the second, round 3 the third and the first again. They never all raise at once.
 - **Warnings**: the round before a pile spawns, cards with a **?** appear in the enemy slots they'll fill. That's your
   chance to place a unit there, or play Move to shift one across.
   - If scouts have fully mapped the area, the warnings show what's actually coming instead of a ?.
 - When the budget runs out the pile goes quiet and is easy to attack.
 - **When a friendly unit dies, the pile in that zone can raise it**: it goes on the spawn list as a risen unit (a risen
   hero has its old stats), and the budget goes up by one.
-- **Win** by destroying every pile. Any enemies still standing crumble *(default)*.
+- **Win** by destroying every pile. Any enemies still standing crumble (agreed).
 - **Lose** when the camp falls. Heroes still alive survive: they do any after-battle town needs (healing, selling loot),
   then leave town.
 - **A lost fight resets fully** for now: the piles and what they raise are back to how they were.
@@ -106,7 +107,7 @@ you draw cards in.
 
 ## Bosses
 
-The Barrow Boar becomes a pile fight *(default: the barrow is the pile; it raises the Boar first, then piglets, and the
+The Barrow Boar becomes a pile fight (agreed: the barrow is the pile; it raises the Boar first, then piglets, and the
 Boar still calls for piglets at half health)*. The summon logic built for it carries over.
 
 ## Heroes and militia in battle
@@ -144,7 +145,7 @@ Boar still calls for piglets at half health)*. The summon logic built for it car
 
 ## One continuous map
 
-- Every area is the **same size**, a hexagon of hexes *(default radius 3: 37 hexes)*. Hexagons like this fit together
+- Every area is the **same size**, a hexagon of hexes (agreed: radius 3, 37 hexes). Hexagons like this fit together
   with no gaps, so the whole world is one map. Areas still differ in how much **usable** space they have: some hexes
   are blocked terrain.
 - **No separate town screen.** Town and production buildings are the same: both can go anywhere. The town area is
@@ -194,6 +195,8 @@ specialist for that biome's key building (replacing `BuildingDef.UnlockedByBoss`
 
 ## Still open (decide when we get there)
 
+- **Heroes' battle stats need rescaling.** They were made small for the old system, where cards did the damage: Brannoc hits a skeleton for 1 a round and loses the tutorial fight on his own. In the new system units do most of the damage, so class stats (and the tutorial fight, which must be a sure win) get tuned with the class decks in step 4.
+- Pile health is a stand-in (10 + 5 per member) until piles are their own content.
 - Hand size, energy per round, and camp health per town level (to be balanced with the auto-play harness).
 - How often piles spawn, and their budgets per biome.
 - How many town points a level gives, and card prices.
