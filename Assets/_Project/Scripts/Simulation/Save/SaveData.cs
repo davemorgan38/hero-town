@@ -14,9 +14,9 @@ namespace HeroTown.Simulation
     public sealed class SaveData
     {
         /// <summary>Bump this whenever the save format changes: older saves will no longer load.</summary>
-        public const int CurrentVersion = 2;
-        /// <summary>Older formats this version can still load (format 1: from before the town deck).</summary>
-        public const int OldestLoadableVersion = 1;
+        public const int CurrentVersion = 3;
+        /// <summary>Older formats this version can still load. Format 3 is the one continuous map: older saves can't be turned into it.</summary>
+        public const int OldestLoadableVersion = 3;
 
         public int Version = CurrentVersion;
         /// <summary>The player's name for the save.</summary>

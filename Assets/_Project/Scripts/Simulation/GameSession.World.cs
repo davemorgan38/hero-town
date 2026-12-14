@@ -26,19 +26,23 @@ namespace HeroTown.Simulation
             Touch();
         }
 
-        public Area AreaOf(HexMap map) => World?.AreaOf(map);
+        /// <summary>The area a tile is in (null without a world, as in some tests).</summary>
+        public Area AreaAt(HexCoord coord) => World?.AreaAt(coord);
+
+        /// <summary>Two tiles in the same area (always true without a world: there's only the town's).</summary>
+        public bool SameArea(HexCoord a, HexCoord b) => AreaAt(a) == AreaAt(b);
 
         /// <summary>Claims an area outright (lifts the mist). Normally done by beating its last group; also handy for testing.</summary>
-        public void ClaimArea(Area area) => ClearArea(area.Map);
+        public void ClaimArea(Area area) => ClearAreaAt(area.Centre);
 
         /// <summary>The home area is always open; others must be claimed to enter, or on the frontier to look at.</summary>
         public bool CanView(Area area) => area != null && (area == World?.Home || World?.IsVisible(area) == true);
 
         /// <summary>The next group to fight in an area (it can only be fought once scouts have spotted it).</summary>
         public EnemyGroup NextGroup(Area area) =>
-            EnemyGroups.Where(g => g.Map == area.Map).OrderBy(g => g.IsBoss).ThenBy(g => g.Id).FirstOrDefault();
+            EnemyGroups.Where(g => area.Contains(g.Coord)).OrderBy(g => g.IsBoss).ThenBy(g => g.Id).FirstOrDefault();
 
-        public IEnumerable<EnemyGroup> GroupsIn(Area area) => EnemyGroups.Where(g => g.Map == area.Map);
+        public IEnumerable<EnemyGroup> GroupsIn(Area area) => EnemyGroups.Where(g => area.Contains(g.Coord));
 
         void UpdateWorld(float gameHours)
         {
@@ -48,7 +52,7 @@ namespace HeroTown.Simulation
             // Undead at the edge of your land gather strength the longer they're left alone.
             foreach (var group in EnemyGroups.ToList())
             {
-                var area = World.AreaOf(group.Map);
+                var area = World.AreaAt(group.Coord);
                 if (area == null || area == World.Home || !World.IsFrontier(area) || group.IsBoss) continue;
                 if (group.Grown >= Rules.EnemyGrowthMax || group.Members.Count == 0) continue;
                 group.GrowthProgress += gameHours;

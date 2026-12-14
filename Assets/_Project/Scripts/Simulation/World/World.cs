@@ -47,13 +47,30 @@ namespace HeroTown.Simulation
         Mapped,
     }
 
-    /// <summary>One tile of the world map: an area with its own hex map, resources and undead.</summary>
+    /// <summary>
+    /// Where areas sit on the one big map. Every area is a hexagon of radius <see cref="Radius"/> (37 tiles), and hexagons
+    /// that size fit together with no gaps when their centres sit on this lattice: area (q, r) on the world map has its
+    /// centre at q x (R+1, R) + r x (-R, 2R+1). Neighbouring areas are then exactly 2R+1 apart and share an edge.
+    /// </summary>
+    public static class AreaLayout
+    {
+        public const int Radius = 3;
+
+        /// <summary>The map coord at the centre of the area at this world-map coord.</summary>
+        public static HexCoord Centre(HexCoord world) =>
+            new HexCoord(world.Q * (Radius + 1) - world.R * Radius, world.Q * Radius + world.R * (2 * Radius + 1));
+    }
+
+    /// <summary>One area of the world: a hexagon of the big map with its own biome, resources and undead.</summary>
     public sealed class Area
     {
         public HexCoord WorldCoord { get; }
         public string Name { get; }
         public Biome Biome { get; }
+        /// <summary>The map it's part of (the one world map).</summary>
         public HexMap Map { get; }
+        /// <summary>Its middle tile, in map coords.</summary>
+        public HexCoord Centre { get; }
         /// <summary>Distance from the town on the world map (0 = the town's own area).</summary>
         public int Ring => WorldCoord.DistanceTo(HexCoord.Zero);
         /// <summary>Cleared of undead: the mist lifts and you can build here.</summary>
@@ -69,22 +86,42 @@ namespace HeroTown.Simulation
         /// <summary>What kind of place it is within its biome (a quarry, a lake...), or null.</summary>
         public string Template { get; internal set; }
 
+        /// <summary>Makes an area and adds its tiles to the map.</summary>
         public Area(HexCoord worldCoord, string name, Biome biome, HexMap map)
         {
             WorldCoord = worldCoord;
             Name = name;
             Biome = biome;
             Map = map;
+            Centre = AreaLayout.Centre(worldCoord);
+            map.AddHexagon(Centre, AreaLayout.Radius);
         }
 
-        public string SizeName => Map.Radius <= 2 ? "small" : Map.Radius == 3 ? "medium" : "large";
+        public bool Contains(HexCoord coord) => coord.DistanceTo(Centre) <= AreaLayout.Radius;
+
+        /// <summary>Its tiles: every tile within the area radius of the centre.</summary>
+        public IEnumerable<HexTile> Tiles => HexCoord.Range(Centre, AreaLayout.Radius).Select(c => Map.Get(c));
+
+        /// <summary>A map coord from one relative to the area's centre.</summary>
+        public HexCoord At(HexCoord local) => Centre + local;
+        public HexCoord Local(HexCoord coord) => coord - Centre;
+
+        /// <summary>How much of it can be built on (water and rock take some): "open", "crowded" or "cramped".</summary>
+        public string SizeName
+        {
+            get
+            {
+                int usable = Tiles.Count(t => t.Terrain != Terrain.Water);
+                return usable >= 33 ? "open" : usable >= 27 ? "crowded" : "cramped";
+            }
+        }
     }
 
     /// <summary>The hex grid of areas, with the town at the centre. Generated from a seed so worlds can be shared.</summary>
     public sealed class WorldMap
     {
         readonly Dictionary<HexCoord, Area> areas = new Dictionary<HexCoord, Area>();
-        readonly Dictionary<HexMap, Area> byMap = new Dictionary<HexMap, Area>();
+        readonly Dictionary<HexCoord, Area> byTile = new Dictionary<HexCoord, Area>();
 
         public int Seed { get; }
         public int Radius { get; }
@@ -109,11 +146,12 @@ namespace HeroTown.Simulation
         internal void Add(Area area)
         {
             areas[area.WorldCoord] = area;
-            byMap[area.Map] = area;
+            foreach (var c in HexCoord.Range(area.Centre, AreaLayout.Radius)) byTile[c] = area;
         }
 
         public Area At(HexCoord coord) => areas.TryGetValue(coord, out var a) ? a : null;
-        public Area AreaOf(HexMap map) => map != null && byMap.TryGetValue(map, out var a) ? a : null;
+        /// <summary>The area a map tile belongs to, or null if it's off the world.</summary>
+        public Area AreaAt(HexCoord coord) => byTile.TryGetValue(coord, out var a) ? a : null;
 
         /// <summary>Unclaimed areas next to a claimed one: you can see them, scout them and fight there.</summary>
         public bool IsFrontier(Area area) => !Hidden(area) &&

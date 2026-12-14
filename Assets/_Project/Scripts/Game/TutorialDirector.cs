@@ -71,10 +71,10 @@ namespace HeroTown.Game
             {
                 new DialogueLine(Narrator, "You wake up in a town. It is abandoned, overgrown, and smells faintly of skeleton."),
                 new DialogueLine(Narrator, "A passing adventurer wanders in.", () => brannoc = Session.SpawnHero(Ids.Brannoc)),
-                new DialogueLine(Brannoc, "Ho there, stranger! Is that a skeleton shambling about past the trees?"),
+                new DialogueLine(Brannoc, "Ho there, stranger! Is that a skeleton shambling about at the edge of town?"),
                 new DialogueLine(You, "Looks like it. Could you deal with it? You look like a proper hero."),
                 new DialogueLine(Brannoc, "Level 1 and proud of it! I'd love to help, but I'm parched. I couldn't fight a damp cloth like this."),
-                new DialogueLine(Brannoc, "Make me a lemonade? I've got some sugar cane, and I spotted a lemon tree back there."),
+                new DialogueLine(Brannoc, "Make me a lemonade? I've got some sugar cane, and I spotted a lemon tree out in the fields."),
                 new DialogueLine(You, "There is an undead skeleton right over there, and you want... lemonade."),
                 new DialogueLine(Brannoc, "Hydration is very important in the hero business."),
                 new DialogueLine(Narrator, "Brannoc hands you 2 Sugar Cane.", () => Session.PlayerInventory.Add(Ids.SugarCane, 2)),
@@ -124,8 +124,8 @@ namespace HeroTown.Game
                     {
                         new DialogueLine(Brannoc, "Ha! Rattled its bones good and proper. Right, I'm off. I'll leave your town a nice review."),
                         new DialogueLine(Narrator, review != null ? $"Brannoc left a {review.Stars}-star review: \"{review.Text}\"" : "Brannoc wanders off."),
-                        new DialogueLine(Narrator, "The mists roll back around the town. Berry bushes and more trees are revealed beyond.",
-                            () => game.SwitchView(GameView.Area, instant: false)),
+                        new DialogueLine(Narrator, "With the skeleton gone, the road into town is safe again.",
+                            () => game.CentreOnTown(instant: false)),
                         new DialogueLine(Narrator, "Word of Brannoc's review gets around. More heroes will come, and you'll have to look after them yourself for now."),
                     }, () => GoTo(Step.ServeTwo));
                     break;
@@ -149,7 +149,7 @@ namespace HeroTown.Game
         public void Update()
         {
             if (game.Dialogue.IsOpen) return;
-            if (game.CurrentView == GameView.World) openedWorldMap = true;
+            if (game.InOverview) openedWorldMap = true;
 
             var inv = Session.PlayerInventory;
             var stand = Stand();
@@ -203,7 +203,7 @@ namespace HeroTown.Game
                     if (StoryArea.Claimed)
                         game.Dialogue.Play(new[]
                         {
-                            new DialogueLine(Narrator, "The mist lifts from the fields. In the middle sits a ramshackle camp, and something is moving between the tents."),
+                            new DialogueLine(Narrator, "The fields are safe at last. In the middle sits a ramshackle camp, and something is moving between the tents."),
                         }, () => GoTo(Step.FindCamp));
                     break;
                 case Step.FindCamp:
@@ -241,16 +241,16 @@ namespace HeroTown.Game
         /// <summary>On the world map, point at the story area; inside it, at the next group to fight.</summary>
         void PointAtStoryArea()
         {
-            if (game.CurrentView == GameView.World) game.PointAt(StoryArea);
-            else if (game.CurrentView == GameView.Area && game.CurrentArea == StoryArea) game.PointAt(Session.NextGroup(StoryArea));
+            if (game.InOverview || game.CurrentArea != StoryArea) game.PointAt(StoryArea);
+            else if (game.CurrentArea == StoryArea) game.PointAt(Session.NextGroup(StoryArea));
             else game.PointAt(null);
         }
 
         void PointAtCamp()
         {
             var camp = Find(Ids.ShantyCamp).FirstOrDefault();
-            if (game.CurrentView == GameView.World) game.PointAt(StoryArea);
-            else if (game.CurrentView == GameView.Area && game.CurrentArea == StoryArea) game.PointAt(camp);
+            if (game.InOverview || game.CurrentArea != StoryArea) game.PointAt(StoryArea);
+            else if (game.CurrentArea == StoryArea) game.PointAt(camp);
             else game.PointAt(null);
         }
 
@@ -372,7 +372,7 @@ namespace HeroTown.Game
             {
                 case Step.GetLemon:
                     hud.SetObjective("Pick a lemon",
-                        "Press Leave Town (top right, or Tab), then right-click the Lemon Tree. You can gather any resource yourself with a right-click; it takes a moment.",
+                        "Right-click the Lemon Tree out in the Shanty Fields, next to town. You can gather any resource yourself with a right-click; it takes a moment. Move the view with WASD, and T brings you back to town.",
                         () => new[] { Count("Pick a lemon", Session.PlayerInventory.Count(Ids.Lemon), 1) });
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.LemonTree));
                     break;
@@ -382,19 +382,17 @@ namespace HeroTown.Game
                     game.PointAt(Session.Nodes.First(n => n.Def.Id == Ids.OakTree && !n.Map.Get(n.Coord).Fogged));
                     break;
                 case Step.BuildStand:
-                    hud.SetObjective("Build a Lemonade Stand", "Town buildings show in the Build menu while you're in town. Go in, then click Build in your card tray (bottom left).",
+                    hud.SetObjective("Build a Lemonade Stand", "Click Build in your card tray (bottom left) and make one.",
                         () => new[]
                         {
-                            Task("Go into town (Enter Town, or click the town)", game.CurrentView == GameView.Town || HasStandCardOrBuilding()),
                             Task("Click Build and make a Lemonade Stand", HasStandCardOrBuilding()),
                         });
                     game.PointAt(Session.Buildings.FirstOrDefault(b => b.Def.IsTown));
                     break;
                 case Step.PlaceStand:
-                    hud.SetObjective("Place the stand", "Drag the Lemonade Stand card from your tray onto an empty tile in town. It shows as a blueprint: turn it with Q / E if you like, then left-click to build it.",
+                    hud.SetObjective("Place the stand", "Drag the Lemonade Stand card from your tray onto an empty tile near the town square, where heroes can reach it. It shows as a blueprint: turn it with Q / E if you like, then left-click to build it.",
                         () => new[]
                         {
-                            Task("Go into town", game.CurrentView == GameView.Town || Stand() != null),
                             Task("Drag the Lemonade Stand card onto a tile, then click to build it", Stand() != null),
                         });
                     game.PointAt(null);
@@ -414,13 +412,12 @@ namespace HeroTown.Game
                     game.PointAt(Stand());
                     break;
                 case Step.Fight:
-                    hud.SetObjective("Fight the skeleton", "Leave town and click the skeleton at the edge of the mist.",
+                    hud.SetObjective("Fight the skeleton", "Click the skeleton at the edge of town.",
                         () => new[]
                         {
-                            Task("Leave town", game.CurrentView != GameView.Town || Session.InBattle),
                             Task("Click the skeleton, choose Brannoc and fight", Session.InBattle),
                         });
-                    game.PointAt(Session.EnemyGroups.FirstOrDefault(g => g.Map == Session.AreaMap));
+                    game.PointAt(Session.EnemyGroups.FirstOrDefault(g => Session.AreaAt(g.Coord) == Session.World.Home));
                     break;
                 case Step.InBattle:
                     hud.SetObjective("Destroy the pile of bones", "Brannoc is in your hand: click his card, then a slot (the front one is hit first). The numbers above everyone show what the round will do. Press Fight! when you're happy; Undo takes it all back.",
@@ -436,11 +433,11 @@ namespace HeroTown.Game
                     game.PointAt(null);
                     break;
                 case Step.ClearFirst:
-                    hud.SetObjective("Clear the surrounding area", "Ready heroes can fight. Take them beyond the mist.",
+                    hud.SetObjective("Clear the surrounding area", $"Ready heroes can fight. Take them out to the undead in {StoryArea.Name}.",
                         () => new[]
                         {
-                            Task("Open the World Map (M)", openedWorldMap || openedStoryArea),
-                            Task($"Click {StoryArea.Name}, shown on the map", openedStoryArea),
+                            Task("Zoom out to see the world (M, or the mouse wheel)", openedWorldMap || openedStoryArea),
+                            Task($"Move the view over {StoryArea.Name} (WASD)", openedStoryArea),
                             Task("Fight the undead there", Session.GroupsIn(StoryArea).Count() <= 1),
                         });
                     break;
@@ -457,7 +454,7 @@ namespace HeroTown.Game
                     hud.SetObjective("A mysterious camp", $"Something is moving in the middle of {StoryArea.Name}.",
                         () => new[]
                         {
-                            Task($"Go to {StoryArea.Name}", game.CurrentView == GameView.Area && game.CurrentArea == StoryArea),
+                            Task($"Move the view to {StoryArea.Name}", game.CurrentArea == StoryArea),
                             Task("Click the mysterious location (the ?)", Session.CampVisited),
                         });
                     break;
@@ -524,7 +521,7 @@ namespace HeroTown.Game
                             .Concat(new[]
                             {
                                 Task("Give the Ranger's Lodge a worker", Session.Scouts > 0),
-                                Task("Open the World Map (M), click an area next to your land and send a scout", Session.ScoutTrips.Any() || Session.World.Areas.Any(a => a.ScoutTrips > 0)),
+                                Task("Click the mist of an area next to your land and send a scout", Session.ScoutTrips.Any() || Session.World.Areas.Any(a => a.ScoutTrips > 0)),
                             }));
                     game.PointAt(Find(Ids.RangersLodge).FirstOrDefault());
                     break;

@@ -20,7 +20,7 @@ namespace HeroTown.Tests
             // Two groups, so a glimpse can be seen to spot just the next one.
             if (session.GroupsIn(area).Count() < 2)
             {
-                var spot = area.Map.Tiles.First(t => t.IsEmpty && t.Terrain != Terrain.Water && t.Coord != HexCoord.Zero);
+                var spot = area.Tiles.First(t => t.IsEmpty && t.Terrain != Terrain.Water && t.Coord != HexCoord.Zero);
                 session.AddEnemyGroup("Extra Skeleton", area.Map, spot.Coord, Ids.Skeleton);
             }
             session.TownStock.Add(Ids.Berries, 10);
@@ -36,7 +36,7 @@ namespace HeroTown.Tests
             session.PlayerInventory.Add(Ids.Wood, 20);
             session.PlayerInventory.Add(Ids.Stone, 5);
             Assert.That(session.CreateBuildingCard(Ids.RangersLodge), Is.True);
-            var lodge = session.PlaceBuildingCard(session.BuildingCards.Last(), session.TownMap, new HexCoord(2, -1));
+            var lodge = session.PlaceBuildingCard(session.BuildingCards.Last(), session.Map, new HexCoord(2, -1));
             Assert.That(lodge, Is.Not.Null);
             typeof(GameSession).GetProperty(nameof(GameSession.Workers)).SetValue(session, scouts);
             for (int i = 0; i < scouts; i++) Assert.That(session.AssignWorker(lodge), Is.True);
@@ -115,7 +115,7 @@ namespace HeroTown.Tests
             Run(session.ScoutHours(area) + 0.1f);
             Assert.That(area.Scouting, Is.EqualTo(ScoutStage.Surveyed));
             Assert.That(session.GroupsIn(area).All(g => g.Spotted && g.Revealed), Is.True);
-            Assert.That(session.Nodes.Where(n => n.Map == area.Map).All(n => area.Map.Get(n.Coord).Scouted), Is.True, "resources show through the mist");
+            Assert.That(session.Nodes.Where(n => area.Contains(n.Coord)).All(n => area.Map.Get(n.Coord).Scouted), Is.True, "resources show through the mist");
 
             session.SendScout(area);
             Assert.That(session.ScoutProblem(area), Does.Contain("on the way"), "the scout already out will finish it");

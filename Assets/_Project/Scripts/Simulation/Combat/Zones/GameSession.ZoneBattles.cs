@@ -33,7 +33,7 @@ namespace HeroTown.Simulation
             if (InBattle) return null;
             var team = heroes.Where(h => h != null && h.State == HeroState.Ready).Distinct().ToList();
             if (team.Count == 0 || !CanFight(group) || FightProblem(group, team.Count) != null) return null;
-            var area = AreaOf(group.Map);
+            var area = AreaAt(group.Coord);
             PayEntry(area, team.Count);
             Reached(area);
 
@@ -112,7 +112,7 @@ namespace HeroTown.Simulation
                     string giver = survivors.FirstOrDefault()?.Name ?? "Your heroes";
                     Raise(GameEventType.Notice, group, $"{giver} found the {Content.ItemName(group.Reward)} and gives it to the town.");
                 }
-                if (!EnemyGroups.Any(g => g.Map == group.Map)) ClearArea(group.Map);
+                if (!EnemyGroups.Any(g => SameArea(g.Coord, group.Coord))) ClearAreaAt(group.Coord);
             }
             else
             {

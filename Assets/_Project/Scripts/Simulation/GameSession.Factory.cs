@@ -58,7 +58,7 @@ namespace HeroTown.Simulation
         // ------------------------------------------------------------------ paths
 
         public bool CanLayPath(HexMap map, HexCoord coord) =>
-            map.Kind == MapKind.Area && map.TryGet(coord, out var tile) && tile.IsBuildable
+            map.TryGet(coord, out var tile) && tile.IsBuildable
             && CanPay(new[] { Rules.PathCost });
 
         public bool LayPath(HexMap map, HexCoord coord)
@@ -116,6 +116,9 @@ namespace HeroTown.Simulation
             return null;
         }
 
+        /// <summary>How far away (in tiles) a building looks for the node it works: about an area across.</summary>
+        const int LinkReach = 2 * AreaLayout.Radius + 1;
+
         /// <summary>Nearest visible node of the building's required type reachable by path (or adjacent).</summary>
         ResourceNode FindLinkedNode(Building building)
         {
@@ -123,7 +126,7 @@ namespace HeroTown.Simulation
             if (required == null) return null;
             ResourceNode best = null;
             int bestLength = int.MaxValue;
-            foreach (var node in Nodes.Where(n => n.Map == building.Map && n.Def.Id == required && !n.Map.Get(n.Coord).Fogged))
+            foreach (var node in Nodes.Where(n => n.Def.Id == required && n.Coord.DistanceTo(building.Coord) <= LinkReach && !n.Map.Get(n.Coord).Fogged))
             {
                 var route = FindRoute(building.Map, building.Coord, node.Coord);
                 if (route != null && route.Count < bestLength)

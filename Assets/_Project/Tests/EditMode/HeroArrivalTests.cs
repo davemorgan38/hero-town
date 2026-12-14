@@ -157,7 +157,7 @@ namespace HeroTown.Tests
 
             session.PlayerInventory.Add(Ids.Wood, 3);
             session.CreateBuildingCard(Ids.LemonadeStand);
-            var stand = session.PlaceBuildingCard(session.BuildingCards.Single(), session.TownMap, new HexCoord(2, -1));
+            var stand = session.PlaceBuildingCard(session.BuildingCards.Single(), session.Map, new HexCoord(2, -1));
             stand.Output.Add(Ids.Lemonade, 1);
 
             Run(20f);

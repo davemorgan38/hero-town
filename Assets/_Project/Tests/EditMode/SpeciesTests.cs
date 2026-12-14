@@ -57,7 +57,7 @@ namespace HeroTown.Tests
 
         Battle Fight(IEnumerable<Hero> heroes, params EnemyDef[] enemies)
         {
-            var group = new EnemyGroup("Test Group", new HexMap("Test", MapKind.Area, 1), HexCoord.Zero);
+            var group = new EnemyGroup("Test Group", new HexMap("Test", 1), HexCoord.Zero);
             foreach (var e in enemies) group.Members.Add(new EnemySpec(e));
             return new Battle(group, heroes, content, new Random(1)) { CritChance = 0f, UsesStamina = false };
         }

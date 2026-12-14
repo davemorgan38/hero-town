@@ -25,7 +25,7 @@ namespace HeroTown.Tests
         {
             Assert.That(session.IsUnlocked(Def(Ids.LemonadeStand)), Is.True, "wood and lemons are in sight, sugar cane comes from Brannoc");
             Assert.That(session.IsUnlocked(Def(Ids.LemonPicker)), Is.True);
-            Assert.That(session.IsUnlocked(Def(Ids.WorkerHome)), Is.False, "the stone is still in the mist");
+            Assert.That(session.IsUnlocked(Def(Ids.WorkerHome)), Is.True, "the Shanty Fields quarry is in plain sight from the start");
             Assert.That(session.IsUnlocked(Def(Ids.Apothecary)), Is.False, "nobody has found herbs");
             Assert.That(session.IsUnlocked(Def(Ids.SilverMine)), Is.False);
             Assert.That(session.IsUnlocked(Def(Ids.Town)), Is.False, "the town itself is never in the Build menu");
@@ -35,11 +35,11 @@ namespace HeroTown.Tests
         [Test]
         public void SeeingANode_DiscoversWhatItGives()
         {
-            session.ClaimArea(session.World.Home);
-            Assert.That(session.IsDiscovered(Ids.Stone), Is.False, "no stone around the town itself");
-            session.ClaimArea(session.World.StoryArea); // the old quarry in The Shanty Fields comes into view
-            Assert.That(session.IsDiscovered(Ids.Stone), Is.True);
-            Assert.That(session.IsUnlocked(Def(Ids.WorkerHome)), Is.True);
+            Assert.That(session.IsDiscovered(Ids.Stone), Is.True, "the old quarry in The Shanty Fields is in plain sight");
+            // Somewhere out in the mist is something nobody has found yet: claiming its area brings it into view.
+            var hidden = session.Nodes.First(n => n.Def.YieldItemId != null && !session.IsDiscovered(n.Def.YieldItemId));
+            session.ClaimArea(session.AreaAt(hidden.Coord));
+            Assert.That(session.IsDiscovered(hidden.Def.YieldItemId), Is.True);
         }
 
         [Test]
@@ -64,9 +64,8 @@ namespace HeroTown.Tests
         public void HeroesOnlyAskFor_ThingsYouCouldUnlock()
         {
             var pool = HeroGenerator.NeedPool(content, session.IsUnlocked);
-            Assert.That(pool, Is.EquivalentTo(new[] { NeedType.Thirst }), "no berries discovered yet, so nothing to eat");
-            session.ClaimArea(session.World.Home); // berry bush comes into view
-            Assert.That(HeroGenerator.NeedPool(content, session.IsUnlocked), Is.EquivalentTo(new[] { NeedType.Thirst, NeedType.Hunger }));
+            Assert.That(pool, Is.EquivalentTo(new[] { NeedType.Thirst, NeedType.Hunger }), "lemons and berries are in sight, but no herbs for healing");
+            Assert.That(pool, Has.No.Member(NeedType.Healing));
         }
     }
 }

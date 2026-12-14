@@ -9,8 +9,6 @@ using static HeroTown.Game.UI.UiKit;
 
 namespace HeroTown.Game.UI
 {
-    public enum GameView { Area, Town, World }
-
     /// <summary>Always-on UI: top bar, objective, toasts, floating text and the card tray.</summary>
     public sealed class HudView
     {
@@ -21,7 +19,6 @@ namespace HeroTown.Game.UI
         readonly Label status;
         readonly Button viewButton;
         readonly VisualElement harvestBar;
-        GameView currentView = GameView.Town;
         readonly Button pauseButton;
         readonly Button pathsButton;
         readonly Button reviewsButton;
@@ -52,7 +49,8 @@ namespace HeroTown.Game.UI
         VisualElement dragGhost;
         BuildingDef dragDef;
 
-        public event Action<GameView> ViewRequested;
+        /// <summary>Back to the town (the Town button, or T).</summary>
+        public event Action TownRequested;
         public event Action PauseToggled;
         public event Action PathToolToggled;
         public event Action BuildClicked;
@@ -90,8 +88,10 @@ namespace HeroTown.Game.UI
             clock = Text("", "top-bar__item");
             gold = Text("", "top-bar__item top-bar__gold");
             status = Text("", "top-bar__item subtle");
-            viewButton = Btn("Leave Town", () => ViewRequested?.Invoke(currentView == GameView.Town ? GameView.Area : GameView.Town));
-            worldButton = Btn("World Map", () => WorldRequested?.Invoke(), "btn btn--secondary");
+            viewButton = Btn("Town", () => TownRequested?.Invoke(), "btn btn--secondary");
+            viewButton.tooltip = "Back to the town square (T). Move the view with WASD.";
+            worldButton = Btn("Overview", () => WorldRequested?.Invoke(), "btn btn--secondary");
+            worldButton.tooltip = "Zoom right out over the whole world, or back in (M, or the mouse wheel).";
             areaInfoButton = Btn("Area info", () => AreaInfoClicked?.Invoke(), "btn btn--secondary");
             scoutButton = Btn("Scout", () => ScoutClicked?.Invoke());
             Show(areaInfoButton, false);
@@ -179,14 +179,14 @@ namespace HeroTown.Game.UI
             root.RegisterCallback<PointerUpEvent>(OnPointerUp);
         }
 
-        public void SetView(GameView view, string location = null)
+        /// <summary>The area name in the top bar (the area in the middle of the screen).</summary>
+        public void SetLocation(string location)
         {
-            currentView = view;
-            viewButton.text = view == GameView.Town ? "Leave Town" : "Enter Town";
-            worldButton.text = view == GameView.World ? "Close Map" : "World Map";
             locationLabel.text = location ?? string.Empty;
-            Show(mapControls, true); // rotate and zoom work everywhere, so the controls show everywhere
+            Show(mapControls, true); // rotate and zoom work everywhere
         }
+
+        public void SetOverview(bool on) => worldButton.text = on ? "Close overview" : "Overview";
 
         /// <summary>The small bar over a resource while the player gathers it by hand (null hides it).</summary>
         public void ShowHarvest(Vector3? worldPos, float progress, Camera cam)
@@ -316,7 +316,7 @@ namespace HeroTown.Game.UI
             Roster.Update();
             clock.text = session.Clock.Paused ? $"{session.Clock}  (paused)" : session.Clock.ToString();
             gold.text = $"{session.Gold} gold";
-            status.text = session.AreaCleared ? $"Areas held: {session.World?.Areas.Count(a => a.Claimed) ?? 1}" : $"Undead nearby: {session.EnemyGroups.Count(g => g.Map == session.AreaMap)}";
+            status.text = session.AreaCleared ? $"Areas held: {session.World?.Areas.Count(a => a.Claimed) ?? 1}" : $"Undead nearby: {session.EnemyGroups.Count(g => session.World == null || session.AreaAt(g.Coord) == session.World.Home)}";
             pauseButton.text = session.Clock.Paused ? "Resume" : "Pause";
             townLevel.text = $"TOWN LV {session.TownLevel}";
             SetProgress(townLevelBar, session.TownLevelProgress);

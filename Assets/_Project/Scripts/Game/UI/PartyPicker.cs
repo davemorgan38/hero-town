@@ -119,7 +119,7 @@ namespace HeroTown.Game.UI
             int count = Team().Length;
             // Gated biomes (the Dark Forest): every hero going in uses up an entry item.
             string gate = session.FightProblem(group, Math.Max(1, count));
-            string item = session.EntryItem(session.AreaOf(group.Map));
+            string item = session.EntryItem(session.AreaAt(group.Coord));
             fightButton.SetEnabled(count > 0 && gate == null);
             fightButton.text = count == 0 ? "Choose heroes" : gate != null ? "Need " + session.Content.ItemName(item).ToLowerInvariant() + "s" : "Fight!";
             partyInfo.text = gate ?? (count == 0

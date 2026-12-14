@@ -18,7 +18,7 @@ namespace HeroTown.Tests
         {
             session = OpeningScenario.CreateSession(TestContent.Load().Build(), seed: 4);
             session.HeroArrivalsEnabled = false;
-            skeleton = session.EnemyGroups.First(g => g.Map == session.AreaMap);
+            skeleton = session.EnemyGroups.First(g => session.SameArea(g.Coord, HexCoord.Zero));
         }
 
         Hero Ready(Hero hero)
@@ -48,7 +48,7 @@ namespace HeroTown.Tests
         public void Brannoc_WinsTheTutorialFight_WithTheStarterDeck([Range(1, 8)] int seed)
         {
             session = OpeningScenario.CreateSession(TestContent.Load().Build(), seed: seed);
-            skeleton = session.EnemyGroups.First(g => g.Map == session.AreaMap);
+            skeleton = session.EnemyGroups.First(g => session.SameArea(g.Coord, HexCoord.Zero));
             var battle = session.StartZoneBattle(skeleton, new[] { Brannoc() });
             Assert.That(ZoneAutoPlay.PlayOut(battle), Is.EqualTo(ZoneBattleOutcome.Victory), string.Join("\n", battle.Events));
             Assert.That(battle.FallenHeroes, Is.Empty, "the first fight should be a sure thing");

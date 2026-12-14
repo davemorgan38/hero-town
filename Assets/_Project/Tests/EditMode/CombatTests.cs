@@ -53,7 +53,7 @@ namespace HeroTown.Tests
 
         Battle Fight(IEnumerable<Hero> heroes, params EnemyDef[] enemies)
         {
-            var group = new EnemyGroup("Test Group", new HexMap("Test", MapKind.Area, 1), HexCoord.Zero);
+            var group = new EnemyGroup("Test Group", new HexMap("Test", 1), HexCoord.Zero);
             foreach (var e in enemies) group.Members.Add(new EnemySpec(e));
             return new Battle(group, heroes, content, new Random(1)) { CritChance = 0f, UsesStamina = false };
         }
@@ -270,7 +270,7 @@ namespace HeroTown.Tests
         {
             string Run()
             {
-                var group = new EnemyGroup("Pair", new HexMap("Test", MapKind.Area, 1), HexCoord.Zero);
+                var group = new EnemyGroup("Pair", new HexMap("Test", 1), HexCoord.Zero);
                 group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton)));
                 group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton)));
                 var hero = new Hero(content.Heroes.Get(Ids.Brannoc), HexCoord.Zero);
@@ -608,7 +608,7 @@ namespace HeroTown.Tests
             for (int seed = 0; seed < fights; seed++)
             {
                 var rng = new Random(seed);
-                var group = new EnemyGroup("Test", new HexMap("Test", MapKind.Area, 1), HexCoord.Zero);
+                var group = new EnemyGroup("Test", new HexMap("Test", 1), HexCoord.Zero);
                 foreach (var id in enemyIds) group.Members.Add(new EnemySpec(content.Enemies.Get(id)));
                 var battle = new Battle(group, party(rng), content, rng, waveSize);
                 if (battle.FightOut(useCards) == BattleOutcome.Victory) wins++;

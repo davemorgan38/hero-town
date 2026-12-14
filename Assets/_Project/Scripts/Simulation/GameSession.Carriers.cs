@@ -163,7 +163,7 @@ namespace HeroTown.Simulation
         void Redirect(Carrier carrier)
         {
             var town = TownBuilding;
-            if (town != null && town != carrier.Destination && town.Map == carrier.Map && SetCarrierRoute(carrier, town.Coord))
+            if (town != null && town != carrier.Destination && SetCarrierRoute(carrier, town.Coord))
             {
                 carrier.Destination = town;
                 return;
@@ -182,7 +182,7 @@ namespace HeroTown.Simulation
             var jobs = new List<(Building source, string itemId, int available)>();
             foreach (var building in Buildings)
             {
-                if (building.Map != map || building.Def.IsTown || building.Output.IsEmpty) continue;
+                if (building.Map != map || building.Def.IsTown || building.Def.Placement == MapKind.Town || building.Output.IsEmpty) continue; // shops keep their goods for heroes
                 foreach (var stack in building.Output.Items)
                 {
                     int promised = carriers.Where(c => c.State == CarrierState.Fetching && c.Source == building && c.ItemId == stack.ItemId)
@@ -226,7 +226,7 @@ namespace HeroTown.Simulation
         /// <summary>A producer that uses it (closest first), otherwise the town; only places with room left.</summary>
         Building BestDestination(Building source, string itemId) =>
             Buildings
-                .Where(b => b != source && b.Map == source.Map && Accepts(b, itemId)
+                .Where(b => b != source && Accepts(b, itemId)
                             && SpaceAt(b, itemId) - Incoming(b, itemId) > 0)
                 .OrderBy(b => b.Def.IsTown)
                 .ThenBy(b => b.Coord.DistanceTo(source.Coord))
@@ -249,24 +249,21 @@ namespace HeroTown.Simulation
         static bool CarrierCanEnter(HexMap map, HexCoord coord) =>
             map.TryGet(coord, out var tile) && tile.Terrain != Terrain.Water && !tile.Fogged && tile.Enemy == null;
 
-        /// <summary>Walking time from one tile to every tile a carrier can reach (Dijkstra; maps are small).</summary>
+        /// <summary>Walking time from one tile to every tile a carrier can reach (Dijkstra, with a heap: the world is one big map).</summary>
         public Dictionary<HexCoord, float> TravelTimes(HexMap map, HexCoord from, out Dictionary<HexCoord, HexCoord> cameFrom)
         {
             var times = new Dictionary<HexCoord, float> { [from] = 0f };
             cameFrom = new Dictionary<HexCoord, HexCoord>();
             var done = new HashSet<HexCoord>();
-            while (true)
+            int order = 0;
+            var open = new SortedSet<(float t, int order, HexCoord c)>(Comparer<(float t, int order, HexCoord c)>.Create((a, b) =>
+                a.t != b.t ? a.t.CompareTo(b.t) : a.order.CompareTo(b.order)));
+            open.Add((0f, order++, from));
+            while (open.Count > 0)
             {
-                HexCoord current = default;
-                float best = float.MaxValue;
-                foreach (var pair in times)
-                    if (!done.Contains(pair.Key) && pair.Value < best)
-                    {
-                        best = pair.Value;
-                        current = pair.Key;
-                    }
-                if (best == float.MaxValue) return times;
-                done.Add(current);
+                var (best, _, current) = open.Min;
+                open.Remove(open.Min);
+                if (!done.Add(current)) continue;
                 foreach (var next in current.Neighbors())
                 {
                     if (done.Contains(next) || !CarrierCanEnter(map, next)) continue;
@@ -274,8 +271,10 @@ namespace HeroTown.Simulation
                     if (times.TryGetValue(next, out var known) && known <= time) continue;
                     times[next] = time;
                     cameFrom[next] = current;
+                    open.Add((time, order++, next));
                 }
             }
+            return times;
         }
 
         /// <summary>Total walking time between two tiles, or null if a carrier can't get there.</summary>

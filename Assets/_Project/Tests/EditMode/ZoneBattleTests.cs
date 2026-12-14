@@ -422,7 +422,7 @@ namespace HeroTown.Tests
         public void ARealGroup_BecomesAPile_ThatRaisesItsMembers()
         {
             var session = OpeningScenario.CreateSession(content, seed: 4);
-            var group = session.EnemyGroups.First(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.First(g => session.SameArea(g.Coord, HexCoord.Zero));
             var pile = PileSetup.FromGroup(group, revealed: true);
             Assert.That(pile.Name, Is.EqualTo("Pile of bones"));
             Assert.That(pile.Spawns.Select(t => t.Enemy), Is.EqualTo(group.Members.Select(m => m.Def)));
@@ -434,7 +434,7 @@ namespace HeroTown.Tests
         {
             var session = OpeningScenario.CreateSession(content, seed: 4);
             var brannoc = new Hero(content.Heroes.Get(Ids.Brannoc), HexCoord.Zero);
-            var group = session.EnemyGroups.First(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.First(g => session.SameArea(g.Coord, HexCoord.Zero));
             var s = new ZoneBattleSetup { Piles = { PileSetup.FromGroup(group, true) }, Heroes = { brannoc }, Lead = brannoc, Content = content, Seed = 1 };
             s.TownDeck.AddRange(new[] { Militia(), Militia(), Spell(BattleCardKind.Damage, 4), Spell(BattleCardKind.Heal, 5), Spell(BattleCardKind.Modifier, 2) });
             var b = new ZoneBattle(s);

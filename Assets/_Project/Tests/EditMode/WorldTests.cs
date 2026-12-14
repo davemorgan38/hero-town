@@ -54,7 +54,7 @@ namespace HeroTown.Tests
             session.PlayerInventory.Add(Ids.Stone, 20);
             session.PlayerInventory.Add(Ids.Herbs, 2); // discovered, so herb buildings are unlocked
             Assert.That(session.CreateBuildingCard(id), Is.True);
-            return session.PlaceBuildingCard(session.BuildingCards.Last(d => d.Id == id), session.TownMap, coord);
+            return session.PlaceBuildingCard(session.BuildingCards.Last(d => d.Id == id), session.Map, coord);
         }
 
         [Test]
@@ -62,8 +62,9 @@ namespace HeroTown.Tests
         {
             var world = session.World;
             Assert.That(world.Areas.Count(), Is.EqualTo(91), "five rings around the town");
-            Assert.That(Home.Map, Is.EqualTo(session.AreaMap));
-            Assert.That(world.Areas.Where(a => a != Home).All(a => !a.Claimed && a.Map.Tiles.All(t => t.Fogged)), Is.True);
+            Assert.That(Home.Map, Is.EqualTo(session.Map));
+            Assert.That(world.Areas.Where(a => a != Home).All(a => !a.Claimed), Is.True);
+            Assert.That(world.Areas.Where(a => a != Home && a != world.StoryArea).All(a => a.Tiles.All(t => t.Fogged)), Is.True, "only the town and The Shanty Fields are in plain sight");
 
             var lair = world.Areas.Single(a => a.Name == "The Necromancer's Lair");
             Assert.That(lair.Biome, Is.EqualTo(Biome.Volcano));
@@ -124,13 +125,13 @@ namespace HeroTown.Tests
             foreach (var lake in meadows.Where(a => a.Template == WorldGenerator.Lake))
                 Assert.That(lake.Map.Tiles.Count(t => t.Terrain == Terrain.Water), Is.GreaterThanOrEqualTo(2));
             foreach (var quarry in meadows.Where(a => a.Template == WorldGenerator.Quarry))
-                Assert.That(session.Nodes.Count(n => n.Map == quarry.Map && n.Def.Id == Ids.StoneOutcrop), Is.GreaterThanOrEqualTo(2));
+                Assert.That(session.Nodes.Count(n => quarry.Contains(n.Coord) && n.Def.Id == Ids.StoneOutcrop), Is.GreaterThanOrEqualTo(2));
         }
 
         [Test]
         public void SameSeed_SameWorld_DifferentSeed_DifferentWorld()
         {
-            string Describe(GameSession s) => string.Join("|", s.World.Areas.OrderBy(a => a.WorldCoord.Q).ThenBy(a => a.WorldCoord.R).Select(a => $"{a.Name}:{a.Biome}:{a.Map.Radius}"));
+            string Describe(GameSession s) => string.Join("|", s.World.Areas.OrderBy(a => a.WorldCoord.Q).ThenBy(a => a.WorldCoord.R).Select(a => $"{a.Name}:{a.Biome}:{a.SizeName}"));
             var again = OpeningScenario.CreateSession(TestContent.Load().Build(), seed: 21);
             var other = OpeningScenario.CreateSession(TestContent.Load().Build(), seed: 22);
             Assert.That(Describe(again), Is.EqualTo(Describe(session)));
@@ -152,7 +153,7 @@ namespace HeroTown.Tests
         [Test]
         public void BigGroups_FightInWaves()
         {
-            var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.Single(g => session.SameArea(g.Coord, HexCoord.Zero));
             for (int i = 0; i < 4; i++) group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton)));
             var battle = session.StartBattle(group, new[] { ReadyHero() });
             Assert.That(battle.WaveCount, Is.EqualTo(2));
@@ -162,7 +163,7 @@ namespace HeroTown.Tests
         [Test]
         public void UndeadDestroyed_InALostFight_StayDestroyed()
         {
-            var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.Single(g => session.SameArea(g.Coord, HexCoord.Zero));
             group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton)));
             var battle = session.StartBattle(group, new[] { ReadyHero(hp: 100) });
             for (int i = 0; i < 50 && !battle.DefeatedEnemies.Any() && battle.Outcome == BattleOutcome.Ongoing; i++)
@@ -205,13 +206,13 @@ namespace HeroTown.Tests
                 session.FinishBattle();
             }
             Assert.That(area.Claimed, Is.True);
-            Assert.That(area.Map.Tiles.Any(t => t.Fogged), Is.False);
+            Assert.That(area.Tiles.Any(t => t.Fogged), Is.False);
         }
 
         [Test]
         public void HurtHeroes_BuyAPotion_ThenLeaveAndReview()
         {
-            var apothecary = PlaceTownBuilding(Ids.Apothecary, new HexCoord(-2, 1));
+            var apothecary = PlaceTownBuilding(Ids.Apothecary, new HexCoord(-1, -1));
             apothecary.Output.Add(Ids.HealingPotion, 2); // one to carry into the fight, one for afterwards
             var hero = ReadyHero(hp: 20);
             Assert.That(hero.Consumable, Is.EqualTo(Ids.HealingPotion), "ready heroes pick up a potion for the fight");
@@ -221,7 +222,7 @@ namespace HeroTown.Tests
                 Id = "test_brute", Name = "Brute", MaxHp = 1, Speed = 5,
                 Moves = new[] { new EnemyMove { Name = "Smash", Kind = EnemyMoveKind.Attack, Amount = 12 } },
             });
-            var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.Single(g => session.SameArea(g.Coord, HexCoord.Zero));
             group.Members.Clear();
             group.Members.Add(new EnemySpec(brute));
             var battle = session.StartBattle(group, new[] { hero });
@@ -244,10 +245,10 @@ namespace HeroTown.Tests
         [Test]
         public void Looters_SellTheirLoot_ToTheTown()
         {
-            PlaceTownBuilding(Ids.TradingPost, new HexCoord(-2, 1));
+            PlaceTownBuilding(Ids.TradingPost, new HexCoord(-1, -1));
             session.AddGold(20);
             var hero = ReadyHero("Rogue", lootChance: 1f, hp: 100);
-            var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.Single(g => session.SameArea(g.Coord, HexCoord.Zero));
             var battle = session.StartBattle(group, new[] { hero });
             battle.FightOut();
             session.FinishBattle();
@@ -265,7 +266,7 @@ namespace HeroTown.Tests
         public void AfterFightNeeds_TheTownCantServe_AreSkipped()
         {
             var hero = ReadyHero(lootChance: 1f, hp: 12);
-            var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.Single(g => session.SameArea(g.Coord, HexCoord.Zero));
             var battle = session.StartBattle(group, new[] { hero });
             battle.FightOut();
             session.FinishBattle();
@@ -279,7 +280,7 @@ namespace HeroTown.Tests
             var lastGasp = content.Cards.Add(new CardDef { Id = "test_last_gasp", Name = "Last Gasp", Cost = 0, Text = "-", DamageMin = 1, DamageMax = 1, Lost = true });
             var hero = ReadyHero(lootChance: 1f, hp: 20);
             hero.Def.CardIds = new[] { lastGasp.Id };
-            var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.Single(g => session.SameArea(g.Coord, HexCoord.Zero));
             var battle = session.StartBattle(group, new[] { hero });
             battle.Play(battle.Hand.Single());
             Assert.That(battle.Outcome, Is.EqualTo(BattleOutcome.Exhausted));
@@ -295,7 +296,7 @@ namespace HeroTown.Tests
         [Test]
         public void FallenHeroes_LeaveNoReview()
         {
-            var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.Single(g => session.SameArea(g.Coord, HexCoord.Zero));
             for (int i = 0; i < 5; i++) group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.Skeleton), level: 5));
             var battle = session.StartBattle(group, new[] { ReadyHero(hp: 5) });
             battle.FightOut();

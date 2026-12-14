@@ -63,26 +63,21 @@ namespace HeroTown.Game.UI
     /// <summary>Builders for the smaller panels. Each returns its root and wires its own refresh.</summary>
     public static partial class Panels
     {
-        /// <summary>Remembered between openings: whether the Build menu shows only buildings for where you are.</summary>
-        static bool buildMenuHereOnly = true;
-
         /// <summary>
-        /// The Build menu. Buildings whose materials you haven't discovered stay hidden, and by default it only
-        /// lists buildings for where you are (town buildings in town, area buildings out in the area).
+        /// The Build menu. Buildings whose materials you haven't discovered stay hidden. Anything can be built anywhere on
+        /// your land: shops for heroes first, then the rest.
         /// </summary>
-        public static void OpenBuildMenu(ModalHost modal, GameSession session, MapKind here, Action<BuildingDef> build)
+        public static void OpenBuildMenu(ModalHost modal, GameSession session, Action<BuildingDef> build)
         {
             var list = new ScrollView();
             list.style.maxHeight = 660;
-            var filter = new Toggle(here == MapKind.Town ? "Only town buildings" : "Only buildings for out here") { value = buildMenuHereOnly };
             var hidden = Text("", "subtle");
 
             void Rebuild()
             {
                 list.Clear();
                 var unlocked = session.Content.Buildings.All.Where(d => session.IsUnlocked(d)).ToList();
-                var shown = unlocked.Where(d => !buildMenuHereOnly || d.Placement == here)
-                    .OrderBy(d => d.Placement != here).ThenBy(d => d.Name).ToList();
+                var shown = unlocked.OrderBy(d => d.Placement != MapKind.Town).ThenBy(d => d.Name).ToList();
                 foreach (var def in shown)
                 {
                     var cost = El("row");
@@ -94,7 +89,7 @@ namespace HeroTown.Game.UI
                     var info = El(null,
                         Text(def.Name, "unit__name"),
                         Text(def.Description, "subtle"),
-                        Text((def.Placement == MapKind.Town ? "Built in town" : "Built out in the area") + (def.RequiredTerrain != null ? $", on {def.RequiredTerrain} land only" : string.Empty) + (def.MaxCount > 0 ? $". Limit {def.MaxCount}." : string.Empty), "subtle"),
+                        Text((def.Placement == MapKind.Town ? "A shop for heroes" : "Makes or gathers goods") + (def.RequiredTerrain != null ? $". On {def.RequiredTerrain} land only" : string.Empty) + (def.MaxCount > 0 ? $". Limit {def.MaxCount}." : string.Empty), "subtle"),
                         cost);
                     info.style.flexShrink = 1;
                     var button = Btn("Build", () => build(def));
@@ -103,20 +98,15 @@ namespace HeroTown.Game.UI
                 }
                 if (shown.Count == 0) list.Add(Text("Nothing to build here yet.", "subtle"));
 
-                int locked = session.Content.Buildings.All.Count(d => d.Buildable && !session.IsUnlocked(d) && (!buildMenuHereOnly || d.Placement == here));
+                int locked = session.Content.Buildings.All.Count(d => d.Buildable && !session.IsUnlocked(d));
                 hidden.text = locked > 0 ? $"{locked} more building(s) will appear as you discover new materials." : string.Empty;
             }
 
-            filter.RegisterValueChangedCallback(e =>
-            {
-                buildMenuHereOnly = e.newValue;
-                Rebuild();
-            });
             Rebuild();
             int version = session.Version;
             modal.Open(ModalHost.Frame("Build", modal.Close,
                     Text("Built buildings go into your card tray. Drag the card onto a tile to place it. Costs come from your cards first, then the town.", "subtle"),
-                    filter, list, hidden),
+                    list, hidden),
                 _ =>
                 {
                     if (session.Version == version) return;

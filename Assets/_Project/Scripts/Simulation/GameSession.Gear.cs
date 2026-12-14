@@ -26,7 +26,7 @@ namespace HeroTown.Simulation
         {
             foreach (var want in hero.GearWants.Where(w => !w.Met))
             {
-                var shop = Buildings.FirstOrDefault(b => b.Map == TownMap && BestGearFor(b, hero, want.Slot) != null);
+                var shop = Buildings.FirstOrDefault(b => BestGearFor(b, hero, want.Slot) != null);
                 if (shop != null) return (shop, want);
             }
             return (null, null);
@@ -76,7 +76,7 @@ namespace HeroTown.Simulation
         void TryBuyPotion(Hero hero)
         {
             if (hero.Consumable != null) return;
-            foreach (var shop in Buildings.Where(b => b.Map == TownMap))
+            foreach (var shop in Buildings)
             {
                 var potion = shop.Output.Items.Select(s => Content.Items.Get(s.ItemId))
                     .FirstOrDefault(i => i.Category == ItemCategory.Potion && i.Price <= hero.Gold);

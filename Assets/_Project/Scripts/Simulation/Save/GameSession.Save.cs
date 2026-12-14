@@ -14,7 +14,8 @@ namespace HeroTown.Simulation
     /// </summary>
     public sealed partial class GameSession
     {
-        const string TownMapKey = "town", HomeMapKey = "home";
+        // The map is saved area by area: each MapSave holds one area's tiles, keyed by its world-map coord ("home" without a world).
+        const string HomeMapKey = "home", WorldMapKey = "world";
 
         /// <summary>Why the game can't be saved right now (null if it can).</summary>
         public string SaveProblem => InBattle ? "You can't save during a battle." : null;
@@ -63,14 +64,13 @@ namespace HeroTown.Simulation
                 Spotlight = World?.Spotlight == null ? string.Empty : CoordKey(World.Spotlight.WorldCoord),
             };
 
-            data.Maps.Add(SaveMap(TownMapKey, TownMap));
-            data.Maps.Add(SaveMap(HomeMapKey, AreaMap));
-            if (World != null)
+            if (World == null) data.Maps.Add(SaveMap(HomeMapKey, Map, HexCoord.Zero));
+            else
             {
                 foreach (var area in World.Areas.OrderBy(a => a.WorldCoord.Q).ThenBy(a => a.WorldCoord.R))
                 {
-                    string key = MapKey(area.Map);
-                    if (area.Map != AreaMap) data.Maps.Add(SaveMap(key, area.Map));
+                    string key = CoordKey(area.WorldCoord);
+                    data.Maps.Add(SaveMap(key, Map, area.Centre));
                     data.Areas.Add(new AreaSave
                     {
                         Q = area.WorldCoord.Q, R = area.WorldCoord.R, Name = area.Name, Biome = (int)area.Biome, Map = key,
@@ -125,24 +125,18 @@ namespace HeroTown.Simulation
             return true;
         }
 
-        string MapKey(HexMap map)
-        {
-            if (map == TownMap) return TownMapKey;
-            if (map == AreaMap) return HomeMapKey;
-            var area = World?.AreaOf(map);
-            return area != null ? CoordKey(area.WorldCoord) : throw new InvalidOperationException($"Map {map.Name} belongs to no area.");
-        }
+        static string MapKey(HexMap map) => WorldMapKey; // everything is on the one map
 
-        static MapSave SaveMap(string key, HexMap map)
+        static MapSave SaveMap(string key, HexMap map, HexCoord centre)
         {
             var tiles = new StringBuilder();
-            foreach (var c in HexCoord.Range(HexCoord.Zero, map.Radius))
+            foreach (var c in HexCoord.Range(centre, AreaLayout.Radius))
             {
                 var tile = map.Get(c);
                 int flags = (tile.Fogged ? 1 : 0) | (tile.HasPath ? 2 : 0) | (tile.Scouted ? 4 : 0);
                 tiles.Append((char)('0' + (int)tile.Terrain)).Append((char)('0' + flags));
             }
-            return new MapSave { Key = key, Name = map.Name, Kind = (int)map.Kind, Radius = map.Radius, Tiles = tiles.ToString() };
+            return new MapSave { Key = key, Name = map.Name, Radius = AreaLayout.Radius, Tiles = tiles.ToString() };
         }
 
         static HeroSave SaveHero(Hero hero, string where)
@@ -186,32 +180,17 @@ namespace HeroTown.Simulation
             if (problem != null) throw new InvalidOperationException(problem);
             warnings = warnings ?? new List<string>();
 
-            var townSave = data.Maps.FirstOrDefault(m => m.Key == TownMapKey);
-            var homeSave = data.Maps.FirstOrDefault(m => m.Key == HomeMapKey);
-            if (townSave == null || homeSave == null) throw new InvalidOperationException("The save has no town.");
+            if (data.Maps.Count == 0) throw new InvalidOperationException("The save has no map.");
 
             // A fresh random stream: the old one can't be saved, and nothing needs it to carry on exactly.
-            var session = new GameSession(content, unchecked(data.Seed * 31 + (int)data.Minutes), homeSave.Radius, townSave.Radius);
+            var session = new GameSession(content, unchecked(data.Seed * 31 + (int)data.Minutes));
             session.Load(data, warnings);
             return session;
         }
 
         void Load(SaveData data, List<string> warnings)
         {
-            var maps = new Dictionary<string, HexMap> { [TownMapKey] = TownMap, [HomeMapKey] = AreaMap };
-            foreach (var save in data.Maps)
-            {
-                if (!maps.TryGetValue(save.Key, out var map))
-                    maps[save.Key] = map = new HexMap(save.Name, (MapKind)save.Kind, save.Radius);
-                LoadTiles(map, save.Tiles);
-            }
-
-            HexMap MapFor(string key)
-            {
-                if (maps.TryGetValue(key ?? string.Empty, out var map)) return map;
-                warnings.Add($"Nothing was on a missing map ({key}).");
-                return null;
-            }
+            HexMap MapFor(string key) => Map; // one map for everything
 
             bool Has<T>(Registry<T> registry, string id, string what) where T : class, IDef
             {
@@ -226,15 +205,19 @@ namespace HeroTown.Simulation
                 World = new WorldMap(data.WorldSeed, data.WorldRadius);
                 foreach (var a in data.Areas)
                 {
-                    var map = MapFor(a.Map);
-                    if (map == null) continue;
-                    World.Add(new Area(new HexCoord(a.Q, a.R), a.Name, (Biome)a.Biome, map)
+                    World.Add(new Area(new HexCoord(a.Q, a.R), a.Name, (Biome)a.Biome, Map)
                     {
                         Template = string.IsNullOrEmpty(a.Template) ? null : a.Template,
                         IsStoryArea = a.Story, Claimed = a.Claimed, Scouting = (ScoutStage)a.Scouting, ScoutTrips = a.ScoutTrips,
                     });
                 }
                 if (TryParseCoord(data.Spotlight, out var spot)) World.Spotlight = World.At(spot);
+            }
+            // The tiles, area by area (the areas have added them to the map).
+            foreach (var save in data.Maps)
+            {
+                if (save.Key == HomeMapKey) LoadTiles(Map, HexCoord.Zero, save.Tiles);
+                else if (TryParseCoord(save.Key, out var at)) LoadTiles(Map, AreaLayout.Centre(at), save.Tiles);
             }
 
             // The clock and the economy.
@@ -266,9 +249,8 @@ namespace HeroTown.Simulation
             unlockedSpecies.UnionWith(data.UnlockedSpecies);
             foreach (var r in data.Reviews) Reviews.Add(new Review(r.HeroName, r.Stars, r.Text, r.HeroLevel));
 
-                // The town deck: the collection and decks are exactly as saved (nothing handed out again). Saves from before the
-            // town deck (format 1) start with the starting collection instead.
-            townDeckStarted = data.Version >= 2;
+                // The town deck: the collection and decks are exactly as saved (nothing handed out again).
+            townDeckStarted = true;
             TownPoints = data.TownPoints;
             foreach (var c in data.OwnedCards) if (Has(Content.TownCards, c.Id, "town card")) ownedCards[c.Id] = c.Amount;
             foreach (var d in data.Decks)
@@ -352,10 +334,10 @@ namespace HeroTown.Simulation
             Touch();
         }
 
-        static void LoadTiles(HexMap map, string tiles)
+        static void LoadTiles(HexMap map, HexCoord centre, string tiles)
         {
             int i = 0;
-            foreach (var c in HexCoord.Range(HexCoord.Zero, map.Radius))
+            foreach (var c in HexCoord.Range(centre, AreaLayout.Radius))
             {
                 if (tiles == null || i + 1 >= tiles.Length) break;
                 var tile = map.Get(c);

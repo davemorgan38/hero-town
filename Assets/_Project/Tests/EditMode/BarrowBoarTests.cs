@@ -18,7 +18,7 @@ namespace HeroTown.Tests
 
         static Battle BoarFight(ContentDb content, out CombatUnit boar, int heroes = 3)
         {
-            var group = new EnemyGroup("The Barrow Boar", new HexMap("test", MapKind.Area, 1), HexCoord.Zero);
+            var group = new EnemyGroup("The Barrow Boar", new HexMap("test", 1), HexCoord.Zero);
             group.Members.Add(new EnemySpec(content.Enemies.Get(Ids.BarrowBoar)));
             var rng = new System.Random(5);
             var party = Enumerable.Range(0, heroes).Select(i => new Hero(HeroGenerator.Generate(content, rng, 3, $"boar_test_{i}"), HexCoord.Zero)).ToList();
@@ -32,7 +32,7 @@ namespace HeroTown.Tests
         {
             var session = OpeningScenario.CreateSession(TestContent.Load().Build(), seed);
             var group = BoarGroup(session);
-            var area = session.AreaOf(group.Map);
+            var area = session.AreaAt(group.Coord);
             Assert.That(area.Biome, Is.EqualTo(Biome.Meadows));
             Assert.That(area.Ring, Is.EqualTo(2), "never right next to the town");
             Assert.That(area.IsStoryArea, Is.False);
@@ -45,7 +45,7 @@ namespace HeroTown.Tests
         {
             var session = OpeningScenario.CreateSession(TestContent.Load().Build(), seed: 21);
             var boar = BoarGroup(session);
-            var area = session.AreaOf(boar.Map);
+            var area = session.AreaAt(boar.Coord);
 
             session.SetScouting(area, ScoutStage.Surveyed);
             Assert.That(session.GroupsIn(area).Where(g => g != boar).All(g => g.Spotted), Is.True, "a survey finds the ordinary undead");
@@ -117,7 +117,7 @@ namespace HeroTown.Tests
             Assert.That(session.IsUnlocked(chandler), Is.False, "every material known, but the boar still lives");
 
             var boar = BoarGroup(session);
-            session.SetScouting(session.AreaOf(boar.Map), ScoutStage.Mapped);
+            session.SetScouting(session.AreaAt(boar.Coord), ScoutStage.Mapped);
             var hero = session.SpawnHero(HeroGenerator.Generate(session.Content, new System.Random(3), 3, "boar_slayer"));
             Set(hero, nameof(Hero.State), HeroState.Ready);
             var battle = session.StartBattle(boar, new[] { hero });
@@ -156,9 +156,10 @@ namespace HeroTown.Tests
             Assert.That(chop.Byproduct?.ItemId, Is.EqualTo(Ids.Resin));
             Assert.That(chop.ByproductChance, Is.InRange(0.1f, 0.3f));
             chop.ByproductChance = 1f; // every tree, for the test
+            FactoryTests.LayOutFarmstead(session);
 
             // Next to the Oak Tree at (-1,0), so it's connected.
-            var lodge = session.AddBuilding(Ids.Woodcutter, session.AreaMap, new HexCoord(-1, -1));
+            var lodge = session.AddBuilding(Ids.Woodcutter, session.Map, new HexCoord(-1, -1));
             Set(session, nameof(GameSession.Workers), 1);
             Assert.That(session.AssignWorker(lodge), Is.True);
             for (float t = 0; t < 30f && lodge.Output.Count(Ids.Wood) == 0; t += 0.1f) session.Tick(0.1f);
@@ -174,7 +175,7 @@ namespace HeroTown.Tests
             Assert.That(lakes, Is.Not.Empty);
             foreach (var lake in lakes)
             {
-                var flint = session.Nodes.Where(n => n.Map == lake.Map && n.Def.Id == Ids.FlintBed).ToList();
+                var flint = session.Nodes.Where(n => lake.Contains(n.Coord) && n.Def.Id == Ids.FlintBed).ToList();
                 Assert.That(flint, Is.Not.Empty, lake.Name);
                 foreach (var node in flint)
                     Assert.That(node.Coord.Neighbors().Any(c => lake.Map.TryGet(c, out var t) && t.Terrain == Terrain.Water), Is.True, "flint lies on the shore");

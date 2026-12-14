@@ -22,7 +22,7 @@ namespace HeroTown.Tests
             session.HeroArrivalsEnabled = false;
             session.PlayerInventory.Add(Ids.Wood, 20);
             Assert.That(session.CreateBuildingCard(Ids.LemonadeStand), Is.True);
-            stand = session.PlaceBuildingCard(session.BuildingCards.Last(), session.TownMap, new HexCoord(2, -1));
+            stand = session.PlaceBuildingCard(session.BuildingCards.Last(), session.Map, new HexCoord(2, -1));
         }
 
         void Run(float seconds)
@@ -143,7 +143,7 @@ namespace HeroTown.Tests
                 Id = "test_dummy_" + fights++, Name = "Dummy", MaxHp = 999, Speed = 1,
                 Moves = new[] { enemyAttack > 0 ? new EnemyMove { Name = "Hit", Kind = EnemyMoveKind.Attack, Amount = enemyAttack } : new EnemyMove { Name = "Rest", Kind = EnemyMoveKind.Rest } },
             });
-            var group = session.EnemyGroups.Single(g => g.Map == session.AreaMap);
+            var group = session.EnemyGroups.Single(g => session.SameArea(g.Coord, HexCoord.Zero));
             group.Members.Clear();
             group.Members.Add(new EnemySpec(dummy));
             var battle = session.StartBattle(group, new[] { hero });
@@ -176,7 +176,7 @@ namespace HeroTown.Tests
         [Test]
         public void ReadyHeroes_BuyAPotion_AndDrinkItOnceInBattle()
         {
-            var apothecary = session.AddBuilding(Ids.Apothecary, session.TownMap, new HexCoord(-2, 1));
+            var apothecary = session.AddBuilding(Ids.Apothecary, session.Map, new HexCoord(-1, -1));
             apothecary.Output.Add(Ids.HealingPotion, 1);
             var hero = Arrive();
             UntilReady(hero);
@@ -200,7 +200,7 @@ namespace HeroTown.Tests
         [Test]
         public void AnUndrunkPotion_IsKeptForTheNextFight()
         {
-            var apothecary = session.AddBuilding(Ids.Apothecary, session.TownMap, new HexCoord(-2, 1));
+            var apothecary = session.AddBuilding(Ids.Apothecary, session.Map, new HexCoord(-1, -1));
             apothecary.Output.Add(Ids.HealingPotion, 1);
             var hero = Arrive();
             UntilReady(hero);
