@@ -163,6 +163,33 @@ namespace HeroTown.Game.UI
                     body.Add(section);
                 }
 
+                // --- Upgrades (a guild unlocks more of its class's town cards at each level)
+                if (def.MaxLevel > 1 || def.GuildClass != null)
+                {
+                    var section = Section($"Level {building.Level} of {def.MaxLevel}");
+                    if (def.GuildClass != null)
+                    {
+                        string cls = content.HeroClasses.TryGet(def.GuildClass, out var hc) ? hc.Name : def.GuildClass;
+                        int forSale = content.TownCards.All.Count(c => c.ClassId == def.GuildClass && c.GuildLevel > 0 && c.GuildLevel <= building.Level);
+                        int later = content.TownCards.All.Count(c => c.ClassId == def.GuildClass && c.GuildLevel > building.Level);
+                        section.Add(Text($"{cls} heroes come to the town. {forSale} {cls} card(s) can be bought for the town deck with town points"
+                                         + (later > 0 ? $"; upgrading unlocks {later} more." : "."), "body-text"));
+                    }
+                    var cost = session.UpgradeCost(building);
+                    if (cost != null)
+                    {
+                        string why = session.UpgradeProblem(building);
+                        var upgrade = Btn($"Upgrade to level {building.Level + 1}: " + string.Join(", ", cost.Select(c => $"{c.Amount} {Name(c.ItemId)}")),
+                            () => session.UpgradeBuilding(building));
+                        upgrade.SetEnabled(why == null);
+                        upgrade.tooltip = why ?? "Paid from the town's stock.";
+                        section.Add(upgrade);
+                        if (why != null) section.Add(Text(why, "missing"));
+                    }
+                    if (def.GuildClass != null) section.Add(Btn("Open the town deck", () => TownDeckPanel.Open(modal, session), "btn btn--secondary"));
+                    body.Add(section);
+                }
+
                 // --- Worker Home
                 if (def.Housing > 0)
                 {

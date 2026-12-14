@@ -14,7 +14,9 @@ namespace HeroTown.Simulation
     public sealed class SaveData
     {
         /// <summary>Bump this whenever the save format changes: older saves will no longer load.</summary>
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
+        /// <summary>Older formats this version can still load (format 1: from before the town deck).</summary>
+        public const int OldestLoadableVersion = 1;
 
         public int Version = CurrentVersion;
         /// <summary>The player's name for the save.</summary>
@@ -51,6 +53,12 @@ namespace HeroTown.Simulation
         public List<string> UnlockedSpecies = new List<string>();
         public List<ReviewSave> Reviews = new List<ReviewSave>();
 
+        public int TownPoints;
+        /// <summary>Town cards owned, as id and copies.</summary>
+        public List<ItemSave> OwnedCards = new List<ItemSave>();
+        public List<DeckSave> Decks = new List<DeckSave>();
+        public string ActiveDeck;
+
         public int WorldSeed;
         public int WorldRadius;
         /// <summary>The area shown on its own during the tutorial ("q,r"), or empty.</summary>
@@ -77,6 +85,13 @@ namespace HeroTown.Simulation
     {
         public string Id;
         public int Amount;
+    }
+
+    [Serializable]
+    public sealed class DeckSave
+    {
+        public string Name;
+        public List<string> Cards = new List<string>();
     }
 
     [Serializable]
@@ -130,6 +145,7 @@ namespace HeroTown.Simulation
         public string Map;
         public int Q, R;
         public int Rotation;
+        public int Level = 1;
         public int Workers;
         public List<ItemSave> Output = new List<ItemSave>();
         public List<ItemSave> Input = new List<ItemSave>();
@@ -151,6 +167,7 @@ namespace HeroTown.Simulation
         public bool Spotted;
         public int Grown;
         public float GrowthProgress;
+        public string Reward;
         public List<EnemySave> Members = new List<EnemySave>();
     }
 

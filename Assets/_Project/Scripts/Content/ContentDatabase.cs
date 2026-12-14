@@ -23,6 +23,7 @@ namespace HeroTown.Content
         [Searchable] public List<EnemyAsset> Enemies = new List<EnemyAsset>();
         [Searchable] public List<HeroClassAsset> HeroClasses = new List<HeroClassAsset>();
         [Searchable] public List<SpeciesAsset> Species = new List<SpeciesAsset>();
+        [Searchable, Tooltip("Cards for the town's battle deck.")] public List<TownCardAsset> TownCards = new List<TownCardAsset>();
         [Tooltip("Your own cards (the level 0 hero), shuffled into every battle deck.")]
         public List<CardAsset> PlayerDeck = new List<CardAsset>();
 
@@ -89,7 +90,7 @@ namespace HeroTown.Content
 
         public IEnumerable<ContentAsset> All =>
             Items.Cast<ContentAsset>().Concat(Nodes).Concat(Recipes).Concat(Buildings)
-                 .Concat(Cards).Concat(Heroes).Concat(Enemies).Concat(HeroClasses).Concat(Species);
+                 .Concat(Cards).Concat(Heroes).Concat(Enemies).Concat(HeroClasses).Concat(Species).Concat(TownCards);
 
         /// <summary>Converts the assets into the simulation's plain C# definitions.</summary>
         public ContentDb Build()
@@ -104,6 +105,7 @@ namespace HeroTown.Content
             foreach (var a in Enemies.Where(a => a != null)) db.Enemies.Add(a.ToSim());
             foreach (var a in HeroClasses.Where(a => a != null)) db.HeroClasses.Add(a.ToSim());
             foreach (var a in Species.Where(a => a != null)) db.Species.Add(a.ToSim());
+            foreach (var a in TownCards.Where(a => a != null)) db.TownCards.Add(a.ToSim());
             db.HeroNames = HeroNames.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
             db.PlayerCardIds = PlayerDeck.Where(c => c != null).Select(c => c.Id).ToArray();
             db.Rules = new GameRules
@@ -193,6 +195,7 @@ namespace HeroTown.Content
             CheckNulls(Heroes, nameof(Heroes));
             CheckNulls(Enemies, nameof(Enemies));
             CheckNulls(HeroClasses, nameof(HeroClasses));
+            CheckNulls(TownCards, nameof(TownCards));
 
             var all = All.Where(a => a != null).ToList();
             foreach (var asset in all) asset.Validate(errors);

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 15611628a9959d747b0b27bdcd28c0f0, type: 3}
+  m_Name: Militia
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.TownCardAsset
+  id: militia
+  displayName: Militia
+  Cost: 1
+  Kind: 0
+  Text: Townsfolk with clubs. Put them in a slot.
+  MaxHp: 6
+  Attack: 2
+  AttackType: 0
+  Shield: 0
+  Retaliate: 0
+  MultiTarget: 1
+  Amount: 3
+  Stat: 0
+  DamageType: 0
+  HeroClass: {fileID: 0}
+  GuildLevel: 0
+  Price: 1
+  StarterCopies: 4

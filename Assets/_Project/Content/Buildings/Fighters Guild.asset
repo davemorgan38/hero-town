@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96255aabbdb76e64981e919e79e5b021, type: 3}
+  m_Name: Fighters Guild
+  m_EditorClassIdentifier: HeroTown.Content::HeroTown.Content.BuildingAsset
+  id: fighters_guild
+  displayName: Fighters Guild
+  Description: Fighters come to a town with a guild. Upgrade it to buy more Fighter cards for the town deck with town points.
+  Placement: 1
+  Cost:
+  - Item: {fileID: 11400000, guid: 9a4eab74659761c41a15ccb3717185f9, type: 2}
+    Amount: 5
+  - Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
+    Amount: 5
+  - Item: {fileID: 11400000, guid: da080d02c877ae845b382e0b18cfce6f, type: 2}
+    Amount: 1
+  MaxCount: 1
+  Buildable: 1
+  AutoRecipe: {fileID: 0}
+  RequiredNode: {fileID: 0}
+  RestrictTerrain: 0
+  RequiredTerrain: 4
+  UsesTownStock: 0
+  HandWorkable: 0
+  OutputCapacity: 5
+  InputCapacity: 10
+  IsTown: 0
+  BuysLoot: 0
+  WorkerSlots: 0
+  Housing: 0
+  Prefab: {fileID: 0}
+  LevelPrefabs: []
+  UnlockedByBoss: {fileID: 0}
+  GuildClass: {fileID: 11400000, guid: 003518ef85181784799a58d35dcaa236, type: 2}
+  Upgrades:
+  - Cost:
+    - Item: {fileID: 11400000, guid: 9a4eab74659761c41a15ccb3717185f9, type: 2}
+      Amount: 10
+    - Item: {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
+      Amount: 10
+  - Cost:
+    - Item: {fileID: 11400000, guid: 9a4eab74659761c41a15ccb3717185f9, type: 2}
+      Amount: 20
+    - Item: {fileID: 11400000, guid: 0e579f476695b5543a62c92e03aaceda, type: 2}
+      Amount: 5

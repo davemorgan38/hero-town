@@ -54,6 +54,17 @@ namespace HeroTown.Content
         [Tooltip("Stays locked until this boss has been beaten (the Chandler after the Barrow Boar). Empty = no boss needed.")]
         public EnemyAsset UnlockedByBoss;
 
+        [Serializable]
+        public sealed class Upgrade
+        {
+            public List<ItemStack> Cost = new List<ItemStack>();
+        }
+
+        [BoxGroup("Guild"), Tooltip("This is the guild for a hero class: heroes of the class come once it's built, and its levels unlock the class's town cards.")]
+        public HeroClassAsset GuildClass;
+        [BoxGroup("Guild"), Tooltip("Each upgrade's cost, in order (the first takes it to level 2).")]
+        public List<Upgrade> Upgrades = new List<Upgrade>();
+
         public BuildingDef ToSim() => new BuildingDef
         {
             Id = Id,
@@ -75,12 +86,15 @@ namespace HeroTown.Content
             Buildable = Buildable,
             BuysLoot = BuysLoot,
             UnlockedByBoss = UnlockedByBoss != null ? UnlockedByBoss.Id : null,
+            GuildClass = GuildClass != null ? GuildClass.Id : null,
+            UpgradeCosts = Upgrades.Where(u => u != null).Select(u => u.Cost.Select(c => c.ToSim()).ToArray()).ToArray(),
         };
 
         public override void Validate(List<string> errors)
         {
             base.Validate(errors);
             RequireStacks(errors, Cost, nameof(Cost));
+            foreach (var u in Upgrades.Where(u => u != null)) RequireStacks(errors, u.Cost, nameof(Upgrades));
             if (HandWorkable && AutoRecipe == null) errors.Add($"{name}: hand-workable but has no recipe to make");
             if (AutoRecipe != null && WorkerSlots == 0 && RequiredNode != null)
                 errors.Add($"{name}: gathers from a node but has no worker slots");

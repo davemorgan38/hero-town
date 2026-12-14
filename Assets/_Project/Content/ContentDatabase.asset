@@ -27,6 +27,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9a4eab74659761c41a15ccb3717185f9, type: 2}
   - {fileID: 11400000, guid: eb7f50ace6fcf6843bfabfb38d0c657f, type: 2}
   - {fileID: 11400000, guid: bf577ce4b18584f4b9aa25becf65bd85, type: 2}
+  - {fileID: 11400000, guid: da080d02c877ae845b382e0b18cfce6f, type: 2}
   Nodes:
   - {fileID: 11400000, guid: da7acd0cb12c2514ca4068025eda6e53, type: 2}
   - {fileID: 11400000, guid: 41aaf92596e230b4691978f76876925a, type: 2}
@@ -66,6 +67,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 596bb1f55c203b24a8817494f37b514d, type: 2}
   - {fileID: 11400000, guid: 3e64bf72318f9e74eb88daa254ee63a4, type: 2}
   - {fileID: 11400000, guid: 8107a8547784cea46a25f8690368c9a4, type: 2}
+  - {fileID: 11400000, guid: 49323eba48646c740a1c09e0874b3104, type: 2}
   Cards:
   - {fileID: 11400000, guid: e39c0475773be3a4d9db2d6f8fc549bf, type: 2}
   - {fileID: 11400000, guid: ef3ed43524f0841458c4ce7cabfe52a5, type: 2}
@@ -128,6 +130,21 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 20842e1e4bafafb49820a3f52d6ce464, type: 2}
   - {fileID: 11400000, guid: 99d0a38616807dc4186cfdb993bfd88c, type: 2}
   - {fileID: 11400000, guid: 3d2f324ced16b5e48a520b3c061be613, type: 2}
+  TownCards:
+  - {fileID: 11400000, guid: 4cdb6833a1988f347be51a35cf8cf50e, type: 2}
+  - {fileID: 11400000, guid: e129637be61e83f42b5f552811a29f51, type: 2}
+  - {fileID: 11400000, guid: 9af5ea75914326c43bceaa69f40161d2, type: 2}
+  - {fileID: 11400000, guid: 274cb6cb3a105ae438872eef3ba77cc8, type: 2}
+  - {fileID: 11400000, guid: 7b4b7861492510a49a0e2a3a06594609, type: 2}
+  - {fileID: 11400000, guid: 6307ce99f8374c64192d0f08f0faf65d, type: 2}
+  - {fileID: 11400000, guid: beb751e95c96e5540903c316450b6724, type: 2}
+  - {fileID: 11400000, guid: 8aa762c8098bdda499f70188aa06b05d, type: 2}
+  - {fileID: 11400000, guid: ed6e6024c25a0e849a89168a354e0919, type: 2}
+  - {fileID: 11400000, guid: 604cf327750a27849bfaf88c0c4e8989, type: 2}
+  - {fileID: 11400000, guid: b8fab64478c73f644a5f40259232f49c, type: 2}
+  - {fileID: 11400000, guid: 4860e128c95246b46a00e70b1e746029, type: 2}
+  - {fileID: 11400000, guid: 8268a61e2ae903648bcd1571934d1a87, type: 2}
+  - {fileID: 11400000, guid: c037144e76f196a4eb6a7265c6ae90c2, type: 2}
   PlayerDeck: []
   TileArt: {fileID: 11400000, guid: 239d5f15e9a6a2543ac343ecf22e6782, type: 2}
   HeroNames:

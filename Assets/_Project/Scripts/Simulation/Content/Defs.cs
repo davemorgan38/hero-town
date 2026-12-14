@@ -114,6 +114,11 @@ namespace HeroTown.Simulation
         public bool Buildable { get; set; } = true;
         /// <summary>Stays locked until this boss (an enemy id) has been beaten, e.g. the Chandler after the Barrow Boar. Null = no boss needed.</summary>
         public string UnlockedByBoss { get; set; }
+        /// <summary>The hero class (id) this building is the guild for: heroes of that class come once it's built, and upgrading it unlocks their town cards.</summary>
+        public string GuildClass { get; set; }
+        /// <summary>What each upgrade costs: the first takes it to level 2, and so on.</summary>
+        public ItemAmount[][] UpgradeCosts { get; set; } = Array.Empty<ItemAmount[]>();
+        public int MaxLevel => 1 + UpgradeCosts.Length;
     }
 
     /// <summary>Global tuning numbers that aren't tied to one piece of content.</summary>
@@ -179,6 +184,8 @@ namespace HeroTown.Simulation
         public int CampHpBase { get; set; } = 20;
         /// <summary>Extra camp health for each town level after the first.</summary>
         public int CampHpPerTownLevel { get; set; } = 5;
+        /// <summary>Town points (spent on town cards) for each town level gained.</summary>
+        public int TownPointsPerLevel { get; set; } = 3;
         /// <summary>HP a healing potion gives back in battle.</summary>
         public int PotionHeal { get; set; } = 8;
 
@@ -364,6 +371,13 @@ namespace HeroTown.Simulation
         /// <summary>Base patience drain per game hour while waiting; higher levels lose patience faster.</summary>
         public float PatienceDrainPerHour { get; set; } = 0.4f;
         /// <summary>Chance (0..1) per defeated enemy that this hero pockets some loot.</summary>
+        /// <summary>Zone battles: attack at level 1, and how much it grows per level after (rounded down).</summary>
+        public int BattleAttack { get; set; } = 3;
+        public float BattleAttackPerLevel { get; set; } = 1f;
+        /// <summary>Zone battles: shield, retaliate and how many foes each attack hits.</summary>
+        public int BattleShield { get; set; }
+        public int BattleRetaliate { get; set; }
+        public int BattleMultiTarget { get; set; } = 1;
         public float LootChance { get; set; } = 0.15f;
     }
 
@@ -457,6 +471,8 @@ namespace HeroTown.Simulation
         public readonly Registry<EnemyDef> Enemies = new Registry<EnemyDef>();
         public GameRules Rules = new GameRules();
         public readonly Registry<HeroClassDef> HeroClasses = new Registry<HeroClassDef>();
+        /// <summary>Cards for the town's battle deck (zone battles).</summary>
+        public readonly Registry<BattleCardDef> TownCards = new Registry<BattleCardDef>();
         /// <summary>Your own cards (the level 0 hero), shuffled into every battle deck.</summary>
         public string[] PlayerCardIds = Array.Empty<string>();
         /// <summary>Species heroes can be (each twists the class signature card); some unlock as you play.</summary>

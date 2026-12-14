@@ -1,6 +1,6 @@
 # The big rework: zone combat, the town deck, and one continuous world
 
-Status: agreed design. Steps 2 and 3 are built: the engine in `Simulation/Combat/Zones` (tested in `ZoneBattleTests` and `ZoneBattleSessionTests`) and the battle screen. Where something below is marked *(default)*, it's my suggestion to start with
+Status: agreed design. Steps 2 to 4 are built: the engine in `Simulation/Combat/Zones` (tested in `ZoneBattleTests`, `ZoneBattleSessionTests` and `TownDeckTests`), the battle screen, and the town deck. Where something below is marked *(default)*, it's my suggestion to start with
 and is open to change once we can play it. Everything else was decided in discussion.
 
 Why:
@@ -13,8 +13,8 @@ Why:
 
 1. This spec. Done.
 2. The new battle engine (simulation only, with tests and the auto-play balance harness). Done.
-3. The battle screen: cards on the board, forecasts, red X, Undo, Fight. First pass done: `Game/UI/ZoneBattleView.cs`. The game now fights with it; the town deck is a 10-card stand-in (`StarterDeck`: militia with clubs, Throw Rock, Bandage, Sharpen, Shield Up, Regroup) and the first party slot is the lead hero. The old battle code is still there, unused, until step 4 replaces hero cards.
-4. The town deck: classes, town cards, town points, deck building and saved decks, the Fighters Guild and its flag.
+3. The battle screen: cards on the board, forecasts, red X, Undo, Fight. First pass done: `Game/UI/ZoneBattleView.cs`. The game fights with it.
+4. The town deck: classes, town cards, town points, deck building and saved decks, the Fighters Guild and its flag. First pass done: town cards are content (`Content/TownCards`, `TownCardAsset`), `GameSession.TownDeck.cs` holds the collection, town points (3 a town level), saved decks and guild levels, and `TownDeckPanel` is the deck screen (the Deck button, the party picker and the guild's panel open it). The Fighters Guild costs 5 stone, 5 wood and the flag, which the tutorial skeleton drops; it has two upgrades, and 8 Fighter cards are sold at guild levels 1 to 3. Hero battle stats now come from their class (`BattleAttack`, `BattleShield` and so on). Only Fighters come until a class has a guild. General cards (the Town Hall) and the class achievement are still to do.
 5. The continuous world: equal-size areas, WASD camera, T to centre, buildings anywhere.
 6. Gathering: marked resources, workers carrying to the nearest store, huts as upgrades, then stables and carts.
 7. The new opening: the Shanty Fields cutscene, the Elder's workers, Brannoc's fight, the Fighters Guild.
@@ -22,7 +22,7 @@ Why:
 Combat goes first because it's the core loop and it's the part that isn't fun; it's also almost all pure simulation,
 so it can be built and balanced with tests. The opening goes last because it needs both the new combat and the new map.
 
-Each step changes the save format: bump `SaveData.CurrentVersion` and old saves are thrown away, as agreed.
+Each step changes the save format: bump `SaveData.CurrentVersion`. Old saves are thrown away, as agreed, unless loading them is easy (format 1 saves still load, with the starting collection).
 
 ---
 
@@ -195,7 +195,7 @@ specialist for that biome's key building (replacing `BuildingDef.UnlockedByBoss`
 
 ## Still open (decide when we get there)
 
-- **Heroes' battle stats need rescaling.** They were made small for the old system, where cards did the damage: Brannoc hits a skeleton for 1 a round and loses the tutorial fight on his own. In the new system units do most of the damage, so class stats (and the tutorial fight, which must be a sure win) get tuned with the class decks in step 4.
+- **Hero battle stats** now come from their class: Fighters hit for 4 (+1 a level) with 2 shield, Rogues 5 (+1.5), Rangers 4, Wizards 3 hitting 2 foes, Clerics 3 with shield and retaliate, Bards 2 with retaliate. First guesses, to tune in play.
 - Camp health: 20 at town level 1, plus 5 a level (`GameRules.CampHpBase`, `CampHpPerTownLevel`).
 - Pile health is a stand-in (10 + 5 per member) until piles are their own content.
 - Hand size, energy per round, and camp health per town level (to be balanced with the auto-play harness).

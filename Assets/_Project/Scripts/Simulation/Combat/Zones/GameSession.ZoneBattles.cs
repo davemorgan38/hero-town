@@ -24,9 +24,6 @@ namespace HeroTown.Simulation
         /// <summary>The camp's health in battle: more as the town grows.</summary>
         public int CampHp => Rules.CampHpBase + Rules.CampHpPerTownLevel * Math.Max(0, TownLevel - 1);
 
-        /// <summary>The cards the town takes into battle (a stand-in starter deck until deck building arrives).</summary>
-        public IReadOnlyList<BattleCardDef> TownDeck => StarterDeck.Cards;
-
         /// <summary>
         /// Starts a zone battle. The first hero in the team leads (in the opening hand, free). Returns null if the fight
         /// can't start (nobody ready, the group not spotted, or no lanterns for the Dark Forest).
@@ -108,6 +105,12 @@ namespace HeroTown.Simulation
                     hero.VisitRatings.Add(anyDied ? 4 : 5);
                     RollLoot(hero, defeated);
                     BeginAfterFight(hero);
+                }
+                if (group.Reward != null)
+                {
+                    TownStock.Add(group.Reward, 1);
+                    string giver = survivors.FirstOrDefault()?.Name ?? "Your heroes";
+                    Raise(GameEventType.Notice, group, $"{giver} found the {Content.ItemName(group.Reward)} and gives it to the town.");
                 }
                 if (!EnemyGroups.Any(g => g.Map == group.Map)) ClearArea(group.Map);
             }

@@ -80,6 +80,7 @@ namespace HeroTown.Simulation
         public IEnumerable<ZoneUnit> Enemies => units.Where(u => u.Side == ZoneSide.Enemy);
         public IReadOnlyList<BattleCard> Hand => hand;
         public int DrawPileCount => drawPile.Count;
+        public IReadOnlyList<BattleCard> DrawPile => drawPile;
         public int DiscardCount => discard.Count;
         public IReadOnlyList<ZoneBattleEvent> Events => events;
         /// <summary>Heroes killed in this battle (they're dead for good).</summary>
@@ -122,18 +123,29 @@ namespace HeroTown.Simulation
 
         BattleCard HeroCard(Hero hero, int cost) => new BattleCard(nextId++, HeroCardDef, hero, cost);
 
-        /// <summary>A hero's battle stats: their class and level, plus their weapon and armour.</summary>
-        public static UnitStats HeroStats(Hero hero, GameRules rules = null)
+        /// <summary>
+        /// A hero's battle stats: their class's battle numbers for their level, plus their weapon and armour. Health is the
+        /// hero's own. Without content (or a known class) it falls back to a plain level 1 fighter.
+        /// </summary>
+        public static UnitStats HeroStats(Hero hero, ContentDb content = null)
         {
-            rules = rules ?? new GameRules();
+            var rules = content?.Rules ?? new GameRules();
+            var heroClass = content?.HeroClasses.All.FirstOrDefault(c => c.Name == hero.Def.HeroClass || c.Id == hero.Def.HeroClass);
+            int level = Math.Max(1, hero.Level);
+            int attack = heroClass == null ? 3 + (level - 1) : heroClass.BattleAttack + (int)Math.Floor(heroClass.BattleAttackPerLevel * (level - 1));
             return new UnitStats
             {
                 MaxHp = hero.Def.MaxHp,
-                Attack = Math.Max(1, hero.Def.Attack) + rules.WeaponDamagePerTier * Math.Max(0, hero.WeaponTier - 1),
+                Attack = Math.Max(1, attack) + rules.WeaponDamagePerTier * Math.Max(0, hero.WeaponTier - 1),
                 AttackType = hero.Def.AttackType,
-                Shield = rules.ArmourBlockPerTier * Math.Max(0, hero.ArmourTier - 1),
+                Shield = (heroClass?.BattleShield ?? 0) + rules.ArmourBlockPerTier * Math.Max(0, hero.ArmourTier - 1),
+                Retaliate = heroClass?.BattleRetaliate ?? 0,
+                MultiTarget = Math.Max(1, heroClass?.BattleMultiTarget ?? 1),
             };
         }
+
+        /// <summary>What a hero comes into this battle with.</summary>
+        public UnitStats StatsFor(Hero hero) => (setup.HeroStats ?? (h => HeroStats(h, setup.Content)))(hero);
 
         // ------------------------------------------------------------------ copies (forecast and undo)
 
@@ -295,7 +307,7 @@ namespace HeroTown.Simulation
             ZoneUnit unit;
             if (card.Hero != null)
             {
-                var stats = (setup.HeroStats ?? (h => HeroStats(h, setup.Content?.Rules)))(card.Hero);
+                var stats = StatsFor(card.Hero);
                 unit = new ZoneUnit(nextId++, card.Hero.Name, ZoneSide.Friendly, stats, card, null);
                 if (card.Hero.Hp > 0) unit.Hp = Math.Min(unit.MaxHp, card.Hero.Hp); // they come in with the wounds they have
             }

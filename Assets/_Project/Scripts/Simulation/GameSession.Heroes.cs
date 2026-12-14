@@ -67,7 +67,7 @@ namespace HeroTown.Simulation
 
             var returning = PickReturningHero();
             if (returning != null) ReturnHero(returning);
-            else SpawnHero(HeroGenerator.Generate(Content, rng, TownLevel, $"visitor_{nextGeneratedHero++}", IsUnlocked, IsSpeciesUnlocked));
+            else SpawnHero(HeroGenerator.Generate(Content, rng, TownLevel, $"visitor_{nextGeneratedHero++}", IsUnlocked, IsSpeciesUnlocked, IsClassAttracted));
         }
 
         /// <summary>A hero who left alive at least MinDaysAway ago, if the dice say someone returns.</summary>

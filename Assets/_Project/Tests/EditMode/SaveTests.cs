@@ -150,11 +150,11 @@ namespace HeroTown.Tests
         }
 
         [Test]
-        public void OldSaves_AreRefused()
+        public void SavesFromOtherVersions_AreRefused()
         {
             var data = OpeningScenario.CreateSession(content, seed: 5).Capture("old");
-            data.Version = SaveData.CurrentVersion - 1;
-            Assert.That(GameSession.LoadProblem(data), Does.Contain("older version"));
+            data.Version = SaveData.OldestLoadableVersion - 1;
+            Assert.That(GameSession.LoadProblem(data), Does.Contain("another version"));
             Assert.That(() => GameSession.Restore(content, data), Throws.InvalidOperationException);
         }
 

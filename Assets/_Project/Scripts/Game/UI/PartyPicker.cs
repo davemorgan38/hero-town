@@ -23,6 +23,7 @@ namespace HeroTown.Game.UI
         readonly VisualElement slotsRow = El("party__slots");
         readonly VisualElement roster = El("party__roster");
         readonly Label partyInfo = Text("", "subtle");
+        readonly VisualElement deckRow = El("row party__decks");
         readonly Button fightButton;
 
         Hero pressed;
@@ -50,7 +51,7 @@ namespace HeroTown.Game.UI
 
             frame = ModalHost.Frame($"Fight: {group.Name}", modal.Close,
                 Text("The undead", "party__heading"), enemies,
-                Text("Your party", "party__heading"), slotsRow, partyInfo,
+                Text("Your party", "party__heading"), slotsRow, partyInfo, deckRow,
                 Text("Ready heroes: click one, or drag it into a slot", "party__heading"), roster,
                 El("row party__footer", Text("Heroes who fall in battle are gone for good, and rise again to join the enemy.", "subtle party__warning"), fightButton));
             frame.AddToClassList("party");
@@ -104,6 +105,17 @@ namespace HeroTown.Game.UI
             if (ready.Count == 0) roster.Add(Text("No heroes are ready to fight. Meet their needs in town first.", "subtle"));
             else if (waiting.Count == 0) roster.Add(Text("Everyone ready is in the party.", "subtle"));
 
+            deckRow.Clear();
+            deckRow.Add(Text("Deck:", "subtle"));
+            foreach (var deck in session.SavedDecks)
+            {
+                string name = deck.Name;
+                bool active = name == session.ActiveDeckName;
+                var choose = Btn(name, () => { session.ChooseDeck(name); Rebuild(); }, active ? "btn" : "btn btn--secondary");
+                choose.tooltip = string.Join(", ", deck.CardIds.GroupBy(id => id).Select(g => $"{g.Count()} {session.Content.TownCards.Get(g.Key).Name}"));
+                deckRow.Add(choose);
+            }
+
             int count = Team().Length;
             // Gated biomes (the Dark Forest): every hero going in uses up an entry item.
             string gate = session.FightProblem(group, Math.Max(1, count));
@@ -112,14 +124,14 @@ namespace HeroTown.Game.UI
             fightButton.text = count == 0 ? "Choose heroes" : gate != null ? "Need " + session.Content.ItemName(item).ToLowerInvariant() + "s" : "Fight!";
             partyInfo.text = gate ?? (count == 0
                 ? "The first slot is your lead hero: always in your opening hand, and free to play."
-                : $"{Team()[0].Name} leads. Your deck: {session.TownDeck.Count} town cards and {count} hero card(s). Camp: {session.CampHp} health.")
+                : $"{Team()[0].Name} leads. Deck \"{session.ActiveDeckName}\": {session.TownDeck.Count} town cards and {count} hero card(s). Camp: {session.CampHp} health.")
                 + (gate == null && item != null ? $" Each hero uses up a {session.Content.ItemName(item).ToLowerInvariant()} going in (you have {session.EntryItemsHeld(item)})." : string.Empty);
         }
 
         VisualElement HeroCard(Hero hero)
         {
             var def = hero.Def;
-            var stats = ZoneBattle.HeroStats(hero, session.Content.Rules);
+            var stats = ZoneBattle.HeroStats(hero, session.Content);
             var card = El("party__hero",
                 Text(hero.Name, "party__hero-name"),
                 Text($"Lv {hero.Level} {def.Species} {def.HeroClass}", "party__hero-sub"),

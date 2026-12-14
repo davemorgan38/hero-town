@@ -52,9 +52,10 @@ namespace HeroTown.Simulation
             while (!IsMaxTownLevel && TownScore >= ScoreForTownLevel(TownLevel + 1))
             {
                 TownLevel++;
+                TownPoints += Rules.TownPointsPerLevel;
                 var (min, max) = HeroLevelRange(TownLevel);
                 Raise(GameEventType.TownLevelUp, this,
-                    $"Hero Town is now level {TownLevel}! Word has spread: heroes of level {min}-{max} will start to visit.");
+                    $"Hero Town is now level {TownLevel}! Word has spread: heroes of level {min}-{max} will start to visit, and you have {Rules.TownPointsPerLevel} more town points for cards.");
             }
             Touch();
         }

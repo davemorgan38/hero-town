@@ -54,6 +54,10 @@ namespace HeroTown.Simulation
                 BeatenBosses = beatenBosses.OrderBy(i => i, StringComparer.Ordinal).ToList(),
                 UnlockedSpecies = unlockedSpecies.OrderBy(i => i, StringComparer.Ordinal).ToList(),
                 Reviews = Reviews.Select(r => new ReviewSave { HeroName = r.HeroName, Stars = r.Stars, Text = r.Text, HeroLevel = r.HeroLevel }).ToList(),
+                TownPoints = TownPoints,
+                OwnedCards = Content.TownCards.All.Where(c => Owned(c.Id) > 0).Select(c => new ItemSave { Id = c.Id, Amount = Owned(c.Id) }).ToList(),
+                Decks = SavedDecks.Select(d => new DeckSave { Name = d.Name, Cards = d.CardIds.ToList() }).ToList(),
+                ActiveDeck = ActiveDeckName ?? string.Empty,
                 WorldSeed = World?.Seed ?? 0,
                 WorldRadius = World?.Radius ?? 0,
                 Spotlight = World?.Spotlight == null ? string.Empty : CoordKey(World.Spotlight.WorldCoord),
@@ -82,7 +86,7 @@ namespace HeroTown.Simulation
             foreach (var b in Buildings)
                 data.Buildings.Add(new BuildingSave
                 {
-                    Id = b.Id, Def = b.Def.Id, Map = MapKey(b.Map), Q = b.Coord.Q, R = b.Coord.R, Rotation = b.Rotation,
+                    Id = b.Id, Def = b.Def.Id, Map = MapKey(b.Map), Q = b.Coord.Q, R = b.Coord.R, Rotation = b.Rotation, Level = b.Level,
                     Workers = b.Workers, Output = Items(b.Output), Input = Items(b.Input),
                     ActiveRecipe = b.ActiveRecipe?.Id ?? string.Empty, CraftProgress = b.CraftProgress, OutputBlocked = b.OutputBlocked,
                     AutoProgress = b.AutoProgress, AutoCycleStarted = b.AutoCycleStarted,
@@ -92,7 +96,7 @@ namespace HeroTown.Simulation
                 data.Groups.Add(new GroupSave
                 {
                     Id = g.Id, Name = g.Name, Map = MapKey(g.Map), Q = g.Coord.Q, R = g.Coord.R,
-                    Revealed = g.Revealed, Spotted = g.Spotted, Grown = g.Grown, GrowthProgress = g.GrowthProgress,
+                    Revealed = g.Revealed, Spotted = g.Spotted, Grown = g.Grown, GrowthProgress = g.GrowthProgress, Reward = g.Reward ?? string.Empty,
                     Members = g.Members.Select(m => new EnemySave { Def = m.Def.Id, Name = m.DisplayName, Risen = m.IsRisenHero, Level = m.Level }).ToList(),
                 });
 
@@ -169,7 +173,7 @@ namespace HeroTown.Simulation
         /// <summary>Why a save can't be loaded (null if it can): saves from an older version of the game are thrown away.</summary>
         public static string LoadProblem(SaveData data) =>
             data == null ? "The save file couldn't be read."
-            : data.Version != SaveData.CurrentVersion ? $"This save is from an older version of the game (format {data.Version}, now {SaveData.CurrentVersion}) and can't be loaded."
+            : data.Version < SaveData.OldestLoadableVersion || data.Version > SaveData.CurrentVersion ? $"This save is from another version of the game (format {data.Version}, now {SaveData.CurrentVersion}) and can't be loaded."
             : null;
 
         /// <summary>
@@ -262,6 +266,19 @@ namespace HeroTown.Simulation
             unlockedSpecies.UnionWith(data.UnlockedSpecies);
             foreach (var r in data.Reviews) Reviews.Add(new Review(r.HeroName, r.Stars, r.Text, r.HeroLevel));
 
+                // The town deck: the collection and decks are exactly as saved (nothing handed out again). Saves from before the
+            // town deck (format 1) start with the starting collection instead.
+            townDeckStarted = data.Version >= 2;
+            TownPoints = data.TownPoints;
+            foreach (var c in data.OwnedCards) if (Has(Content.TownCards, c.Id, "town card")) ownedCards[c.Id] = c.Amount;
+            foreach (var d in data.Decks)
+            {
+                var deck = new SavedDeck { Name = d.Name };
+                deck.CardIds.AddRange(d.Cards.Where(id => Content.TownCards.TryGet(id, out _)));
+                savedDecks.Add(deck);
+            }
+            ActiveDeckName = string.IsNullOrEmpty(data.ActiveDeck) ? StarterDeckName : data.ActiveDeck;
+
             // What stands on the maps.
             foreach (var n in data.Nodes)
             {
@@ -278,7 +295,7 @@ namespace HeroTown.Simulation
                 if (map == null || !Has(Content.Buildings, s.Def, "building")) continue;
                 var b = new Building(Content.Buildings.Get(s.Def), map, new HexCoord(s.Q, s.R))
                 {
-                    Id = s.Id, Rotation = s.Rotation, Workers = s.Workers, CraftProgress = s.CraftProgress, OutputBlocked = s.OutputBlocked,
+                    Id = s.Id, Rotation = s.Rotation, Level = Math.Max(1, s.Level), Workers = s.Workers, CraftProgress = s.CraftProgress, OutputBlocked = s.OutputBlocked,
                     AutoProgress = s.AutoProgress, AutoCycleStarted = s.AutoCycleStarted,
                 };
                 if (!string.IsNullOrEmpty(s.ActiveRecipe) && Has(Content.Recipes, s.ActiveRecipe, "recipe")) b.ActiveRecipe = Content.Recipes.Get(s.ActiveRecipe);
@@ -297,6 +314,7 @@ namespace HeroTown.Simulation
                 var group = new EnemyGroup(s.Name, map, new HexCoord(s.Q, s.R))
                 {
                     Id = s.Id, Revealed = s.Revealed, Spotted = s.Spotted, Grown = s.Grown, GrowthProgress = s.GrowthProgress,
+                    Reward = string.IsNullOrEmpty(s.Reward) ? null : s.Reward,
                 };
                 foreach (var m in s.Members)
                     if (Has(Content.Enemies, m.Def, "enemy"))
